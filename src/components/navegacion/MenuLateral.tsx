@@ -47,7 +47,11 @@ function MisCampanasMenu({ ruta, alElegir }: { ruta: string; alElegir: () => voi
   if (visibles.length === 0) {
     // El administrador ve todas las campañas aunque no esté en ningún equipo.
     if (esAdmin) return null;
-    return <p className="mb-2 ml-3 border-l border-slate-700 py-1 pl-3 text-xs text-slate-400">Sin campañas asignadas</p>;
+    return (
+      <p className="mb-2 ml-3 border-l border-slate-700 py-1 pl-3 text-xs text-slate-400">
+        {campanas.length === 0 ? "Sin campañas asignadas" : "Sin campañas activas"}
+      </p>
+    );
   }
 
   const lista = visibles.slice(0, MAX_EN_MENU);

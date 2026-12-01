@@ -9,9 +9,11 @@ import {
   hojaCasos, hojaCupones, hojaGestiones, hojasReporteDiario, paraArchivo, pedirExportacion,
 } from "@/components/dashboard/exportaciones";
 import { BloquesCampana, Rejilla } from "@/components/dashboard/piezas";
+import { OpcionesCampana } from "@/components/navegacion/OpcionesCampana";
 import {
   Aviso, Boton, Campo, Cargando, Encabezado, Entrada, Indicador, Selector, Tarjeta, Vacio, cx, useAvisar,
 } from "@/components/ui";
+import { campanaPreferida, idsDe, miasPrimero, useMisCampanas } from "@/lib/campanas";
 import { useDatos } from "@/lib/datos";
 import { descargarExcel } from "@/lib/excel";
 import type { HojaExcel } from "@/lib/excel";
@@ -30,7 +32,9 @@ function etiquetaCampana(c: CampanaLista): string {
 }
 
 // ---------------------------------------------------------------- reporte diario
-function ReporteDiario({ campanas, campanaInicial }: { campanas: CampanaLista[]; campanaInicial: string }) {
+function ReporteDiario({ campanas, mias, campanaInicial }: {
+  campanas: CampanaLista[]; mias: Set<string>; campanaInicial: string;
+}) {
   const avisar = useAvisar();
   const [hoy] = useState(() => hoyGT());
   const [campanaId, setCampanaId] = useState(campanaInicial);
@@ -69,7 +73,7 @@ function ReporteDiario({ campanas, campanaInicial }: { campanas: CampanaLista[];
       <div className="flex flex-wrap items-end gap-3">
         <Campo etiqueta="Campaña" className="w-full sm:w-80">
           <Selector value={campanaId} onChange={(e) => setCampanaId(e.target.value)}>
-            {campanas.map((c) => <option key={c.id} value={c.id}>{etiquetaCampana(c)}</option>)}
+            <OpcionesCampana campanas={campanas} mias={mias} etiqueta={etiquetaCampana} />
           </Selector>
         </Campo>
         <Campo etiqueta="Fecha" className="w-full sm:w-44">
@@ -149,8 +153,8 @@ const TIPOS: { valor: TipoExport; etiqueta: string; archivo: string }[] = [
   { valor: "cupones", etiqueta: "Cupones", archivo: "Cupones" },
 ];
 
-function Exportar({ campanas, asesores, campanaInicial }: {
-  campanas: CampanaLista[]; asesores: OpcionAsesor[]; campanaInicial: string;
+function Exportar({ campanas, mias, asesores, campanaInicial }: {
+  campanas: CampanaLista[]; mias: Set<string>; asesores: OpcionAsesor[]; campanaInicial: string;
 }) {
   const avisar = useAvisar();
   const [hoy] = useState(() => hoyGT());
@@ -219,7 +223,7 @@ function Exportar({ campanas, asesores, campanaInicial }: {
           <Selector value={campanaId} onChange={(e) => setCampana(e.target.value)} disabled={esCupones && conCupones.length === 0}>
             {!esCupones && <option value="">Todas</option>}
             {esCupones && conCupones.length === 0 && <option value="">Ninguna campaña usa cupones</option>}
-            {opciones.map((c) => <option key={c.id} value={c.id}>{etiquetaCampana(c)}</option>)}
+            <OpcionesCampana campanas={opciones} mias={mias} etiqueta={etiquetaCampana} />
           </Selector>
         </Campo>
         {!esCupones && (
@@ -270,6 +274,7 @@ function Exportar({ campanas, asesores, campanaInicial }: {
 // ---------------------------------------------------------------- pantalla
 function Reportes() {
   const campanaUrl = useSearchParams().get("campana");
+  const mis = useMisCampanas();
 
   const { datos, cargando, error, recargar } = useDatos(async () => {
     const sb = supabase();
@@ -285,7 +290,8 @@ function Reportes() {
     };
   }, []);
 
-  if (!datos) {
+  // Se espera también a "Mis campañas" para elegir bien la campaña inicial.
+  if (!datos || (mis.cargando && !mis.error)) {
     if (error) {
       return (
         <Aviso tipo="error">
@@ -299,16 +305,19 @@ function Reportes() {
     return <Vacio titulo="Todavía no hay campañas">Cuando exista una campaña podrá generar su reporte y sus exportaciones.</Vacio>;
   }
 
+  const mias = idsDe(mis.campanas);
+  const campanas = miasPrimero(datos.campanas, mias);
+  // Si solo ve una campaña, esa; si no, la de la dirección, luego una suya activa.
   const inicial =
-    datos.campanas.find((c) => c.id === campanaUrl) ??
-    datos.campanas.find((c) => c.estado === "activa") ??
-    datos.campanas[0];
+    campanas.find((c) => c.id === campanaUrl) ??
+    campanaPreferida(campanas, mias) ??
+    campanas[0];
 
   return (
     <div className="space-y-5">
       {/* La clave reinicia la selección si se llega con otra campaña en la dirección. */}
-      <ReporteDiario key={`r-${inicial.id}`} campanas={datos.campanas} campanaInicial={inicial.id} />
-      <Exportar key={`e-${inicial.id}`} campanas={datos.campanas} asesores={datos.asesores} campanaInicial={inicial.id} />
+      <ReporteDiario key={`r-${inicial.id}`} campanas={campanas} mias={mias} campanaInicial={inicial.id} />
+      <Exportar key={`e-${inicial.id}`} campanas={campanas} mias={mias} asesores={datos.asesores} campanaInicial={inicial.id} />
     </div>
   );
 }

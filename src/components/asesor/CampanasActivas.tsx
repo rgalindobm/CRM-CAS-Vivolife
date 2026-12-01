@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { Aviso, Cargando, Insignia, Vacio } from "@/components/ui";
+import { useMisCampanas } from "@/lib/campanas";
 import { useDatos } from "@/lib/datos";
 import { TIPOS_CAMPANA, hoyGT, num } from "@/lib/formato";
+import { usePerfil } from "@/lib/perfil";
 import { supabase } from "@/lib/supabase/client";
 import type { Campana, Dashboard } from "@/lib/tipos";
 import { datosDe } from "./util";
@@ -21,13 +23,26 @@ function Dato({ etiqueta, valor, tono }: { etiqueta: string; valor: number; tono
   );
 }
 
-/** Resumen de hoy de cada campaña activa (solo supervisor y administrador). */
+/**
+ * Resumen de hoy de "Mis campañas" activas (solo supervisor y administrador).
+ * El administrador que no está en ningún equipo ve todas las activas.
+ */
 export function CampanasActivas() {
+  const { esAdmin } = usePerfil();
+  const mis = useMisCampanas();
+  const misActivas = (mis.campanas ?? []).filter((c) => c.estado === "activa").map((c) => c.id);
+  const todas = esAdmin && !!mis.campanas && misActivas.length === 0;
+  const listaLista = !!mis.campanas || !!mis.error;
+  // Si "Mis campañas" falló, se muestra lo que la base de datos deje ver (para el supervisor, solo las suyas).
+  const ids = mis.campanas ? misActivas.join(",") : null;
+
   const { datos, cargando, error } = useDatos(async () => {
+    if (!listaLista) return null;
+    if (!todas && ids === "") return [];
     const sb = supabase();
-    const campanas = datosDe<CampanaBreve[]>(
-      await sb.from("crm_campanas").select("id, nombre, tipo").eq("estado", "activa").order("nombre"),
-    );
+    let consulta = sb.from("crm_campanas").select("id, nombre, tipo").eq("estado", "activa");
+    if (!todas && ids) consulta = consulta.in("id", ids.split(","));
+    const campanas = datosDe<CampanaBreve[]>(await consulta.order("nombre"));
     const hoy = hoyGT();
     return Promise.all(
       campanas.map(async (c) => ({
@@ -37,14 +52,20 @@ export function CampanasActivas() {
         ),
       })),
     );
-  }, []);
+  }, [listaLista, todas, ids]);
+
+  const titulo = todas ? "Campañas activas" : "Mis campañas";
 
   return (
     <section aria-labelledby="campanas-activas" className="mt-8">
-      <h2 id="campanas-activas" className="mb-3 text-lg font-semibold text-slate-900">Campañas activas</h2>
+      <h2 id="campanas-activas" className="mb-3 text-lg font-semibold text-slate-900">{titulo}</h2>
       {error && <Aviso tipo="error" className="mb-3">{error}</Aviso>}
-      {!datos && cargando && <Cargando />}
-      {datos && datos.length === 0 && <Vacio titulo="No hay campañas activas" />}
+      {!datos && (cargando || !listaLista) && <Cargando />}
+      {datos && datos.length === 0 && (
+        <Vacio titulo={todas ? "No hay campañas activas" : "No tiene campañas activas"}>
+          {!todas && (mis.campanas ?? []).length === 0 && "Pida al administrador que lo agregue al equipo de la campaña."}
+        </Vacio>
+      )}
       {datos && datos.length > 0 && (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {datos.map((c) => (

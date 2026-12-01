@@ -13,7 +13,7 @@ import { RefuerzosCampana } from "@/components/refuerzos/RefuerzosCampana";
 import { Aviso, Boton, Cargando, Encabezado, Insignia, Pestanas, Vacio } from "@/components/ui";
 import { useDatos } from "@/lib/datos";
 import { ESTADOS_CAMPANA, TIPOS_CAMPANA } from "@/lib/formato";
-import { usePerfil } from "@/lib/perfil";
+import { ProveedorPerfil, usePerfil } from "@/lib/perfil";
 import { supabase } from "@/lib/supabase/client";
 import type { Usuario } from "@/lib/tipos";
 
@@ -30,7 +30,7 @@ const sinHash = () => "";
 export default function PaginaCampana() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { esAdmin, esGestor } = usePerfil();
+  const { perfil, esAdmin } = usePerfil();
   const hash = useSyncExternalStore(suscribirHash, leerHash, sinHash);
   const [elegida, setElegida] = useState<Pestana | null>(null);
 
@@ -38,15 +38,17 @@ export default function PaginaCampana() {
     const campana = await leerCampana(id);
     if (!campana) return null;
     const sb = supabase();
-    const [usuarios, equipo] = await Promise.all([
+    const [usuarios, equipo, gestion] = await Promise.all([
       sb.from("crm_usuarios").select("*").order("nombre"),
       sb.from("crm_campana_equipo").select("usuario_id").eq("campana_id", id),
+      sb.rpc("crm_puede_gestionar", { p_campana: id }),
     ]);
     if (usuarios.error) throw usuarios.error;
     if (equipo.error) throw equipo.error;
+    if (gestion.error) throw gestion.error;
     const lista = usuarios.data as Usuario[];
     const enEquipo = new Set((equipo.data as { usuario_id: string }[]).map((e) => e.usuario_id));
-    return { campana, usuarios: lista, equipo: lista.filter((u) => enEquipo.has(u.id)) };
+    return { campana, usuarios: lista, equipo: lista.filter((u) => enEquipo.has(u.id)), puedeGestionar: gestion.data === true };
   }, [id]);
 
   // Al pasar de una campaña a otra, useDatos conserva un momento los datos de la anterior: no se usan.
@@ -67,21 +69,23 @@ export default function PaginaCampana() {
     return (
       <>
         <Encabezado titulo="Campaña no encontrada" />
-        <Vacio titulo="No existe una campaña con esta dirección">
-          <Boton variante="secundario" className="mt-3" onClick={() => router.push("/campanas")}>Ver todas las campañas</Boton>
+        <Vacio titulo="Esta campaña no existe o no está asignada a usted">
+          <Boton variante="secundario" className="mt-3" onClick={() => router.push("/campanas")}>Ir a Mis campañas</Boton>
         </Vacio>
       </>
     );
   }
 
-  const { campana, usuarios, equipo } = datos;
+  // La gestión depende de la campaña (crm_puede_gestionar), no solo del rol:
+  // un supervisor que no está en el equipo la ve como asesor.
+  const { campana, usuarios, equipo, puedeGestionar: gestiona } = datos;
   const estado = ESTADOS_CAMPANA[campana.estado];
   const opciones: { valor: Pestana; etiqueta: string }[] = [
     { valor: "dashboard", etiqueta: "Dashboard" },
     { valor: "contactos", etiqueta: "Contactos" },
-    ...(esGestor ? [{ valor: "asignacion" as const, etiqueta: "Asignación" }, { valor: "cargas" as const, etiqueta: "Cargas" }] : []),
-    ...(esGestor && campana.usa_cupones ? [{ valor: "cupones" as const, etiqueta: "Cupones" }] : []),
-    ...(esGestor && campana.usa_refuerzo_whatsapp ? [{ valor: "refuerzos" as const, etiqueta: "Refuerzos WhatsApp" }] : []),
+    ...(gestiona ? [{ valor: "asignacion" as const, etiqueta: "Asignación" }, { valor: "cargas" as const, etiqueta: "Cargas" }] : []),
+    ...(gestiona && campana.usa_cupones ? [{ valor: "cupones" as const, etiqueta: "Cupones" }] : []),
+    ...(gestiona && campana.usa_refuerzo_whatsapp ? [{ valor: "refuerzos" as const, etiqueta: "Refuerzos WhatsApp" }] : []),
     { valor: "guion", etiqueta: "Guion" },
   ];
   const disponible = (p: string | null): p is Pestana => opciones.some((o) => o.valor === p);
@@ -100,8 +104,8 @@ export default function PaginaCampana() {
           </span>
         }
       >
-        {esGestor && <Boton onClick={() => router.push(`/campanas/${campana.id}/cargar`)}>Cargar base</Boton>}
-        {esGestor && <Boton variante="secundario" onClick={() => router.push(`/reportes?campana=${campana.id}`)}>Reporte</Boton>}
+        {gestiona && <Boton onClick={() => router.push(`/campanas/${campana.id}/cargar`)}>Cargar base</Boton>}
+        {gestiona && <Boton variante="secundario" onClick={() => router.push(`/reportes?campana=${campana.id}`)}>Reporte</Boton>}
         {esAdmin && <Boton variante="secundario" onClick={() => router.push(`/campanas/${campana.id}/editar`)}>Editar</Boton>}
       </Encabezado>
 
@@ -109,8 +113,11 @@ export default function PaginaCampana() {
 
       <Pestanas opciones={opciones} valor={pestana} onCambio={setElegida} className="mb-5" />
 
-      {pestana === "dashboard" && <DashboardCampana campanaId={campana.id} />}
-      {pestana === "contactos" && <ContactosCampana campanaId={campana.id} usuarios={usuarios} alCambiar={recargar} />}
+      {/* Sin permiso de gestión, el tablero y los contactos se muestran como los ve un asesor (solo lo suyo). */}
+      <ProveedorPerfil perfil={gestiona || perfil.rol === "asesor" ? perfil : { ...perfil, rol: "asesor" }}>
+        {pestana === "dashboard" && <DashboardCampana campanaId={campana.id} />}
+        {pestana === "contactos" && <ContactosCampana campanaId={campana.id} usuarios={usuarios} alCambiar={recargar} />}
+      </ProveedorPerfil>
       {pestana === "asignacion" && (
         <AsignacionCampana campanaId={campana.id} usuarios={usuarios} equipo={equipo.map((u) => u.id)} alCambiar={recargar} />
       )}

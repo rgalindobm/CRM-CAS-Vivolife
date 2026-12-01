@@ -21,7 +21,7 @@ export const CAMPOS_BASE: { campo: CampoBase; etiqueta: string; alias: string[] 
 ];
 
 /** Encabezados que nunca se cargan (datos de tarjeta). */
-const PROHIBIDOS = /^(numerodetarjeta|numerodelatarjeta|numerotarjeta|notarjeta|tarjetanumero|cardnumber|pan|cvv|cvc|codigodeseguridad)$/;
+export const PROHIBIDOS = /^(numerodetarjeta|numerodelatarjeta|numerotarjeta|notarjeta|tarjetanumero|cardnumber|pan|cvv|cvc|codigodeseguridad)$/;
 
 export interface Mapeo {
   filaEncabezados: number;
@@ -61,8 +61,38 @@ export function limpiarTelefono(v: Celda): string | null {
   return d.length >= 7 && d.length <= 15 ? d : null;
 }
 
-/** Devuelve AAAA-MM-DD. Acepta fecha de Excel, dd/mm/aaaa, aaaa-mm-dd y número de serie. */
-export function limpiarFecha(v: Celda): string | null {
+/**
+ * Separa una celda con varios teléfonos ("5555-1234 / 4444-5678", "5555-1234 y 4444-5678")
+ * y devuelve los que son válidos, ya limpios.
+ */
+export function separarTelefonos(v: Celda): string[] {
+  if (v === null || v instanceof Date) return [];
+  if (typeof v === "number") {
+    const t = limpiarTelefono(v);
+    return t ? [t] : [];
+  }
+  const partes = v.split(/[/,;|\n]+|\s+(?:y|o|ó)\s+|\s{2,}/i);
+  const salida: string[] = [];
+  for (const p of partes) {
+    const d = p.replace(/\D/g, "");
+    // Dos números de 8 dígitos pegados con un solo espacio o guion.
+    if (d.length === 16) {
+      for (const x of [d.slice(0, 8), d.slice(8)]) salida.push(x);
+      continue;
+    }
+    const t = limpiarTelefono(p);
+    if (t) salida.push(t);
+  }
+  return salida;
+}
+
+export type FormatoFecha = "dd/mm/aaaa" | "mm/dd/aaaa" | "aaaa-mm-dd";
+
+/**
+ * Devuelve AAAA-MM-DD. Acepta fecha de Excel, dd/mm/aaaa, aaaa-mm-dd y número de serie.
+ * Con formato "mm/dd/aaaa" las fechas con barras se leen como mes/día/año.
+ */
+export function limpiarFecha(v: Celda, formato?: FormatoFecha): string | null {
   if (v === null) return null;
   if (v instanceof Date) return Number.isNaN(v.getTime()) ? null : v.toISOString().slice(0, 10);
   if (typeof v === "number") {
@@ -75,19 +105,29 @@ export function limpiarFecha(v: Celda): string | null {
   m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/);
   if (m) {
     const anio = m[3].length === 2 ? `20${m[3]}` : m[3];
-    const mes = Number(m[2]);
-    const dia = Number(m[1]);
+    const mesDia = formato === "mm/dd/aaaa";
+    const mes = Number(mesDia ? m[1] : m[2]);
+    const dia = Number(mesDia ? m[2] : m[1]);
     if (mes < 1 || mes > 12 || dia < 1 || dia > 31) return null;
     return `${anio}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
   }
   return null;
 }
 
-/** "Q 1,234.50" → "1234.50" */
-export function limpiarMonto(v: Celda): string | null {
+/**
+ * "Q 1,234.50" → "1234.50". Con `separadorDecimal` explícito: "," lee "Q 1.234,50" → "1234.50";
+ * "." lee "1,234.50" → "1234.50".
+ */
+export function limpiarMonto(v: Celda, separadorDecimal?: "." | ","): string | null {
   if (v === null) return null;
   if (typeof v === "number") return Number.isFinite(v) ? v.toFixed(2) : null;
   if (v instanceof Date) return null;
+  if (separadorDecimal) {
+    const base = v.replace(/[A-Za-z$\s]/g, "");
+    const t = separadorDecimal === "," ? base.replace(/\./g, "").replace(",", ".") : base.replace(/,/g, "");
+    const x = Number(t);
+    return t !== "" && Number.isFinite(x) ? x.toFixed(2) : null;
+  }
   const s = v.replace(/[Qq$\s]/g, "").replace(/,(?=\d{3}(\D|$))/g, "").replace(",", ".");
   const n = Number(s);
   return s !== "" && Number.isFinite(n) ? n.toFixed(2) : null;
@@ -145,11 +185,39 @@ export interface Validacion {
   conAviso: number;
 }
 
+/**
+ * Transformaciones opcionales (las propone el asistente de IA). Sin opciones, `validarBase`
+ * se comporta como siempre.
+ */
+export interface OpcionesCarga {
+  /**
+   * Columnas cuyo texto se une, en orden, para formar el nombre (ej. Nombres + Apellidos).
+   * Solo se aplica mientras la columna asignada a «Nombre» sea la primera de la lista.
+   */
+  nombreCompuesto?: number[];
+  /** Columna con dos teléfonos en la misma celda; se aplica si esa columna es «Teléfono». */
+  telefonosEnUnaCelda?: number;
+  formatoFecha?: FormatoFecha;
+  separadorDecimal?: "." | ",";
+  /** Valor normalizado (ver `normalizar`) → estado de tarjeta. Se consulta antes de la detección por palabras. */
+  estadosTarjeta?: Record<string, EstadoTarjeta>;
+}
+
 /** Convierte la matriz del archivo en filas listas para enviar, con errores y avisos por fila. */
-export function validarBase(filas: Celda[][], mapeo: Mapeo): Validacion {
+export function validarBase(filas: Celda[][], mapeo: Mapeo, opciones: OpcionesCarga = {}): Validacion {
   const vistos = new Map<string, number>();
   const telefonos = new Map<string, number>();
   const salida: FilaValidada[] = [];
+
+  // Nombre compuesto: activo solo si la primera columna sigue asignada a «Nombre»;
+  // las demás columnas se unen si el usuario no les dio otro destino.
+  const compuesto = opciones.nombreCompuesto && opciones.nombreCompuesto.length > 1
+    && mapeo.columnas[opciones.nombreCompuesto[0]] === "nombre"
+    ? opciones.nombreCompuesto.filter((c, k) => k === 0 || !mapeo.columnas[c])
+    : null;
+  const colTelefonos = opciones.telefonosEnUnaCelda !== undefined && mapeo.columnas[opciones.telefonosEnUnaCelda] === "telefono"
+    ? opciones.telefonosEnUnaCelda
+    : null;
 
   for (let i = mapeo.filaEncabezados + 1; i < filas.length; i++) {
     const cruda = filas[i] ?? [];
@@ -162,7 +230,20 @@ export function validarBase(filas: Celda[][], mapeo: Mapeo): Validacion {
     mapeo.columnas.forEach((campo, col) => {
       if (!campo) return;
       const v = cruda[col] ?? null;
+      if (compuesto && campo === "nombre") {
+        const partes = compuesto.map((c) => texto(cruda[c] ?? null)).filter((t): t is string => !!t);
+        datos.nombre = partes.length ? partes.join(" ").replace(/\s+/g, " ") : null;
+        return;
+      }
       if (v === null) return;
+      if (col === colTelefonos) {
+        const [t1, t2] = separarTelefonos(v);
+        datos.telefono = t1 ?? null;
+        if (!datos.telefono) avisos.push("Teléfono no válido");
+        // El segundo número va a «Teléfono 2»; si también hay columna «Teléfono 2» con dato, gana esa columna.
+        if (t2 && !datos.telefono2) datos.telefono2 = t2;
+        return;
+      }
       if (campo.startsWith("extra:")) {
         const t = texto(v);
         if (t && pareceTarjeta(t)) avisos.push("Se omitió un valor que parece número de tarjeta");
@@ -175,19 +256,19 @@ export function validarBase(filas: Celda[][], mapeo: Mapeo): Validacion {
           if (!datos.telefono) avisos.push("Teléfono no válido");
           break;
         }
-        case "telefono2": datos.telefono2 = limpiarTelefono(v); break;
+        case "telefono2": datos.telefono2 = limpiarTelefono(v) ?? datos.telefono2 ?? null; break;
         case "vencimiento": {
-          datos.vencimiento = limpiarFecha(v);
+          datos.vencimiento = limpiarFecha(v, opciones.formatoFecha);
           if (!datos.vencimiento) avisos.push("Fecha de vencimiento no reconocida");
           break;
         }
         case "monto_pendiente": {
-          datos.monto_pendiente = limpiarMonto(v);
+          datos.monto_pendiente = limpiarMonto(v, opciones.separadorDecimal);
           if (datos.monto_pendiente === null) avisos.push("Monto no reconocido");
           break;
         }
         case "estado_tarjeta": {
-          datos.estado_tarjeta = limpiarEstadoTarjeta(v);
+          datos.estado_tarjeta = opciones.estadosTarjeta?.[normalizar(v)] ?? limpiarEstadoTarjeta(v);
           if (!datos.estado_tarjeta) avisos.push("Estado de tarjeta no reconocido");
           break;
         }

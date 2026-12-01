@@ -5,9 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { datosDe, filtroBusqueda } from "@/components/asesor/util";
+import { OpcionesCampana } from "@/components/navegacion/OpcionesCampana";
 import {
   Aviso, Boton, Campo, Cargando, Encabezado, Entrada, Insignia, Paginacion, Selector, Tabla, Td, Th, Vacio, cx,
 } from "@/components/ui";
+import { idsDe, unicaCampana, useMisCampanas } from "@/lib/campanas";
 import { useDatos, useRetraso } from "@/lib/datos";
 import { ESTADOS_CASO, fechaHora, telefono } from "@/lib/formato";
 import { usePerfil } from "@/lib/perfil";
@@ -24,10 +26,11 @@ interface Opcion {
 }
 
 export default function PaginaContactos() {
-  const { esGestor } = usePerfil();
+  const { esGestor, esAdmin } = usePerfil();
   const router = useRouter();
   const [texto, setTexto] = useState("");
-  const [campana, setCampana] = useState("");
+  // null = el usuario aún no eligió: si solo ve una campaña, queda preseleccionada.
+  const [campanaElegida, setCampana] = useState<string | null>(null);
   const [estado, setEstado] = useState("");
   const [asesor, setAsesor] = useState("");
   const [pagina, setPagina] = useState(1);
@@ -43,8 +46,13 @@ export default function PaginaContactos() {
     ]);
     return { campanas: datosDe<Opcion[]>(campanas), asesores: datosDe<Opcion[]>(asesores) };
   }, [esGestor]);
+  const mias = idsDe(useMisCampanas().campanas);
+  const campana = campanaElegida ?? unicaCampana(filtros.datos?.campanas);
+  // La lista espera a saber cuántas campañas hay, para no buscar dos veces.
+  const filtrosListos = filtros.datos !== undefined || filtros.error !== null;
 
   const lista = useDatos(async () => {
+    if (!filtrosListos) return null;
     const desde = (pagina - 1) * POR_PAGINA;
     let consulta = supabase().from("crm_v_casos").select("*", { count: "exact" });
     const filtro = filtroBusqueda(busqueda);
@@ -56,7 +64,7 @@ export default function PaginaContactos() {
     const { data, count, error } = await consulta.order("nombre").order("id").range(desde, desde + POR_PAGINA - 1);
     if (error) throw error;
     return { filas: (data ?? []) as Caso[], total: count ?? 0 };
-  }, [busqueda, campana, estado, asesor, pagina, esGestor]);
+  }, [busqueda, campana, estado, asesor, pagina, esGestor, filtrosListos]);
 
   /** Cambia un filtro y vuelve a la primera página. */
   function filtrar(cambiar: (v: string) => void) {
@@ -74,7 +82,8 @@ export default function PaginaContactos() {
     setPagina(1);
   }
 
-  const hayFiltros = !!(texto || campana || estado || asesor);
+  // La campaña preseleccionada (única visible) no cuenta como filtro puesto por el usuario.
+  const hayFiltros = !!(texto || campanaElegida || estado || asesor);
   const filas = lista.datos?.filas ?? [];
   const columnas = esGestor ? 9 : 8;
 
@@ -82,7 +91,11 @@ export default function PaginaContactos() {
     <>
       <Encabezado
         titulo="Contactos"
-        descripcion={esGestor ? "Todos los contactos de todas las campañas." : "Los contactos que tiene asignados."}
+        descripcion={
+          esAdmin ? "Todos los contactos de todas las campañas."
+          : esGestor ? "Los contactos de las campañas donde usted está en el equipo."
+          : "Los contactos que tiene asignados."
+        }
       />
 
       <div className="mb-4 grid gap-3 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:grid-cols-2 lg:grid-cols-12">
@@ -95,7 +108,7 @@ export default function PaginaContactos() {
         <Campo etiqueta="Campaña" className="lg:col-span-3">
           <Selector value={campana} onChange={(e) => filtrar(setCampana)(e.target.value)}>
             <option value="">Todas</option>
-            {filtros.datos?.campanas.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+            {filtros.datos && <OpcionesCampana campanas={filtros.datos.campanas} mias={mias} />}
           </Selector>
         </Campo>
         <Campo etiqueta="Estado" className={esGestor ? "lg:col-span-2" : "lg:col-span-3"}>

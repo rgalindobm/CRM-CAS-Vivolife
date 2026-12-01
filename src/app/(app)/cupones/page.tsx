@@ -4,7 +4,9 @@
 import { useState } from "react";
 import { SoloRol } from "@/components/SoloRol";
 import { CuponesCampana } from "@/components/cupones/CuponesCampana";
+import { OpcionesCampana } from "@/components/navegacion/OpcionesCampana";
 import { Aviso, Campo, Cargando, Encabezado, Selector, Vacio } from "@/components/ui";
+import { campanaPreferida, idsDe, miasPrimero, useMisCampanas } from "@/lib/campanas";
 import { useDatos } from "@/lib/datos";
 import { ESTADOS_CAMPANA } from "@/lib/formato";
 import { supabase } from "@/lib/supabase/client";
@@ -14,6 +16,7 @@ type CampanaCupones = Pick<Campana, "id" | "nombre" | "estado">;
 
 function Cupones() {
   const [elegida, setElegida] = useState<string | null>(null);
+  const mis = useMisCampanas();
 
   const { datos, cargando, error, recargar } = useDatos(async () => {
     const { data, error: e } = await supabase()
@@ -22,7 +25,8 @@ function Cupones() {
     return (data ?? []) as CampanaCupones[];
   }, []);
 
-  if (!datos) {
+  // Se espera también a "Mis campañas" para preseleccionar una de las suyas.
+  if (!datos || (mis.cargando && !mis.error)) {
     if (error) {
       return (
         <Aviso tipo="error">
@@ -40,19 +44,19 @@ function Cupones() {
     );
   }
 
-  const campana =
-    datos.find((c) => c.id === elegida) ?? datos.find((c) => c.estado === "activa") ?? datos[0];
+  const mias = idsDe(mis.campanas);
+  const lista = miasPrimero(datos, mias);
+  const campana = lista.find((c) => c.id === elegida) ?? campanaPreferida(lista, mias) ?? lista[0];
 
   return (
     <div className="space-y-5">
-      {datos.length > 1 ? (
+      {lista.length > 1 ? (
         <Campo etiqueta="Campaña" className="w-full sm:w-96">
           <Selector value={campana.id} onChange={(e) => setElegida(e.target.value)}>
-            {datos.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.estado === "activa" ? c.nombre : `${c.nombre} (${ESTADOS_CAMPANA[c.estado].etiqueta.toLowerCase()})`}
-              </option>
-            ))}
+            <OpcionesCampana
+              campanas={lista} mias={mias}
+              etiqueta={(c) => (c.estado === "activa" ? c.nombre : `${c.nombre} (${ESTADOS_CAMPANA[c.estado].etiqueta.toLowerCase()})`)}
+            />
           </Selector>
         </Campo>
       ) : (

@@ -8,7 +8,7 @@ import {
   AreaTexto, Aviso, Boton, Campo, Cargando, Casilla, Encabezado, Entrada, Insignia, Selector, Tarjeta, Vacio, useAvisar,
 } from "@/components/ui";
 import { useDatos } from "@/lib/datos";
-import { CATEGORIAS, ESTADOS_CAMPANA, ROLES, TIPOS_CAMPANA } from "@/lib/formato";
+import { CATEGORIAS, ESTADOS_CAMPANA, TIPOS_CAMPANA } from "@/lib/formato";
 import { mensajeError, supabase } from "@/lib/supabase/client";
 import type { Campana, CampoExtra, EstadoCampana, Resultado, TipoCampana, Usuario } from "@/lib/tipos";
 import { CLAVE_BLOQUEADA, TIPOS_CAMPO_EXTRA, claveDeEtiqueta, leerCampana } from "./datos";
@@ -130,6 +130,15 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
   // Se muestran los activos y, al editar, también los que la campaña ya tenía aunque estén inactivos.
   const listaResultados = datos.resultados.filter((r) => r.activo || datos.resultadosCampana.includes(r.id));
   const listaUsuarios = datos.usuarios.filter((u) => u.activo || datos.equipoCampana.includes(u.id));
+  const gruposEquipo: { titulo: string; ayuda?: string; usuarios: Usuario[] }[] = [
+    { titulo: "Supervisores", usuarios: listaUsuarios.filter((u) => u.rol === "supervisor") },
+    { titulo: "Asesores", usuarios: listaUsuarios.filter((u) => u.rol === "asesor") },
+    {
+      titulo: "Administradores (opcional)",
+      ayuda: "Ya ven y administran todas las campañas. Agréguelos solo si también van a llamar en esta.",
+      usuarios: listaUsuarios.filter((u) => u.rol === "admin"),
+    },
+  ];
 
   function cambiar<K extends keyof Valores>(campo: K, valor: Valores[K]) {
     setV((p) => ({ ...p, [campo]: valor }));
@@ -401,24 +410,44 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
           {errores.campos_extra && <p className="mt-3 text-sm font-medium text-red-600">{errores.campos_extra}</p>}
         </Tarjeta>
 
-        <Tarjeta titulo="Equipo asignado">
-          <p className="mb-3 text-sm text-slate-600">Quiénes trabajan esta campaña. Podrá repartirles los contactos después de subir la base.</p>
+        <Tarjeta titulo="Equipo de la campaña (asesores y supervisores)">
+          <p className="mb-1 text-sm text-slate-600">Quiénes trabajan esta campaña. Podrá repartirles los contactos después de subir la base.</p>
+          <p className="mb-4 text-sm text-slate-600">
+            Los supervisores solo ven y administran las campañas donde están en el equipo. Los asesores solo ven las campañas de su equipo.
+          </p>
           {listaUsuarios.length === 0 ? (
             <p className="text-sm text-slate-500">No hay usuarios activos.</p>
           ) : (
-            <div className="grid gap-x-6 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-3">
-              {listaUsuarios.map((u) => (
-                <Casilla
-                  key={u.id}
-                  checked={equipo.has(u.id)}
-                  onChange={() => setEquipo((p) => alternar(p, u.id))}
-                  etiqueta={
-                    <span>
-                      {u.nombre} <span className="text-slate-500">· {ROLES[u.rol] ?? u.rol}{!u.activo && " (inactivo)"}</span>
-                    </span>
-                  }
-                />
-              ))}
+            <div className="space-y-5">
+              {gruposEquipo.map((g) => {
+                if (g.usuarios.length === 0 && g.ayuda) return null;
+                const marcados = g.usuarios.filter((u) => equipo.has(u.id)).length;
+                return (
+                  <fieldset key={g.titulo}>
+                    <legend className="text-sm font-semibold text-slate-900">
+                      {g.titulo}
+                      {g.usuarios.length > 0 && (
+                        <span className="ml-2 font-normal text-slate-500">{marcados} de {g.usuarios.length} en el equipo</span>
+                      )}
+                    </legend>
+                    {g.ayuda && <p className="mt-0.5 text-xs text-slate-500">{g.ayuda}</p>}
+                    {g.usuarios.length === 0 ? (
+                      <p className="mt-2 text-sm text-slate-500">No hay {g.titulo.toLowerCase()} activos.</p>
+                    ) : (
+                      <div className="mt-2 grid gap-x-6 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                        {g.usuarios.map((u) => (
+                          <Casilla
+                            key={u.id}
+                            checked={equipo.has(u.id)}
+                            onChange={() => setEquipo((p) => alternar(p, u.id))}
+                            etiqueta={<span>{u.nombre}{!u.activo && <span className="text-slate-500"> (inactivo)</span>}</span>}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </fieldset>
+                );
+              })}
             </div>
           )}
         </Tarjeta>

@@ -6,10 +6,12 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CampanasActivas } from "@/components/asesor/CampanasActivas";
 import { EnlaceBoton } from "@/components/asesor/EnlaceBoton";
+import { SelectorCampana } from "@/components/asesor/SelectorCampana";
 import { datosDe, haceCuanto } from "@/components/asesor/util";
 import {
   Aviso, Boton, Cargando, Encabezado, Indicador, Insignia, Paginacion, Pestanas, Tabla, Td, Th, Vacio, cx, useAvisar,
 } from "@/components/ui";
+import { guardarLocal, leerLocal, useMisCampanas } from "@/lib/campanas";
 import { useDatos } from "@/lib/datos";
 import { fecha, fechaHora, hoyGT, inicioDia, num, q, telefono } from "@/lib/formato";
 import { usePerfil } from "@/lib/perfil";
@@ -33,14 +35,21 @@ const VACIOS: Record<Pestana, { titulo: string; texto: string }> = {
   tarde: { titulo: "Nada para más tarde", texto: "Aquí verá los contactos con llamada programada a futuro." },
 };
 
+/** Filtro de la cola: el asesor y, si eligió una, la campaña. */
+interface Filtro {
+  asesorId: string;
+  campana: string | null;
+}
+
 /** Casos en cola del asesor para una pestaña. `ahora` es ISO y `hoy` es AAAA-MM-DD de Guatemala. */
-function consultaCola(pestana: Pestana | "compromisos_vencidos", asesorId: string, ahora: string, hoy: string, soloConteo: boolean) {
-  const base = supabase()
+function consultaCola(pestana: Pestana | "compromisos_vencidos", filtro: Filtro, ahora: string, hoy: string, soloConteo: boolean) {
+  let base = supabase()
     .from("crm_v_casos")
     .select(soloConteo ? "id" : "*", { count: "exact", head: soloConteo })
-    .eq("asesor_id", asesorId)
+    .eq("asesor_id", filtro.asesorId)
     .eq("campana_estado", "activa")
     .eq("no_contactar", false);
+  if (filtro.campana) base = base.eq("campana_id", filtro.campana);
   switch (pestana) {
     case "vencidos":
       return base
@@ -57,8 +66,8 @@ function consultaCola(pestana: Pestana | "compromisos_vencidos", asesorId: strin
   }
 }
 
-async function contar(pestana: Pestana | "compromisos_vencidos", asesorId: string, ahora: string, hoy: string): Promise<number> {
-  const { count, error } = await consultaCola(pestana, asesorId, ahora, hoy, true);
+async function contar(pestana: Pestana | "compromisos_vencidos", filtro: Filtro, ahora: string, hoy: string): Promise<number> {
+  const { count, error } = await consultaCola(pestana, filtro, ahora, hoy, true);
   if (error) throw error;
   return count ?? 0;
 }
@@ -71,29 +80,52 @@ export default function Inicio() {
   const [pagina, setPagina] = useState(1);
   const [tomando, setTomando] = useState<string | null>(null);
 
+  // Campaña elegida para trabajar (se recuerda en este navegador). null = todas mis campañas.
+  const claveLocal = `crm.inicio.campana.${perfil.id}`;
+  const [guardada, setGuardada] = useState<string | null>(() => leerLocal(claveLocal));
+  const mis = useMisCampanas();
+  // Solo las activas tienen cola.
+  const activas = (mis.campanas ?? []).filter((c) => c.estado === "activa");
+  const conSelector = activas.length > 1;
+  // Mientras llega la lista se usa la elección guardada; luego se descarta si ya no aplica.
+  const campana: string | null = !mis.campanas
+    ? guardada
+    : conSelector && activas.some((c) => c.id === guardada) ? guardada : null;
+
+  function elegirCampana(id: string | null) {
+    setGuardada(id);
+    guardarLocal(claveLocal, id);
+    setPagina(1);
+  }
+
   const resumen = useDatos(async () => {
     const sb = supabase();
     const ahora = new Date().toISOString();
     const hoy = hoyGT();
+    const filtro: Filtro = { asesorId: perfil.id, campana };
+    let gestionesHoy = sb.from("crm_gestiones").select("id", { count: "exact", head: true })
+      .eq("asesor_id", perfil.id).gte("fecha_hora", inicioDia(hoy));
+    if (campana) gestionesHoy = gestionesHoy.eq("campana_id", campana);
     const [vencidos, compromisos, compromisosVencidos, nuevos, tarde, gestiones, cola] = await Promise.all([
-      contar("vencidos", perfil.id, ahora, hoy),
-      contar("compromisos", perfil.id, ahora, hoy),
-      contar("compromisos_vencidos", perfil.id, ahora, hoy),
-      contar("nuevos", perfil.id, ahora, hoy),
-      contar("tarde", perfil.id, ahora, hoy),
-      sb.from("crm_gestiones").select("id", { count: "exact", head: true })
-        .eq("asesor_id", perfil.id).gte("fecha_hora", inicioDia(hoy)),
+      contar("vencidos", filtro, ahora, hoy),
+      contar("compromisos", filtro, ahora, hoy),
+      contar("compromisos_vencidos", filtro, ahora, hoy),
+      contar("nuevos", filtro, ahora, hoy),
+      contar("tarde", filtro, ahora, hoy),
+      gestionesHoy,
       sb.rpc("crm_cola_disponibles"),
     ]);
     if (gestiones.error) throw gestiones.error;
-    const disponibles = (datosDe<Disponible[] | null>(cola) ?? []).map((d) => ({ ...d, disponibles: Number(d.disponibles) || 0 }));
+    const disponibles = (datosDe<Disponible[] | null>(cola) ?? [])
+      .map((d) => ({ ...d, disponibles: Number(d.disponibles) || 0 }))
+      .filter((d) => !campana || d.campana_id === campana);
     return {
       cuentas: { vencidos, compromisos, nuevos, tarde } satisfies Record<Pestana, number>,
       compromisosVencidos,
       gestionesHoy: gestiones.count ?? 0,
       disponibles,
     };
-  }, [perfil.id]);
+  }, [perfil.id, campana]);
 
   // Mientras el usuario no elija, se abre la primera pestaña que tenga contactos.
   const cuentas = resumen.datos?.cuentas;
@@ -105,7 +137,7 @@ export default function Inicio() {
     const ahora = new Date().toISOString();
     const hoy = hoyGT();
     const desde = (pagina - 1) * POR_PAGINA;
-    const consulta = consultaCola(pestana, perfil.id, ahora, hoy, false);
+    const consulta = consultaCola(pestana, { asesorId: perfil.id, campana }, ahora, hoy, false);
     const ordenada =
       pestana === "compromisos" ? consulta.order("compromiso_fecha", { ascending: true, nullsFirst: false })
       : pestana === "nuevos" ? consulta.order("creado_en", { ascending: true })
@@ -113,12 +145,13 @@ export default function Inicio() {
     const { data, count, error } = await ordenada.order("id").range(desde, desde + POR_PAGINA - 1);
     if (error) throw error;
     return { filas: (data ?? []) as unknown as Caso[], total: count ?? 0, ahora, hoy };
-  }, [perfil.id, pestana, pagina, resumenListo]);
+  }, [perfil.id, campana, pestana, pagina, resumenListo]);
 
   function recargar() {
     setPagina(1);
     resumen.recargar();
     lista.recargar();
+    void mis.recargar();
   }
 
   function cambiarPestana(p: Pestana) {
@@ -157,6 +190,8 @@ export default function Inicio() {
         <Boton variante="secundario" onClick={recargar} cargando={resumen.cargando || lista.cargando}>Actualizar</Boton>
       </Encabezado>
 
+      {conSelector && <SelectorCampana campanas={activas} valor={campana} onCambio={elegirCampana} />}
+
       {resumen.error && <Aviso tipo="error" className="mb-4">{resumen.error}</Aviso>}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -179,8 +214,8 @@ export default function Inicio() {
           className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200"
         >
           <Boton
-            tamano="lg" onClick={() => tomarSiguiente(null)}
-            disabled={totalDisponibles === 0 || tomando !== null} cargando={tomando === "todas"}
+            tamano="lg" onClick={() => tomarSiguiente(campana)}
+            disabled={totalDisponibles === 0 || tomando !== null} cargando={tomando === (campana ?? "todas")}
           >
             Tomar siguiente
           </Boton>

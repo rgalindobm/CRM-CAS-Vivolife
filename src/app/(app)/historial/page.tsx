@@ -4,13 +4,17 @@ import { Fragment, useState } from "react";
 import { SoloRol } from "@/components/SoloRol";
 import { DetalleCompleto, ResumenDetalle } from "@/components/admin/detalleAuditoria";
 import type { Nombres } from "@/components/admin/detalleAuditoria";
+import { OpcionesCampana } from "@/components/navegacion/OpcionesCampana";
 import {
   Aviso, Boton, Campo, Cargando, Encabezado, Entrada, Insignia, Paginacion, Selector, Tabla, Tarjeta, Td, Th, Vacio, cx,
 } from "@/components/ui";
+import { idsDe, miasPrimero, unicaCampana, useMisCampanas } from "@/lib/campanas";
 import { useDatos, useRetraso } from "@/lib/datos";
-import { ACCIONES, ENTIDADES, fechaHora, finDia, hoyGT, inicioDia } from "@/lib/formato";
+import { ACCIONES, ENTIDADES, ESTADOS_CAMPANA, fechaHora, finDia, hoyGT, inicioDia } from "@/lib/formato";
 import { supabase } from "@/lib/supabase/client";
-import type { Auditoria } from "@/lib/tipos";
+import type { Auditoria, Campana } from "@/lib/tipos";
+
+type CampanaFiltro = Pick<Campana, "id" | "nombre" | "estado">;
 
 const POR_PAGINA = 50;
 const COLUMNAS = 6;
@@ -44,6 +48,8 @@ function Historial() {
   const [entidad, setEntidad] = useState("");
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
+  // null = el usuario aún no eligió: si solo ve una campaña, queda preseleccionada.
+  const [campanaElegida, setCampana] = useState<string | null>(null);
   const [pagina, setPagina] = useState(1);
   const [abierta, setAbierta] = useState<number | null>(null);
   const usuarioBuscado = useRetraso(usuario.trim(), 350);
@@ -62,15 +68,30 @@ function Historial() {
       setEntidad("");
       setDesde("");
       setHasta("");
+      setCampana("");
     });
   }
 
+  const opcionesCampana = useDatos(async () => {
+    const { data, error } = await supabase().from("crm_campanas").select("id, nombre, estado").order("nombre");
+    if (error) throw error;
+    return (data ?? []) as CampanaFiltro[];
+  }, []);
+  const mias = idsDe(useMisCampanas().campanas);
+  const campanas = miasPrimero(opcionesCampana.datos ?? [], mias);
+  const campana = campanaElegida ?? unicaCampana(opcionesCampana.datos);
+  // El historial espera a saber cuántas campañas hay, para no consultar dos veces.
+  const campanasListas = opcionesCampana.datos !== undefined || opcionesCampana.error !== null;
+
   const { datos, cargando, error, recargar } = useDatos(async () => {
+    if (!campanasListas) return null;
     let consulta = supabase()
       .from("crm_auditoria")
       .select("id, fecha, usuario_id, usuario_email, accion, entidad, entidad_id, detalle", { count: "exact" });
     if (accion) consulta = consulta.eq("accion", accion);
     if (entidad) consulta = consulta.eq("entidad", entidad);
+    // Cambios de la campaña, sus cargas, repartos, exportaciones, cupones y refuerzos.
+    if (campana) consulta = consulta.eq("entidad_id", campana);
     if (usuarioBuscado) consulta = consulta.ilike("usuario_email", patronContiene(usuarioBuscado));
     if (desde) consulta = consulta.gte("fecha", inicioDia(desde));
     if (hasta) consulta = consulta.lte("fecha", finDia(hasta));
@@ -81,7 +102,7 @@ function Historial() {
       .range(inicio, inicio + POR_PAGINA - 1);
     if (error) throw error;
     return { filas: data as Auditoria[], total: count ?? 0 };
-  }, [accion, entidad, usuarioBuscado, desde, hasta, pagina]);
+  }, [accion, entidad, campana, usuarioBuscado, desde, hasta, pagina, campanasListas]);
 
   // Nombres de personas, campañas, resultados y motivos, para no mostrar identificadores.
   // Si esta consulta falla, el historial se muestra igual (con los identificadores).
@@ -96,7 +117,7 @@ function Historial() {
   }, []);
   const mapaNombres = nombres ?? SIN_NOMBRES;
 
-  const hayFiltros = Boolean(accion || usuario || entidad || desde || hasta);
+  const hayFiltros = Boolean(accion || usuario || entidad || desde || hasta || campanaElegida);
   const soloExportaciones = accion === "exportar";
   const rangoInvertido = Boolean(desde && hasta && desde > hasta);
   const hoy = hoyGT();
@@ -115,11 +136,20 @@ function Historial() {
       </Aviso>
 
       <Tarjeta className="mb-4">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           <Campo etiqueta="Acción">
             <Selector value={accion} onChange={(e) => filtrar(() => setAccion(e.target.value))}>
               <option value="">Todas</option>
               {Object.entries(ACCIONES).map(([clave, etiqueta]) => <option key={clave} value={clave}>{etiqueta}</option>)}
+            </Selector>
+          </Campo>
+          <Campo etiqueta="Campaña">
+            <Selector value={campana} onChange={(e) => filtrar(() => setCampana(e.target.value))}>
+              <option value="">Todas</option>
+              <OpcionesCampana
+                campanas={campanas} mias={mias}
+                etiqueta={(c) => (c.estado === "activa" ? c.nombre : `${c.nombre} (${ESTADOS_CAMPANA[c.estado].etiqueta.toLowerCase()})`)}
+              />
             </Selector>
           </Campo>
           <Campo etiqueta="Sobre qué">
@@ -156,7 +186,8 @@ function Historial() {
       </Tarjeta>
 
       {error && <Aviso tipo="error" className="mb-3">{error}</Aviso>}
-      {!datos && cargando && <Cargando />}
+      {opcionesCampana.error && <Aviso tipo="alerta" className="mb-3">No se pudo cargar la lista de campañas: {opcionesCampana.error}</Aviso>}
+      {!datos && (cargando || !campanasListas) && <Cargando />}
       {datos && datos.filas.length === 0 && !cargando && (
         <Vacio titulo={hayFiltros ? "No hay cambios con esos filtros" : "Todavía no hay cambios registrados"}>
           {hayFiltros ? "Pruebe con otro rango de fechas o limpie los filtros." : "Aquí aparecerá cada cambio que se haga en el CRM."}
