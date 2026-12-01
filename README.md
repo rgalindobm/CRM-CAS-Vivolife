@@ -63,6 +63,30 @@ Producción se despliega desde la rama `main`.
 
 `scripts/prueba-reglas.mjs` prueba contra Supabase real, entrando como usuarios, 57 reglas (RLS, dominio, intentos, agotado, no contactar, cupones en paralelo, bloqueo, cargas sin duplicados, base completa, exportación registrada). Necesita tres usuarios temporales con contraseña creados por SQL; ver el encabezado del archivo. Borre esos usuarios y las campañas "PRUEBA REGLAS …" al terminar.
 
+## Quién ve qué
+
+| | Administrador | Supervisor | Asesor |
+|---|---|---|---|
+| Campañas | Todas | Solo donde está en el equipo | Solo las de su equipo |
+| Contactos y casos | Todos | Todos los de sus campañas | Solo los asignados a él |
+| Llamadas (gestiones) | Todas | Las de sus campañas | Las de sus casos |
+| Cargar bases, asignar, exportar, cupones, refuerzos | Todo | Solo en sus campañas | No |
+| Historial | Todo | Lo suyo y lo de sus campañas | No |
+| Usuarios | Agrega, edita, da acceso | Solo da acceso a asesores de sus campañas | No |
+| Campañas, resultados y motivos | Crea y edita | No | No |
+
+Se hace cumplir en la base de datos (RLS y funciones, migración `crm_09`), no solo en pantalla. Los casos nunca se editan directo: solo por las funciones del CRM. Prueba automática: `scripts/prueba-permisos.mjs` (39 reglas).
+
+**Para que un supervisor o asesor vea una campaña, el administrador debe agregarlo al equipo** (Campañas → Editar → Equipo).
+
+## Carga de bases con IA
+
+Al subir un Excel o CSV, la función `supabase/functions/crm-asistente-carga` le pide a Claude (`claude-opus-5-5`) que interprete el archivo: fila de encabezados, qué columna es qué, nombres partidos en dos columnas, dos teléfonos en una celda, formato de fechas, coma decimal y valores de estado de tarjeta. También marca columnas sensibles (número de tarjeta, DPI) para no cargarlas.
+
+- **Solo salen hacia Claude los encabezados y 5 filas de muestra con los datos personales ocultos** (ej. `Ma*** Pé***`, `55##-##34`). La base completa nunca sale; la app aplica el plan a todas las filas en el navegador. En la pantalla, "Ver lo enviado" muestra exactamente qué se envió.
+- La llave `ANTHROPIC_API_KEY` vive solo en Supabase (Edge Functions → Secrets).
+- Si la llave falta o la IA falla, se usa el lector estándar y se puede mapear a mano.
+
 ## Acceso de usuarios (sin correo)
 
 No se usa el servidor de correo de Blue Medical. Para que alguien entre:

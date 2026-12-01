@@ -7,8 +7,10 @@ import type { DragEvent } from "react";
 import {
   Aviso, Boton, Cargando, Casilla, Encabezado, Indicador, Insignia, Selector, Tabla, Tarjeta, Td, Th, Vacio, cx, useAvisar,
 } from "@/components/ui";
-import { CAMPOS_BASE, TAMANO_LOTE, detectarMapeo, validarBase } from "@/lib/carga";
-import type { CampoBase, FilaValidada, Mapeo } from "@/lib/carga";
+import { aplicarPlan, prepararResumen } from "@/lib/asistenteCarga";
+import type { PlanCarga, RespuestaAsistente, ResumenAsistente } from "@/lib/asistenteCarga";
+import { CAMPOS_BASE, PROHIBIDOS, TAMANO_LOTE, detectarMapeo, validarBase } from "@/lib/carga";
+import type { CampoBase, FilaValidada, Mapeo, OpcionesCarga } from "@/lib/carga";
 import { useDatos } from "@/lib/datos";
 import { leerLibro, normalizar } from "@/lib/excel";
 import type { Celda, Hoja } from "@/lib/excel";
@@ -20,11 +22,51 @@ import { leerCampana } from "./datos";
 type Destino = NonNullable<Mapeo["columnas"][number]>;
 type Fase = "preparar" | "cargando" | "error" | "listo";
 
+/**
+ * Asistente de IA: interpreta el archivo a partir de un resumen enmascarado.
+ * `enviado` es exactamente lo que salió hacia la IA (para «Ver lo enviado»).
+ */
+type EstadoIA =
+  | { fase: "inactivo" }
+  | { fase: "consultando"; enviado: ResumenAsistente }
+  | { fase: "listo"; enviado: ResumenAsistente; plan: PlanCarga }
+  | { fase: "no_disponible"; enviado: ResumenAsistente | null; detalle: string | null }
+  | { fase: "omitido"; enviado: ResumenAsistente | null };
+
 const FILAS_VISTA = 20;
 const MAX_OBSERVACIONES = 100;
+const ESPERA_IA_MS = 120_000;
+const SIN_OPCIONES: OpcionesCarga = {};
+const FORMATOS_FECHA: Record<NonNullable<OpcionesCarga["formatoFecha"]>, string> = {
+  "dd/mm/aaaa": "día/mes/año",
+  "mm/dd/aaaa": "mes/día/año",
+  "aaaa-mm-dd": "año-mes-día",
+};
 
-/** Encabezados con datos de tarjeta: nunca se cargan (misma regla que la detección automática). */
-const PROHIBIDOS = /^(numerodetarjeta|numerodelatarjeta|numerotarjeta|notarjeta|tarjetanumero|cardnumber|pan|cvv|cvc|codigodeseguridad)$/;
+/** Pide el plan a la función crm-asistente-carga. Nunca lanza: si algo falla, se usa el lector estándar. */
+async function pedirPlan(resumen: ResumenAsistente): Promise<RespuestaAsistente | { rechazado: string }> {
+  try {
+    const { data, error } = await supabase().functions.invoke("crm-asistente-carga", { body: resumen, timeout: ESPERA_IA_MS });
+    if (error) {
+      // La función respondió con error antes de consultar a la IA (sesión, permiso, solicitud).
+      let mensaje = "No se pudo consultar al asistente";
+      try {
+        const contexto = (error as { context?: Response }).context;
+        const cuerpo = contexto ? await contexto.json() : null;
+        if (typeof cuerpo?.error === "string") mensaje = cuerpo.error;
+      } catch {
+        /* se usa el mensaje genérico */
+      }
+      return { rechazado: mensaje };
+    }
+    const r = data as Partial<{ configurado: boolean; plan: PlanCarga; error: string }> | null;
+    if (r?.configurado === false) return { configurado: false };
+    if (r?.configurado === true && r.plan && Array.isArray(r.plan.columnas)) return { configurado: true, plan: r.plan };
+    return { configurado: true, error: typeof r?.error === "string" ? r.error : "Respuesta no válida del asistente" };
+  } catch (e) {
+    return { rechazado: mensajeError(e) };
+  }
+}
 
 interface Envio {
   cargaId: string | null;
@@ -58,6 +100,21 @@ function valorLimpio(f: FilaValidada, d: Destino): string {
   }
 }
 
+/** Qué salió hacia la IA, para auditoría: el JSON exacto que se envió. */
+function LineaEnviado({ enviado }: { enviado: ResumenAsistente }) {
+  return (
+    <details className="mt-2 text-xs text-slate-500">
+      <summary className="cursor-pointer">
+        Se enviaron a la IA solo los encabezados y 5 filas de muestra con los datos personales ocultos.{" "}
+        <span className="font-semibold text-blue-700 underline">Ver lo enviado</span>
+      </summary>
+      <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-slate-50 p-3 text-[11px] leading-relaxed text-slate-700 ring-1 ring-slate-200">
+        {JSON.stringify(enviado, null, 2)}
+      </pre>
+    </details>
+  );
+}
+
 export function AsistenteCarga({ campanaId }: { campanaId: string }) {
   const { datos, cargando, error } = useDatos(() => leerCampana(campanaId), [campanaId]);
 
@@ -81,7 +138,10 @@ function Asistente({ campana }: { campana: Campana }) {
   const [leyendo, setLeyendo] = useState(false);
   const [errorArchivo, setErrorArchivo] = useState<string | null>(null);
   const [sobreZona, setSobreZona] = useState(false);
-  // Paso 2: correcciones del usuario al mapeo detectado (null = usar el detectado)
+  // Paso 2: asistente de IA y correcciones del usuario al mapeo (null = usar el sugerido/detectado)
+  const [ia, setIa] = useState<EstadoIA>({ fase: "inactivo" });
+  /** Número de la consulta vigente: las respuestas de consultas viejas o saltadas se descartan. */
+  const consultaIA = useRef(0);
   const [columnasManual, setColumnasManual] = useState<Mapeo["columnas"] | null>(null);
   // Paso 4 y 5
   const [baseCompleta, setBaseCompleta] = useState(false);
@@ -94,12 +154,22 @@ function Asistente({ campana }: { campana: Campana }) {
   const enviando = useRef(false);
 
   const filas = hojas?.[hojaIdx]?.filas ?? null;
-  const detectado = useMemo(() => (filas ? detectarMapeo(filas, camposExtra) : null), [filas, camposExtra]);
-  const mapeo = useMemo<Mapeo | null>(
-    () => (detectado ? { ...detectado, columnas: columnasManual ?? detectado.columnas } : null),
-    [detectado, columnasManual],
+  const planIA = ia.fase === "listo" ? ia.plan : null;
+  const aplicado = useMemo(
+    () => (filas && planIA ? aplicarPlan(filas, planIA, { campos_extra: camposExtra }) : null),
+    [filas, planIA, camposExtra],
   );
-  const validacion = useMemo(() => (filas && mapeo ? validarBase(filas, mapeo) : null), [filas, mapeo]);
+  const detectado = useMemo(
+    () => (filas && !aplicado ? detectarMapeo(filas, camposExtra) : null),
+    [filas, aplicado, camposExtra],
+  );
+  const base = aplicado?.mapeo ?? detectado;
+  const opciones = aplicado?.opciones ?? SIN_OPCIONES;
+  const mapeo = useMemo<Mapeo | null>(
+    () => (base ? { ...base, columnas: columnasManual ?? base.columnas } : null),
+    [base, columnasManual],
+  );
+  const validacion = useMemo(() => (filas && mapeo ? validarBase(filas, mapeo, opciones) : null), [filas, mapeo, opciones]);
 
   // Evita cerrar la pestaña a media carga.
   useEffect(() => {
@@ -121,19 +191,52 @@ function Asistente({ campana }: { campana: Campana }) {
     }
     setLeyendo(true);
     setErrorArchivo(null);
+    let leido: { libro: Hoja[]; idx: number } | null = null;
     try {
       const libro = await leerLibro(f);
-      const conDatos = libro.findIndex((h) => h.filas.length > 1);
+      const idx = Math.max(0, libro.findIndex((h) => h.filas.length > 1));
       setArchivo(f);
       setHojas(libro);
-      setHojaIdx(Math.max(0, conDatos));
+      setHojaIdx(idx);
       setColumnasManual(null);
       setBaseCompleta(false);
+      leido = { libro, idx };
     } catch (e) {
       setErrorArchivo(`No se pudo leer el archivo. Verifique que sea un Excel (.xlsx) o CSV válido. Detalle: ${mensajeError(e)}`);
     } finally {
       setLeyendo(false);
     }
+    if (leido) await interpretarConIA(leido.libro[leido.idx], f.name);
+  }
+
+  /** Envía a la IA solo el resumen enmascarado de la hoja y aplica su plan si responde. */
+  async function interpretarConIA(hoja: Hoja | undefined, nombreArchivo: string) {
+    const id = ++consultaIA.current;
+    if (!hoja || hoja.filas.length < 2) {
+      setIa({ fase: "inactivo" });
+      return;
+    }
+    const enviado = prepararResumen(hoja.filas, campana, { archivo: nombreArchivo, hoja: hoja.nombre });
+    setIa({ fase: "consultando", enviado });
+    const r = await pedirPlan(enviado);
+    if (id !== consultaIA.current) return; // se saltó, o cambió el archivo o la hoja
+    setColumnasManual(null);
+    if ("rechazado" in r) setIa({ fase: "no_disponible", enviado: null, detalle: r.rechazado });
+    else if (!r.configurado) setIa({ fase: "no_disponible", enviado: null, detalle: null });
+    else if ("plan" in r) setIa({ fase: "listo", enviado, plan: r.plan });
+    else setIa({ fase: "no_disponible", enviado, detalle: r.error });
+  }
+
+  function usarLectorEstandar() {
+    consultaIA.current++;
+    setColumnasManual(null);
+    setIa((antes) => ({ fase: "omitido", enviado: antes.fase === "consultando" ? antes.enviado : null }));
+  }
+
+  function cambiarHoja(idx: number) {
+    setHojaIdx(idx);
+    setColumnasManual(null);
+    if (archivo) void interpretarConIA(hojas?.[idx], archivo.name);
   }
 
   function alSoltar(e: DragEvent<HTMLLabelElement>) {
@@ -222,6 +325,8 @@ function Asistente({ campana }: { campana: Campana }) {
 
   function reiniciar() {
     envio.current = null;
+    consultaIA.current++;
+    setIa({ fase: "inactivo" });
     setArchivo(null);
     setHojas(null);
     setHojaIdx(0);
@@ -326,6 +431,29 @@ function Asistente({ campana }: { campana: Campana }) {
   ];
   const observaciones = validacion?.filas.filter((f) => f.errores.length > 0 || f.avisos.length > 0) ?? [];
   const primeraFilaDatos = (mapeo?.filaEncabezados ?? 0) + 1;
+  /** Mientras la IA interpreta el archivo no se muestran columnas ni revisión. */
+  const mapeoVisible = ia.fase === "consultando" ? null : mapeo;
+  const sensibles = new Set(aplicado?.sensibles ?? []);
+  const compuestoActivo = opciones.nombreCompuesto && columnas[opciones.nombreCompuesto[0]] === "nombre"
+    ? opciones.nombreCompuesto
+    : null;
+  const ajustes: string[] = [];
+  if (aplicado) {
+    if (compuestoActivo) {
+      ajustes.push(`El nombre se arma uniendo ${compuestoActivo.filter((c, k) => k === 0 || !columnas[c]).map((c) => `«${nombreColumna(c)}»`).join(" + ")}.`);
+    }
+    const t = opciones.telefonosEnUnaCelda;
+    if (t !== undefined && columnas[t] === "telefono") {
+      ajustes.push(`«${nombreColumna(t)}» trae dos teléfonos en la misma celda: el segundo va a «Teléfono 2».`);
+    }
+    if (opciones.formatoFecha && columnas.includes("vencimiento")) ajustes.push(`Las fechas se leen como ${FORMATOS_FECHA[opciones.formatoFecha]}.`);
+    if (opciones.separadorDecimal && columnas.includes("monto_pendiente")) {
+      ajustes.push(`Los montos usan ${opciones.separadorDecimal === "," ? "coma" : "punto"} decimal.`);
+    }
+    if (planIA?.estado_tarjeta_valores?.length && columnas.includes("estado_tarjeta")) {
+      ajustes.push(`Estado de tarjeta: ${planIA.estado_tarjeta_valores.map((e) => `«${e.valor}» = ${ESTADOS_TARJETA[e.estado]}`).join(", ")}.`);
+    }
+  }
 
   /** Primer valor con dato de la columna, para reconocerla. */
   function ejemplo(col: number): string {
@@ -387,7 +515,7 @@ function Asistente({ campana }: { campana: Campana }) {
           {hojas && hojas.length > 1 && (
             <label className="mt-4 block max-w-sm">
               <span className="mb-1 block text-sm font-medium text-slate-700">Hoja del libro</span>
-              <Selector value={hojaIdx} onChange={(e) => { setHojaIdx(Number(e.target.value)); setColumnasManual(null); }}>
+              <Selector value={hojaIdx} disabled={leyendo} onChange={(e) => cambiarHoja(Number(e.target.value))}>
                 {hojas.map((h, i) => (
                   <option key={i} value={i}>{h.nombre} ({num(Math.max(0, h.filas.length - 1))} filas)</option>
                 ))}
@@ -396,17 +524,74 @@ function Asistente({ campana }: { campana: Campana }) {
           )}
         </Tarjeta>
 
-        {mapeo && sinFilas && (
+        {ia.fase === "consultando" && (
+          <Tarjeta titulo="2. Columnas">
+            <div className="flex flex-wrap items-center gap-3" role="status">
+              <span className="h-5 w-5 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" aria-hidden />
+              <span className="text-sm font-semibold text-slate-800">Interpretando el archivo con IA…</span>
+              <Boton variante="secundario" tamano="sm" onClick={usarLectorEstandar}>Usar lector estándar</Boton>
+            </div>
+            <p className="mt-2 text-xs text-slate-500">Suele tardar menos de un minuto.</p>
+            <LineaEnviado enviado={ia.enviado} />
+          </Tarjeta>
+        )}
+
+        {mapeoVisible && sinFilas && (
           <Aviso tipo="alerta">
             {hojas && hojas.length > 1 ? "Esta hoja no tiene filas con datos. Elija otra hoja." : "El archivo no tiene filas con datos debajo de los encabezados."}
           </Aviso>
         )}
 
-        {mapeo && !sinFilas && (
+        {mapeoVisible && !sinFilas && (
           <Tarjeta titulo="2. Columnas">
-            <p className="mb-3 text-sm text-slate-600">
-              Encabezados leídos de la fila {mapeo.filaEncabezados + 1}. Revise a qué campo va cada columna y corrija lo que haga falta.
-            </p>
+            {ia.fase === "listo" && (
+              <div className="mb-3">
+                <p className="text-sm text-slate-600">
+                  El asistente de IA interpretó el archivo (encabezados en la fila {mapeoVisible.filaEncabezados + 1}).
+                  Revise a qué campo va cada columna y corrija lo que haga falta.
+                </p>
+                <LineaEnviado enviado={ia.enviado} />
+                {aplicado && aplicado.advertencias.length > 0 && (
+                  <Aviso tipo="alerta" className="mt-3">
+                    <ul className="list-disc space-y-1 pl-5">
+                      {aplicado.advertencias.map((a, k) => <li key={k}>{a}</li>)}
+                    </ul>
+                  </Aviso>
+                )}
+                {ajustes.length > 0 && (
+                  <div className="mt-3 text-sm text-slate-700">
+                    <span className="font-semibold">Ajustes que se aplican a todas las filas:</span>
+                    <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                      {ajustes.map((a, k) => <li key={k}>{a}</li>)}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
+            {ia.fase !== "listo" && (
+              <div className="mb-3">
+                <p className="text-sm text-slate-600">
+                  Encabezados leídos de la fila {mapeoVisible.filaEncabezados + 1}. Revise a qué campo va cada columna y corrija lo que haga falta.
+                </p>
+                {ia.fase === "no_disponible" && (
+                  <p className="mt-1 text-xs text-slate-500">
+                    Asistente de IA no disponible: se usó el lector estándar.{ia.detalle && <> ({ia.detalle})</>}
+                  </p>
+                )}
+                {ia.fase === "omitido" && (
+                  <p className="mt-1 text-xs text-slate-500">
+                    Se usó el lector estándar.{" "}
+                    <button
+                      type="button" className="font-semibold text-blue-700 underline"
+                      onClick={() => archivo && void interpretarConIA(hojas?.[hojaIdx], archivo.name)}
+                    >
+                      Interpretar con IA
+                    </button>
+                  </p>
+                )}
+                {(ia.fase === "no_disponible" || ia.fase === "omitido") && ia.enviado && <LineaEnviado enviado={ia.enviado} />}
+              </div>
+            )}
             <Tabla>
               <thead>
                 <tr>
@@ -416,25 +601,33 @@ function Asistente({ campana }: { campana: Campana }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {mapeo.encabezados.map((titulo, i) => {
-                  const prohibida = PROHIBIDOS.test(normalizar(titulo));
+                {mapeoVisible.encabezados.map((titulo, i) => {
+                  const sensible = sensibles.has(i) || PROHIBIDOS.test(normalizar(titulo));
+                  const sugerencia = aplicado?.sugerencias[i] ?? null;
+                  const comoIA = !!aplicado && (columnas[i] ?? null) === (aplicado.mapeo.columnas[i] ?? null);
+                  const seUneAlNombre = !!compuestoActivo && compuestoActivo.indexOf(i) > 0 && !columnas[i];
                   return (
                     <tr key={i}>
                       <Td className="font-medium">{nombreColumna(i)}</Td>
-                      <Td className="max-w-56 truncate text-slate-500">{prohibida ? "•••" : ejemplo(i) || "—"}</Td>
+                      <Td className="max-w-56 truncate text-slate-500">{sensible ? "•••" : ejemplo(i) || "—"}</Td>
                       <Td>
-                        {prohibida ? (
-                          <Insignia tono="rojo">No se carga: dato de tarjeta</Insignia>
+                        {sensible ? (
+                          <Insignia tono="rojo">Dato sensible: no se carga</Insignia>
                         ) : (
-                          <Selector
-                            aria-label={`Campo para la columna ${nombreColumna(i)}`} className="min-w-52"
-                            value={columnas[i] ?? ""} onChange={(e) => cambiarColumna(i, e.target.value)}
-                          >
-                            <option value="">No cargar</option>
-                            {CAMPOS_BASE.map((c) => <option key={c.campo} value={c.campo}>{c.etiqueta}</option>)}
-                            {camposExtra.map((x) => <option key={x.clave} value={`extra:${x.clave}`}>Extra: {x.etiqueta}</option>)}
-                          </Selector>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Selector
+                              aria-label={`Campo para la columna ${nombreColumna(i)}`} className="min-w-52"
+                              value={columnas[i] ?? ""} onChange={(e) => cambiarColumna(i, e.target.value)}
+                            >
+                              <option value="">No cargar</option>
+                              {CAMPOS_BASE.map((c) => <option key={c.campo} value={c.campo}>{c.etiqueta}</option>)}
+                              {camposExtra.map((x) => <option key={x.clave} value={`extra:${x.clave}`}>Extra: {x.etiqueta}</option>)}
+                            </Selector>
+                            {sugerencia && comoIA && <Insignia tono="azul">Sugerido por IA</Insignia>}
+                          </div>
                         )}
+                        {seUneAlNombre && <p className="mt-1 text-xs font-medium text-slate-700">Se une a «Nombre»</p>}
+                        {sugerencia?.motivo && <p className="mt-1 max-w-md text-xs text-slate-500">{sugerencia.motivo}</p>}
                       </Td>
                     </tr>
                   );
@@ -443,7 +636,7 @@ function Asistente({ campana }: { campana: Campana }) {
             </Tabla>
             {columnasManual && (
               <Boton variante="fantasma" tamano="sm" className="mt-2" onClick={() => setColumnasManual(null)}>
-                Volver a la detección automática
+                {aplicado ? "Volver a lo sugerido por la IA" : "Volver a la detección automática"}
               </Boton>
             )}
             {!mapeoCompleto && (
@@ -457,7 +650,7 @@ function Asistente({ campana }: { campana: Campana }) {
           </Tarjeta>
         )}
 
-        {mapeo && validacion && !sinFilas && mapeoCompleto && (
+        {mapeoVisible && validacion && !sinFilas && mapeoCompleto && (
           <Tarjeta titulo="3. Revisión">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Indicador etiqueta="Filas válidas" valor={num(validacion.validas)} detalle="Se cargan" tono="verde" />
@@ -517,7 +710,7 @@ function Asistente({ campana }: { campana: Campana }) {
           </Tarjeta>
         )}
 
-        {mapeo && validacion && !sinFilas && mapeoCompleto && (
+        {mapeoVisible && validacion && !sinFilas && mapeoCompleto && (
           <Tarjeta titulo="4. Cargar">
             <Casilla
               checked={baseCompleta} onChange={(e) => setBaseCompleta(e.target.checked)}

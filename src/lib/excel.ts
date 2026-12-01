@@ -39,7 +39,7 @@ export async function leerLibro(archivo: File): Promise<Hoja[]> {
       texto = new TextDecoder("windows-1252").decode(bytes);
     }
     texto = texto.replace(/^\uFEFF/, "");
-    const r = Papa.parse<string[]>(texto, { skipEmptyLines: true });
+    const r = Papa.parse<string[]>(texto, { skipEmptyLines: false });
     return [{ nombre: archivo.name, filas: r.data.map((f) => f.map((c) => valorCelda(c))) }];
   }
   if (nombre.endsWith(".xls")) {
@@ -51,10 +51,12 @@ export async function leerLibro(archivo: File): Promise<Hoja[]> {
   const hojas: Hoja[] = [];
   libro.eachSheet((hoja) => {
     const filas: Celda[][] = [];
-    hoja.eachRow({ includeEmpty: false }, (fila) => {
+    hoja.eachRow({ includeEmpty: false }, (fila, numero) => {
       const valores = fila.values as unknown[]; // índice 0 vacío
       const celdas: Celda[] = [];
       for (let i = 1; i < valores.length; i++) celdas.push(valorCelda(valores[i]));
+      // Las filas vacías se conservan como [] para que el número de fila coincida con el de Excel.
+      while (filas.length < numero - 1) filas.push([]);
       filas.push(celdas);
     });
     hojas.push({ nombre: hoja.name, filas });
