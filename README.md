@@ -1,1 +1,87 @@
-# CRM-CAS-Vivolife
+# CRM CAS
+
+CRM web del contact center (CAS) de Blue Medical para las campañas de Vivolife. Los asesores registran cada llamada a mano; no hay integración con la central telefónica.
+
+- Español, moneda Q, zona horaria America/Guatemala.
+- Next.js (App Router) + Tailwind + Supabase (Postgres, Auth, RLS).
+- Sin llaves secretas: la app usa solo la URL y la publishable key de Supabase. Toda la seguridad vive en la base de datos.
+
+## Variables de entorno
+
+| Variable | Valor |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | `https://gcgxarlzzcemjpjqopyk.supabase.co` |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | publishable key del proyecto (`sb_publishable_…`) |
+
+Están en `.env.example`. En Vercel van en Settings → Environment Variables. No se usa `service_role`; si algún día hiciera falta, va solo en Vercel/Supabase, nunca en el repositorio.
+
+## Correr en local
+
+```bash
+cp .env.example .env.local
+npm install
+npm run dev
+```
+
+## Base de datos
+
+Las migraciones están en `supabase/migrations/` y se aplican en orden. Todo usa el prefijo `crm_` en `public` y el esquema privado `crm_privado`; no tocan los esquemas `core` ni `staging` del tablero que comparte el proyecto.
+
+| Archivo | Contenido |
+|---|---|
+| `crm_01_tablas` | Tablas, índices, permisos base, RLS activado |
+| `crm_02_seguridad` | Quién soy / rol, restricción de dominio en `auth.users`, políticas RLS |
+| `crm_03_reglas` | Trigger de gestiones (intentos, estados, no contactar), historial de cambios |
+| `crm_04_funciones` | Vista `crm_v_casos` y funciones: cola, bloqueo, asignación, cupones, cargas |
+| `crm_05_dashboard` | `crm_dashboard` y `crm_exportar` (cada exportación queda registrada) |
+| `crm_06_semilla` | Administrador inicial, resultados, motivos, 3 campañas y 450 cupones |
+| `crm_07_ajuste_extra` | Ajuste del filtro de campos extra |
+
+### Reglas que hace cumplir la base de datos
+
+1. Solo correos `@mibluemedical.com` pueden tener cuenta (trigger en `auth.users`, aplica a todo el proyecto).
+2. Solo entra al CRM quien esté en `crm_usuarios` y activo. Roles: asesor, supervisor, admin.
+3. El asesor solo ve sus contactos asignados (RLS). Exportar es solo para supervisor y admin, y queda en el historial.
+4. Cada gestión exige resultado y comentario; sube el contador de intentos; al llegar al tope el caso pasa a "agotado" sin borrarse.
+5. Las gestiones no se editan ni se borran.
+6. Dos asesores no pueden tomar el mismo contacto (bloqueo de 15 minutos y `FOR UPDATE SKIP LOCKED`).
+7. "No contactar" saca al contacto de todas las colas.
+8. Un cupón no se asigna dos veces; un contacto recibe un solo cupón por campaña.
+9. Cargar una base no borra historial ni duplica contactos (ID de suscripción, luego teléfono). Con "base completa", los casos que ya no vienen pasan a "resuelto".
+10. No hay campo para números de tarjeta; comentarios y cargas rechazan o descartan valores que parezcan número de tarjeta.
+
+## Configuración de Supabase Auth (manual, una vez)
+
+En el panel de Supabase → Authentication:
+
+1. **URL Configuration** → *Site URL*: la URL de producción de Vercel. *Redirect URLs*: `https://<dominio>/**` y `http://localhost:3000/**`.
+2. **Emails → Magic Link**: usar esta plantilla para que el enlace pida un clic de confirmación (evita que los filtros de correo gasten el enlace) y además traiga el código:
+
+   ```html
+   <h2>CRM CAS</h2>
+   <p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email">Entrar al CRM CAS</a></p>
+   <p>O escriba este código en la pantalla de inicio de sesión: <strong>{{ .Token }}</strong></p>
+   ```
+
+   Usar la misma plantilla en **Confirm signup** (es el correo que recibe un usuario la primera vez).
+3. **SMTP Settings**: configurar un SMTP propio. El correo integrado de Supabase solo envía a miembros de la organización y muy pocos correos por hora.
+
+## Estructura
+
+```
+src/app/login, src/app/auth/confirm   Acceso por enlace mágico
+src/app/(app)/                        Pantallas (todas son componentes de cliente)
+  page.tsx                            Inicio / cola del día
+  contactos/                          Lista y ficha + registro de llamada
+  campanas/                           Lista, vista, crear/editar, cargar base
+  cupones/ reportes/ historial/ usuarios/ configuracion/
+src/components/                       Interfaz compartida y componentes por área
+src/lib/                              Cliente Supabase, tipos, formatos, Excel, validación de cargas
+supabase/migrations/                  Esquema, seguridad y reglas
+public/plantillas/                    Plantilla y Excel de ejemplo para cargar bases
+scripts/generar-plantillas.mjs        Regenera los Excel de ejemplo (datos ficticios)
+```
+
+## Carga de bases
+
+Columnas reconocidas (por nombre, con variantes): ID suscripción, Nombre, Teléfono, Teléfono 2, Correo, Plan, Vencimiento, Estado tarjeta, Monto pendiente, Asesor (correo), más los campos extra de cada campaña. Ejemplo: `public/plantillas/ejemplo-base.xlsx`.

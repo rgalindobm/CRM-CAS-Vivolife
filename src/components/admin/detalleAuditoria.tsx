@@ -1,0 +1,367 @@
+"use client";
+
+// Convierte el `detalle` (jsonb) de crm_auditoria en texto legible.
+// Formas que escribe el servidor (ver supabase/migrations):
+//   crear    → { despues: fila completa }
+//   editar   → { antes: {solo campos cambiados}, despues: {solo campos cambiados} }
+//   eliminar → { antes: fila completa }
+//   exportar → { tipo, campana, desde, hasta, asesor_id, filas }
+//   cargar_base → { carga_id, archivo, filas, nuevos, actualizados, reactivados, duplicados, invalidos, resueltos, base_completa }
+//   asignar → { asesor_id, casos } · repartir → { asesores: uuid[], casos, solo_sin_asignar }
+//   otras → pares clave/valor sueltos.
+import type { ReactNode } from "react";
+import {
+  CATEGORIAS, ESTADOS_CAMPANA, ESTADOS_CASO, ESTADOS_CUPON, ESTADOS_TARJETA, ROLES, TIPOS_CAMPANA,
+  fecha, fechaHora, num, q, telefono,
+} from "@/lib/formato";
+import type { Auditoria } from "@/lib/tipos";
+
+/** id (uuid) → nombre, para mostrar personas, campañas, resultados y motivos en vez de identificadores. */
+export type Nombres = Record<string, string>;
+
+type Objeto = Record<string, unknown>;
+
+const CAMPOS: Record<string, string> = {
+  id: "Identificador",
+  nombre: "Nombre",
+  email: "Correo",
+  correo: "Correo",
+  rol: "Rol",
+  activo: "Activo",
+  auth_user_id: "Cuenta de acceso",
+  creado_en: "Creado",
+  creado_por: "Creado por",
+  actualizado_en: "Actualizado",
+  categoria: "Categoría",
+  requiere_motivo: "Requiere motivo",
+  orden: "Orden",
+  tipo: "Tipo",
+  descripcion: "Descripción",
+  fecha_inicio: "Fecha de inicio",
+  fecha_fin: "Fecha de fin",
+  meta_diaria: "Meta diaria",
+  meta_total: "Meta total",
+  max_intentos: "Máximo de intentos",
+  dias_entre_intentos: "Días entre intentos",
+  guion: "Guion",
+  estado: "Estado",
+  estado_anterior: "Estado anterior",
+  comparte_base: "Comparte base",
+  campos_extra: "Campos extra",
+  usa_cupones: "Usa cupones",
+  usa_refuerzo_whatsapp: "Usa refuerzo de WhatsApp",
+  equipo: "Equipo",
+  resultados: "Resultados",
+  id_suscripcion: "ID de suscripción",
+  telefono: "Teléfono",
+  telefono2: "Teléfono 2",
+  plan: "Plan",
+  vencimiento: "Vencimiento",
+  estado_tarjeta: "Estado de tarjeta",
+  monto_pendiente: "Monto pendiente",
+  fuente: "Fuente",
+  no_contactar: "No contactar",
+  no_contactar_en: "No contactar desde",
+  no_contactar_por: "No contactar marcado por",
+  codigo: "Código",
+  numero: "Número",
+  contacto_id: "Contacto",
+  campana_id: "Campaña",
+  campana: "Campaña",
+  campana_contacto_id: "Caso",
+  asignado_por: "Asignado por",
+  asignado_en: "Asignado el",
+  canjeado_en: "Canjeado el",
+  canje_sede: "Sede del canje",
+  canje_referencia: "Referencia del canje",
+  fecha_envio: "Fecha de envío",
+  origen: "Origen",
+  nota: "Nota",
+  desde: "Desde",
+  hasta: "Hasta",
+  filas: "Filas",
+  asesor_id: "Asesor",
+  asesores: "Asesores",
+  casos: "Casos",
+  solo_sin_asignar: "Solo sin asignar",
+  carga_id: "Carga",
+  archivo: "Archivo",
+  nuevos: "Nuevos",
+  actualizados: "Actualizados",
+  reactivados: "Reactivados",
+  duplicados: "Duplicados",
+  invalidos: "Inválidos",
+  resueltos: "Resueltos",
+  base_completa: "Base completa",
+  canjeados: "Canjeados",
+  ya_canjeados: "Ya canjeados",
+  sin_canjear: "Sin canjear",
+  no_encontrados: "No encontrados",
+  prefijo: "Prefijo",
+  creados: "Creados",
+  registrados: "Registrados",
+  sin_coincidencia: "Sin coincidencia",
+};
+
+const TIPOS_EXPORTACION: Record<string, string> = {
+  gestiones: "Gestiones",
+  casos: "Contactos",
+  cupones: "Cupones",
+  reporte_diario: "Reporte diario",
+};
+
+const ORIGENES: Record<string, string> = { manual: "Manual", excel: "Excel" };
+const VACIO = "(vacío)";
+
+function esObjeto(v: unknown): v is Objeto {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+function objeto(v: unknown): Objeto {
+  return esObjeto(v) ? v : {};
+}
+
+function numero(v: unknown): number | null {
+  return typeof v === "number" && Number.isFinite(v) ? v : null;
+}
+
+function plural(n: number, uno: string, varios: string): string {
+  return `${num(n)} ${n === 1 ? uno : varios}`;
+}
+
+function recortar(t: string, max = 40): string {
+  return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
+}
+
+export function etiquetaCampo(clave: string): string {
+  if (CAMPOS[clave]) return CAMPOS[clave];
+  const t = clave.replace(/_/g, " ").trim();
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : clave;
+}
+
+/** Traduce valores de catálogo (rol, estado, categoría…) según el campo y la tabla. */
+function etiquetaCatalogo(clave: string, v: string, entidad: string): string | undefined {
+  switch (clave) {
+    case "rol":
+      return (ROLES as Record<string, string>)[v];
+    case "categoria":
+      return (CATEGORIAS as Record<string, { etiqueta: string }>)[v]?.etiqueta;
+    case "estado_tarjeta":
+      return (ESTADOS_TARJETA as Record<string, string>)[v];
+    case "estado_anterior":
+      return (ESTADOS_CASO as Record<string, { etiqueta: string }>)[v]?.etiqueta;
+    case "origen":
+      return ORIGENES[v];
+    case "estado": {
+      const mapa: Record<string, { etiqueta: string }> =
+        entidad === "crm_campanas" ? ESTADOS_CAMPANA : entidad === "crm_cupones" ? ESTADOS_CUPON : ESTADOS_CASO;
+      return mapa[v]?.etiqueta;
+    }
+    case "tipo":
+      return (TIPOS_CAMPANA as Record<string, string>)[v] ?? TIPOS_EXPORTACION[v];
+    default:
+      return undefined;
+  }
+}
+
+/** Un valor suelto como texto corto (para resúmenes y celdas). */
+function texto(clave: string, v: unknown, entidad: string, nombres: Nombres): string {
+  if (v === null || v === undefined || v === "") return VACIO;
+  if (typeof v === "boolean") return v ? "Sí" : "No";
+  if (typeof v === "number") return clave.startsWith("monto") ? q(v) : String(v);
+  if (typeof v === "string") {
+    const catalogo = etiquetaCatalogo(clave, v, entidad);
+    if (catalogo) return catalogo;
+    if (nombres[v]) return nombres[v];
+    if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return fecha(v);
+    if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(v)) return fechaHora(v);
+    if (clave.startsWith("telefono")) return telefono(v);
+    return v;
+  }
+  if (Array.isArray(v)) return v.length === 0 ? "ninguno" : plural(v.length, "elemento", "elementos");
+  return plural(Object.keys(objeto(v)).length, "dato", "datos");
+}
+
+function pares(o: Objeto, entidad: string, nombres: Nombres, max: number, omitir: string[] = []): string {
+  const claves = Object.keys(o).filter((k) => !omitir.includes(k));
+  if (claves.length === 0) return "—";
+  const partes = claves.slice(0, max).map((k) => `${etiquetaCampo(k)}: ${recortar(texto(k, o[k], entidad, nombres))}`);
+  if (claves.length > max) partes.push(`+${claves.length - max} más`);
+  return partes.join(" · ");
+}
+
+function rangoFechas(desde: unknown, hasta: unknown): string | null {
+  const d = typeof desde === "string" && desde ? fecha(desde) : null;
+  const h = typeof hasta === "string" && hasta ? fecha(hasta) : null;
+  if (d && h) return d === h ? d : `del ${d} al ${h}`;
+  if (d) return `desde ${d}`;
+  if (h) return `hasta ${h}`;
+  return null;
+}
+
+// ---------------------------------------------------------------- Resumen (una celda)
+export function ResumenDetalle({ fila, nombres }: { fila: Auditoria; nombres: Nombres }) {
+  const d = objeto(fila.detalle);
+  const { accion, entidad } = fila;
+
+  if (accion === "editar") {
+    const antes = objeto(d.antes);
+    const despues = objeto(d.despues);
+    const claves = Object.keys(despues);
+    if (claves.length === 0) return <>—</>;
+    return (
+      <ul className="space-y-0.5">
+        {claves.slice(0, 3).map((k) => (
+          <li key={k}>
+            <span className="text-slate-500">{etiquetaCampo(k)}:</span>{" "}
+            {recortar(texto(k, antes[k], entidad, nombres))} <span aria-hidden>→</span>
+            <span className="sr-only"> cambió a </span>{" "}
+            <span className="font-medium text-slate-900">{recortar(texto(k, despues[k], entidad, nombres))}</span>
+          </li>
+        ))}
+        {claves.length > 3 && <li className="text-xs text-slate-500">+{claves.length - 3} más</li>}
+      </ul>
+    );
+  }
+
+  if (accion === "crear" || accion === "eliminar") {
+    const o = objeto(accion === "crear" ? d.despues : d.antes);
+    const principales = ["nombre", "email", "codigo"]
+      .map((k) => o[k])
+      .filter((v): v is string => typeof v === "string" && v !== "");
+    if (principales.length > 0) return <>{principales.map((p) => recortar(p, 60)).join(" · ")}</>;
+    return <>{pares(o, entidad, nombres, 3, ["id", "creado_en", "actualizado_en", "creado_por"])}</>;
+  }
+
+  if (accion === "exportar") {
+    const tipo = typeof d.tipo === "string" ? (TIPOS_EXPORTACION[d.tipo] ?? d.tipo) : "Exportación";
+    const campana = typeof d.campana === "string" && d.campana ? d.campana : "Todas las campañas";
+    const filas = numero(d.filas);
+    const partes = [tipo, campana, rangoFechas(d.desde, d.hasta), filas === null ? null : plural(filas, "fila", "filas")];
+    return <>{partes.filter(Boolean).join(" · ")}</>;
+  }
+
+  if (accion === "cargar_base") {
+    const cuenta = (clave: string, uno: string, varios: string) => {
+      const n = numero(d[clave]);
+      return n === null ? null : plural(n, uno, varios);
+    };
+    const partes = [
+      typeof d.archivo === "string" && d.archivo ? recortar(d.archivo, 50) : "Archivo sin nombre",
+      cuenta("filas", "fila", "filas"),
+      cuenta("nuevos", "nuevo", "nuevos"),
+      cuenta("actualizados", "actualizado", "actualizados"),
+      cuenta("resueltos", "resuelto", "resueltos"),
+    ];
+    return <>{partes.filter(Boolean).join(" · ")}</>;
+  }
+
+  if (accion === "asignar" || accion === "repartir") {
+    const casos = plural(numero(d.casos) ?? 0, "caso", "casos");
+    if (accion === "repartir") {
+      const asesores = Array.isArray(d.asesores) ? d.asesores.length : 0;
+      return <>{casos} entre {plural(asesores, "asesor", "asesores")}</>;
+    }
+    const asesor = typeof d.asesor_id === "string" ? (nombres[d.asesor_id] ?? "un asesor") : null;
+    return <>{casos} {asesor ? `para ${asesor}` : "quedaron sin asesor"}</>;
+  }
+
+  return <>{pares(d, entidad, nombres, 4)}</>;
+}
+
+// ---------------------------------------------------------------- Detalle completo (fila expandida)
+function Valor({ clave, valor, entidad, nombres }: { clave: string; valor: unknown; entidad: string; nombres: Nombres }): ReactNode {
+  if (Array.isArray(valor)) {
+    if (valor.length === 0) return <span className="text-slate-500">ninguno</span>;
+    return (
+      <ul className="list-disc space-y-0.5 pl-5">
+        {valor.map((v, i) => (
+          <li key={i}><Valor clave={clave} valor={v} entidad={entidad} nombres={nombres} /></li>
+        ))}
+      </ul>
+    );
+  }
+  if (esObjeto(valor)) {
+    const claves = Object.keys(valor);
+    if (claves.length === 0) return <span className="text-slate-500">{VACIO}</span>;
+    return <Lista datos={valor} entidad={entidad} nombres={nombres} compacta />;
+  }
+  const t = texto(clave, valor, entidad, nombres);
+  return <span className={t === VACIO ? "text-slate-400" : "whitespace-pre-wrap break-words"}>{t}</span>;
+}
+
+function Lista({ datos, entidad, nombres, compacta = false }: {
+  datos: Objeto; entidad: string; nombres: Nombres; compacta?: boolean;
+}) {
+  const claves = Object.keys(datos);
+  if (claves.length === 0) return <p className="text-sm text-slate-500">Sin más datos.</p>;
+  return (
+    <dl className={compacta ? "space-y-0.5" : "grid gap-x-6 gap-y-2 sm:grid-cols-2"}>
+      {claves.map((k) => (
+        <div key={k} className={compacta ? "flex flex-wrap gap-x-2" : "min-w-0"}>
+          <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{etiquetaCampo(k)}</dt>
+          <dd className="min-w-0 text-sm text-slate-800"><Valor clave={k} valor={datos[k]} entidad={entidad} nombres={nombres} /></dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function DetalleCompleto({ fila, nombres }: { fila: Auditoria; nombres: Nombres }) {
+  const d = objeto(fila.detalle);
+  const { accion, entidad } = fila;
+  let cuerpo: ReactNode;
+
+  if (accion === "editar") {
+    const antes = objeto(d.antes);
+    const despues = objeto(d.despues);
+    const claves = Array.from(new Set([...Object.keys(antes), ...Object.keys(despues)]));
+    cuerpo = claves.length === 0 ? (
+      <p className="text-sm text-slate-500">Sin cambios registrados.</p>
+    ) : (
+      <div className="overflow-x-auto rounded-lg bg-white ring-1 ring-slate-200">
+        <table className="min-w-full divide-y divide-slate-200 text-sm">
+          <thead>
+            <tr className="text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+              <th scope="col" className="bg-slate-50 px-3 py-2">Campo</th>
+              <th scope="col" className="bg-slate-50 px-3 py-2">Antes</th>
+              <th scope="col" className="bg-slate-50 px-3 py-2">Después</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {claves.map((k) => (
+              <tr key={k} className="align-top">
+                <th scope="row" className="whitespace-nowrap px-3 py-2 text-left font-medium text-slate-700">{etiquetaCampo(k)}</th>
+                <td className="px-3 py-2 text-slate-600"><Valor clave={k} valor={antes[k]} entidad={entidad} nombres={nombres} /></td>
+                <td className="px-3 py-2 font-medium text-slate-900"><Valor clave={k} valor={despues[k]} entidad={entidad} nombres={nombres} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  } else if (accion === "crear" || accion === "eliminar") {
+    const o = objeto(accion === "crear" ? d.despues : d.antes);
+    cuerpo = (
+      <>
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-600">
+          {accion === "crear" ? "Datos con los que se creó" : "Datos que tenía al eliminarse"}
+        </p>
+        <Lista datos={o} entidad={entidad} nombres={nombres} />
+      </>
+    );
+  } else {
+    cuerpo = <Lista datos={d} entidad={entidad} nombres={nombres} />;
+  }
+
+  return (
+    <div className="space-y-3">
+      {cuerpo}
+      {fila.entidad_id && (
+        <p className="text-xs text-slate-500">
+          Identificador del registro: <span className="font-mono">{fila.entidad_id}</span>
+        </p>
+      )}
+    </div>
+  );
+}
