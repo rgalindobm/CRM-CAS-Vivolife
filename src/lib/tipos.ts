@@ -1,0 +1,383 @@
+// Tipos compartidos. Reflejan las tablas crm_* y las funciones de Supabase
+// (ver supabase/migrations). Las fechas llegan como texto ISO.
+
+export type Rol = "asesor" | "supervisor" | "admin";
+
+export interface Perfil {
+  id: string;
+  email: string;
+  nombre: string;
+  rol: Rol;
+}
+
+export interface Usuario extends Perfil {
+  activo: boolean;
+  auth_user_id: string | null;
+  creado_en: string;
+}
+
+export type TipoCampana = "renovacion" | "mora" | "metodo_pago" | "otra";
+export type EstadoCampana = "borrador" | "activa" | "pausada" | "cerrada";
+
+export interface CampoExtra {
+  clave: string;
+  etiqueta: string;
+  tipo: "texto" | "numero" | "fecha";
+}
+
+export interface Campana {
+  id: string;
+  nombre: string;
+  tipo: TipoCampana;
+  descripcion: string | null;
+  fecha_inicio: string | null;
+  fecha_fin: string | null;
+  meta_diaria: number | null;
+  meta_total: number | null;
+  max_intentos: number;
+  dias_entre_intentos: number;
+  guion: string | null;
+  estado: EstadoCampana;
+  comparte_base: string | null;
+  campos_extra: CampoExtra[];
+  usa_cupones: boolean;
+  usa_refuerzo_whatsapp: boolean;
+  creado_en: string;
+}
+
+export type Categoria =
+  | "sin_contacto"
+  | "contactado"
+  | "seguimiento"
+  | "compromiso"
+  | "exito"
+  | "actualizo_pago"
+  | "no_interesado"
+  | "cancelado"
+  | "no_contactar";
+
+export interface Resultado {
+  id: string;
+  nombre: string;
+  categoria: Categoria;
+  requiere_motivo: boolean;
+  activo: boolean;
+  orden: number;
+}
+
+export interface Motivo {
+  id: string;
+  nombre: string;
+  activo: boolean;
+  orden: number;
+}
+
+export type EstadoTarjeta = "con_tarjeta" | "vencida" | "sin_tarjeta";
+
+export interface Contacto {
+  id: string;
+  id_suscripcion: string | null;
+  nombre: string;
+  telefono: string | null;
+  telefono2: string | null;
+  correo: string | null;
+  plan: string | null;
+  vencimiento: string | null;
+  estado_tarjeta: EstadoTarjeta | null;
+  monto_pendiente: number | null;
+  fuente: string | null;
+  no_contactar: boolean;
+  no_contactar_en: string | null;
+}
+
+export type EstadoCaso =
+  | "nuevo"
+  | "en_gestion"
+  | "seguimiento"
+  | "compromiso"
+  | "recuperado"
+  | "metodo_actualizado"
+  | "no_interesado"
+  | "cancelado"
+  | "agotado"
+  | "resuelto"
+  | "no_contactar";
+
+/** Fila de la vista crm_v_casos: un contacto dentro de una campaña. */
+export interface Caso {
+  id: string;
+  campana_id: string;
+  campana: string;
+  campana_tipo: TipoCampana;
+  campana_estado: EstadoCampana;
+  max_intentos: number;
+  contacto_id: string;
+  id_suscripcion: string | null;
+  nombre: string;
+  telefono: string | null;
+  telefono2: string | null;
+  correo: string | null;
+  plan: string | null;
+  vencimiento: string | null;
+  estado_tarjeta: EstadoTarjeta | null;
+  no_contactar: boolean;
+  asesor_id: string | null;
+  asesor: string | null;
+  estado: EstadoCaso;
+  intentos: number;
+  contactado: boolean;
+  ultima_gestion_en: string | null;
+  ultimo_resultado_id: string | null;
+  ultimo_resultado: string | null;
+  proximo_contacto_en: string | null;
+  compromiso_monto: number | null;
+  compromiso_fecha: string | null;
+  monto_pendiente: number | null;
+  monto_recuperado: number;
+  datos_extra: Record<string, string | number | boolean>;
+  tomado_por: string | null;
+  tomado_hasta: string | null;
+  creado_en: string;
+}
+
+export interface Gestion {
+  id: string;
+  campana_contacto_id: string;
+  campana_id: string;
+  contacto_id: string;
+  asesor_id: string;
+  fecha_hora: string;
+  resultado_id: string;
+  categoria: Categoria;
+  motivo_id: string | null;
+  comentario: string;
+  proxima_accion: string | null;
+  proxima_fecha: string | null;
+  compromiso_monto: number | null;
+  compromiso_fecha: string | null;
+  monto_recuperado: number | null;
+  intento_numero: number;
+}
+
+/** Lo que se envía al insertar en crm_gestiones. El servidor completa el resto. */
+export interface NuevaGestion {
+  campana_contacto_id: string;
+  resultado_id: string;
+  motivo_id?: string | null;
+  comentario: string;
+  proxima_accion?: string | null;
+  proxima_fecha?: string | null;
+  compromiso_monto?: number | null;
+  compromiso_fecha?: string | null;
+  monto_recuperado?: number | null;
+}
+
+export type EstadoCupon = "disponible" | "asignado" | "canjeado";
+
+export interface Cupon {
+  id: string;
+  campana_id: string;
+  codigo: string;
+  numero: number;
+  estado: EstadoCupon;
+  contacto_id: string | null;
+  campana_contacto_id: string | null;
+  asignado_por: string | null;
+  asignado_en: string | null;
+  canjeado_en: string | null;
+  canje_sede: string | null;
+  canje_referencia: string | null;
+}
+
+export interface Refuerzo {
+  id: string;
+  campana_id: string;
+  contacto_id: string;
+  fecha_envio: string;
+  origen: "manual" | "excel";
+  nota: string | null;
+  creado_en: string;
+}
+
+export interface Carga {
+  id: string;
+  campana_id: string;
+  archivo: string | null;
+  usuario_id: string | null;
+  base_completa: boolean;
+  estado: "en_proceso" | "completada" | "cancelada";
+  total_filas: number;
+  nuevos: number;
+  actualizados: number;
+  reactivados: number;
+  duplicados: number;
+  invalidos: number;
+  resueltos: number;
+  iniciado_en: string;
+  finalizado_en: string | null;
+}
+
+export interface ResumenCarga {
+  filas: number;
+  nuevos: number;
+  actualizados: number;
+  reactivados: number;
+  duplicados: number;
+  invalidos: number;
+  resueltos?: number;
+}
+
+export interface Auditoria {
+  id: number;
+  fecha: string;
+  usuario_id: string | null;
+  usuario_email: string | null;
+  accion: string;
+  entidad: string;
+  entidad_id: string | null;
+  detalle: Record<string, unknown> | null;
+}
+
+/** Fila que se manda a crm_carga_lote. */
+export interface FilaBase {
+  id_suscripcion?: string | null;
+  nombre?: string | null;
+  telefono?: string | null;
+  telefono2?: string | null;
+  correo?: string | null;
+  plan?: string | null;
+  vencimiento?: string | null; // AAAA-MM-DD
+  estado_tarjeta?: EstadoTarjeta | null;
+  monto_pendiente?: string | null; // número como texto, ej. "150.00"
+  asesor_email?: string | null;
+  extra?: Record<string, string | number>;
+}
+
+// ---------------------------------------------------------------- crm_dashboard
+export interface DashboardFoto {
+  base: number;
+  sin_asignar: number;
+  gestionados: number;
+  contactados: number;
+  sin_contacto: number;
+  intentos_promedio: number;
+  nuevos: number;
+  en_gestion: number;
+  seguimiento: number;
+  compromiso: number;
+  compromisos_vencidos: number;
+  pendientes: number;
+  agotados: number;
+  recuperados: number;
+  metodo_actualizado: number;
+  resueltos: number;
+  resueltos_con_gestion: number;
+  no_interesados: number;
+  cancelados: number;
+  no_contactar: number;
+  con_compromiso: number;
+  compromisos_cumplidos: number;
+  monto_base: number;
+  monto_pendiente: number;
+  monto_comprometido: number;
+  monto_recuperado: number;
+}
+
+export interface DashboardPeriodo {
+  gestiones: number;
+  casos_gestionados: number;
+  casos_contactados: number;
+  gestiones_sin_contacto: number;
+  compromisos_generados: number;
+  monto_comprometido: number;
+  recuperaciones: number;
+  metodos_actualizados: number;
+  monto_recuperado: number;
+  no_interesados: number;
+  cancelados: number;
+  no_contactar: number;
+  compromisos_cumplidos: number;
+  resueltos_base: { total: number; con_gestion: number; monto_con_gestion: number };
+}
+
+export interface DashboardGrupoRefuerzo {
+  casos: number;
+  contactados: number;
+  recuperados: number;
+  monto_recuperado: number;
+}
+
+export interface Dashboard {
+  campana: {
+    id: string;
+    nombre: string;
+    tipo: TipoCampana;
+    estado: EstadoCampana;
+    fecha_inicio: string | null;
+    fecha_fin: string | null;
+    usa_cupones: boolean;
+    usa_refuerzo_whatsapp: boolean;
+  };
+  filtros: { asesor_id: string | null; desde: string | null; hasta: string | null };
+  /** Estado actual de la base (no depende de las fechas). */
+  foto: DashboardFoto;
+  /** Actividad dentro del rango de fechas. */
+  periodo: DashboardPeriodo;
+  embudo: { etapa: string; cantidad: number }[];
+  meta: {
+    meta_diaria: number | null;
+    gestiones_hoy: number;
+    meta_total: number | null;
+    recuperados: number;
+    dias_transcurridos: number | null;
+    dias_totales: number | null;
+    /** Proyección lineal: es una ESTIMACIÓN. */
+    proyeccion_estimada: number | null;
+  };
+  por_dia: {
+    fecha: string;
+    gestiones: number;
+    contactados: number;
+    compromisos: number;
+    recuperados: number;
+    monto_recuperado: number;
+  }[];
+  por_asesor: {
+    asesor_id: string;
+    asesor: string;
+    gestiones: number;
+    casos: number;
+    contactados: number;
+    compromisos: number;
+    recuperados: number;
+    monto_recuperado: number;
+  }[];
+  por_resultado: { resultado: string; categoria: Categoria; cantidad: number }[];
+  por_motivo: { motivo: string; cantidad: number }[];
+  cupones: { total: number; disponibles: number; asignados: number; canjeados: number; usados: number } | null;
+  mora: {
+    monto_en_mora: number;
+    monto_recuperado: number;
+    con_refuerzo: DashboardGrupoRefuerzo;
+    sin_refuerzo: DashboardGrupoRefuerzo;
+  } | null;
+  tarjetas: {
+    vencida: { base: number; actualizadas: number };
+    sin_tarjeta: { base: number; registraron: number };
+    otros: { base: number; actualizadas: number };
+    tarjetas_actualizadas: number;
+    cobros_recuperados: number;
+  } | null;
+  generado_en: string;
+}
+
+export type TipoExportacion = "gestiones" | "casos" | "cupones" | "reporte_diario";
+
+export interface Exportacion {
+  tipo: TipoExportacion;
+  campana: string | null;
+  desde: string | null;
+  hasta: string | null;
+  filas: Record<string, unknown>[];
+  resumen: Dashboard | null;
+}

@@ -1,0 +1,301 @@
+"use client";
+
+// Componentes de interfaz compartidos. Botones grandes, pocos clics.
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
+
+export function cx(...c: (string | false | null | undefined)[]): string {
+  return c.filter(Boolean).join(" ");
+}
+
+// ---------------------------------------------------------------- Botón
+type Variante = "primario" | "secundario" | "peligro" | "exito" | "fantasma";
+type Tamano = "sm" | "md" | "lg";
+
+const VARIANTES: Record<Variante, string> = {
+  primario: "bg-blue-600 text-white hover:bg-blue-700 focus-visible:outline-blue-600",
+  secundario: "bg-white text-slate-800 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus-visible:outline-slate-400",
+  peligro: "bg-red-600 text-white hover:bg-red-700 focus-visible:outline-red-600",
+  exito: "bg-emerald-600 text-white hover:bg-emerald-700 focus-visible:outline-emerald-600",
+  fantasma: "text-slate-700 hover:bg-slate-100 focus-visible:outline-slate-400",
+};
+const TAMANOS: Record<Tamano, string> = {
+  sm: "px-3 py-1.5 text-sm",
+  md: "px-4 py-2.5 text-sm",
+  lg: "px-5 py-3.5 text-base",
+};
+
+export function Boton({
+  variante = "primario", tamano = "md", cargando = false, className, children, disabled, type = "button", ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variante?: Variante; tamano?: Tamano; cargando?: boolean }) {
+  return (
+    <button
+      type={type}
+      disabled={disabled || cargando}
+      className={cx(
+        "inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors",
+        "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2",
+        "disabled:cursor-not-allowed disabled:opacity-50",
+        VARIANTES[variante], TAMANOS[tamano], className,
+      )}
+      {...props}
+    >
+      {cargando && <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden />}
+      {children}
+    </button>
+  );
+}
+
+// ---------------------------------------------------------------- Contenedores
+export function Tarjeta({ className, children, titulo, accion }: {
+  className?: string; children: ReactNode; titulo?: ReactNode; accion?: ReactNode;
+}) {
+  return (
+    <section className={cx("rounded-xl bg-white shadow-sm ring-1 ring-slate-200", className)}>
+      {(titulo || accion) && (
+        <header className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
+          <h2 className="text-base font-semibold text-slate-900">{titulo}</h2>
+          {accion}
+        </header>
+      )}
+      <div className="p-5">{children}</div>
+    </section>
+  );
+}
+
+export function Encabezado({ titulo, descripcion, children }: {
+  titulo: ReactNode; descripcion?: ReactNode; children?: ReactNode;
+}) {
+  return (
+    <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+      <div className="min-w-0">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">{titulo}</h1>
+        {descripcion && <p className="mt-1 text-sm text-slate-600">{descripcion}</p>}
+      </div>
+      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Formularios
+const CAMPO = "block w-full rounded-lg border-0 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-blue-600 disabled:bg-slate-100 disabled:text-slate-500";
+
+export function Campo({ etiqueta, ayuda, error, obligatorio, children, className }: {
+  etiqueta: ReactNode; ayuda?: ReactNode; error?: ReactNode; obligatorio?: boolean; children: ReactNode; className?: string;
+}) {
+  return (
+    <label className={cx("block", className)}>
+      <span className="mb-1 block text-sm font-medium text-slate-700">
+        {etiqueta}{obligatorio && <span className="text-red-600"> *</span>}
+      </span>
+      {children}
+      {ayuda && !error && <span className="mt-1 block text-xs text-slate-500">{ayuda}</span>}
+      {error && <span className="mt-1 block text-xs font-medium text-red-600">{error}</span>}
+    </label>
+  );
+}
+
+export function Entrada({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
+  return <input className={cx(CAMPO, className)} {...props} />;
+}
+
+export function Selector({ className, children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return <select className={cx(CAMPO, "pr-8", className)} {...props}>{children}</select>;
+}
+
+export function AreaTexto({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea className={cx(CAMPO, "min-h-20", className)} {...props} />;
+}
+
+export function Casilla({ etiqueta, className, ...props }: InputHTMLAttributes<HTMLInputElement> & { etiqueta: ReactNode }) {
+  return (
+    <label className={cx("flex items-center gap-2 text-sm text-slate-800", className)}>
+      <input type="checkbox" className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600" {...props} />
+      <span>{etiqueta}</span>
+    </label>
+  );
+}
+
+// ---------------------------------------------------------------- Insignia
+type Tono = "gris" | "azul" | "verde" | "ambar" | "rojo" | "morado";
+const TONOS: Record<Tono, string> = {
+  gris: "bg-slate-100 text-slate-700 ring-slate-200",
+  azul: "bg-blue-50 text-blue-700 ring-blue-200",
+  verde: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  ambar: "bg-amber-50 text-amber-800 ring-amber-200",
+  rojo: "bg-red-50 text-red-700 ring-red-200",
+  morado: "bg-violet-50 text-violet-700 ring-violet-200",
+};
+
+export function Insignia({ tono = "gris", children, className }: { tono?: Tono; children: ReactNode; className?: string }) {
+  return (
+    <span className={cx("inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset", TONOS[tono], className)}>
+      {children}
+    </span>
+  );
+}
+
+// ---------------------------------------------------------------- Indicador (número grande)
+export function Indicador({ etiqueta, valor, detalle, tono }: {
+  etiqueta: ReactNode; valor: ReactNode; detalle?: ReactNode; tono?: "verde" | "rojo" | "ambar";
+}) {
+  const color = tono === "verde" ? "text-emerald-700" : tono === "rojo" ? "text-red-700" : tono === "ambar" ? "text-amber-700" : "text-slate-900";
+  return (
+    <div className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{etiqueta}</p>
+      <p className={cx("tabular mt-1 text-2xl font-bold", color)}>{valor}</p>
+      {detalle && <p className="mt-0.5 text-xs text-slate-500">{detalle}</p>}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Tabla
+export function Tabla({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={cx("overflow-x-auto rounded-xl bg-white shadow-sm ring-1 ring-slate-200", className)}>
+      <table className="min-w-full divide-y divide-slate-200 text-sm">{children}</table>
+    </div>
+  );
+}
+export function Th({ children, className }: { children?: ReactNode; className?: string }) {
+  return <th className={cx("whitespace-nowrap bg-slate-50 px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-600", className)}>{children}</th>;
+}
+export function Td({ children, className, colSpan }: { children?: ReactNode; className?: string; colSpan?: number }) {
+  return <td colSpan={colSpan} className={cx("px-4 py-2.5 text-slate-800", className)}>{children}</td>;
+}
+
+// ---------------------------------------------------------------- Estados de pantalla
+export function Cargando({ texto = "Cargando…" }: { texto?: string }) {
+  return (
+    <div className="flex items-center justify-center gap-3 py-12 text-sm text-slate-500" role="status">
+      <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 border-t-blue-600" aria-hidden />
+      {texto}
+    </div>
+  );
+}
+
+export function Vacio({ titulo, children }: { titulo: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
+      <p className="text-sm font-semibold text-slate-800">{titulo}</p>
+      {children && <div className="mt-1 text-sm text-slate-500">{children}</div>}
+    </div>
+  );
+}
+
+export function Aviso({ tipo = "info", children, className }: {
+  tipo?: "info" | "exito" | "error" | "alerta"; children: ReactNode; className?: string;
+}) {
+  const estilos = {
+    info: "bg-blue-50 text-blue-900 ring-blue-200",
+    exito: "bg-emerald-50 text-emerald-900 ring-emerald-200",
+    error: "bg-red-50 text-red-900 ring-red-200",
+    alerta: "bg-amber-50 text-amber-900 ring-amber-200",
+  }[tipo];
+  return <div role={tipo === "error" ? "alert" : "status"} className={cx("rounded-lg px-4 py-3 text-sm ring-1 ring-inset", estilos, className)}>{children}</div>;
+}
+
+// ---------------------------------------------------------------- Pestañas
+export function Pestanas<T extends string>({ opciones, valor, onCambio, className }: {
+  opciones: { valor: T; etiqueta: ReactNode; cuenta?: number }[]; valor: T; onCambio: (v: T) => void; className?: string;
+}) {
+  return (
+    <div role="tablist" className={cx("flex flex-wrap gap-1 rounded-lg bg-slate-200/60 p-1", className)}>
+      {opciones.map((o) => (
+        <button
+          key={o.valor} role="tab" type="button" aria-selected={o.valor === valor} onClick={() => onCambio(o.valor)}
+          className={cx(
+            "rounded-md px-3.5 py-2 text-sm font-semibold transition-colors",
+            o.valor === valor ? "bg-white text-blue-700 shadow-sm" : "text-slate-600 hover:text-slate-900",
+          )}
+        >
+          {o.etiqueta}
+          {o.cuenta !== undefined && (
+            <span className={cx("ml-2 rounded-full px-2 py-0.5 text-xs", o.valor === valor ? "bg-blue-100 text-blue-700" : "bg-slate-300/70 text-slate-700")}>
+              {o.cuenta}
+            </span>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Modal
+export function Modal({ abierto, titulo, onCerrar, children, pie, ancho = "max-w-lg" }: {
+  abierto: boolean; titulo: ReactNode; onCerrar: () => void; children: ReactNode; pie?: ReactNode; ancho?: string;
+}) {
+  useEffect(() => {
+    if (!abierto) return;
+    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") onCerrar(); };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [abierto, onCerrar]);
+  if (!abierto) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 p-4 sm:items-center" onMouseDown={onCerrar}>
+      <div role="dialog" aria-modal="true" className={cx("w-full rounded-xl bg-white shadow-xl", ancho)} onMouseDown={(e) => e.stopPropagation()}>
+        <header className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
+          <h2 className="text-base font-semibold text-slate-900">{titulo}</h2>
+          <button type="button" onClick={onCerrar} aria-label="Cerrar" className="rounded-md p-1 text-slate-500 hover:bg-slate-100">✕</button>
+        </header>
+        <div className="p-5">{children}</div>
+        {pie && <footer className="flex justify-end gap-2 border-t border-slate-100 px-5 py-3.5">{pie}</footer>}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Paginación
+export function Paginacion({ pagina, porPagina, total, onCambio }: {
+  pagina: number; porPagina: number; total: number; onCambio: (p: number) => void;
+}) {
+  const paginas = Math.max(1, Math.ceil(total / porPagina));
+  if (total <= porPagina) return <p className="mt-3 text-xs text-slate-500">{total} registros</p>;
+  return (
+    <div className="mt-3 flex items-center justify-between gap-3 text-sm text-slate-600">
+      <span>{total} registros · página {pagina} de {paginas}</span>
+      <div className="flex gap-2">
+        <Boton variante="secundario" tamano="sm" disabled={pagina <= 1} onClick={() => onCambio(pagina - 1)}>Anterior</Boton>
+        <Boton variante="secundario" tamano="sm" disabled={pagina >= paginas} onClick={() => onCambio(pagina + 1)}>Siguiente</Boton>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Avisos flotantes
+type Mensaje = { id: number; texto: string; tipo: "exito" | "error" | "info" };
+const ContextoAvisos = createContext<(texto: string, tipo?: Mensaje["tipo"]) => void>(() => {});
+
+/** const avisar = useAvisar(); avisar("Guardado", "exito") */
+export function useAvisar() {
+  return useContext(ContextoAvisos);
+}
+
+export function ProveedorAvisos({ children }: { children: ReactNode }) {
+  const [mensajes, setMensajes] = useState<Mensaje[]>([]);
+  const avisar = useCallback((texto: string, tipo: Mensaje["tipo"] = "info") => {
+    const id = Date.now() + Math.random();
+    setMensajes((m) => [...m, { id, texto, tipo }]);
+    setTimeout(() => setMensajes((m) => m.filter((x) => x.id !== id)), tipo === "error" ? 7000 : 3500);
+  }, []);
+  const valor = useMemo(() => avisar, [avisar]);
+  return (
+    <ContextoAvisos.Provider value={valor}>
+      {children}
+      <div className="pointer-events-none fixed bottom-4 right-4 z-[60] flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2" aria-live="polite">
+        {mensajes.map((m) => (
+          <div
+            key={m.id}
+            className={cx(
+              "pointer-events-auto rounded-lg px-4 py-3 text-sm font-medium text-white shadow-lg",
+              m.tipo === "exito" ? "bg-emerald-600" : m.tipo === "error" ? "bg-red-600" : "bg-slate-800",
+            )}
+          >
+            {m.texto}
+          </div>
+        ))}
+      </div>
+    </ContextoAvisos.Provider>
+  );
+}
