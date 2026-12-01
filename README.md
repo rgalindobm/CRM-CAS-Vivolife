@@ -50,6 +50,19 @@ Las migraciones están en `supabase/migrations/` y se aplican en orden. Todo usa
 9. Cargar una base no borra historial ni duplica contactos (ID de suscripción, luego teléfono). Con "base completa", los casos que ya no vienen pasan a "resuelto".
 10. No hay campo para números de tarjeta; comentarios y cargas rechazan o descartan valores que parezcan número de tarjeta.
 
+## Despliegue en Vercel
+
+Producción se despliega desde la rama `main`.
+
+1. En Vercel, equipo `crm-cas-vivolife-public` → **Add New… → Project** → importar `rgalindobm/CRM-CAS-Vivolife`.
+2. Framework: Next.js (se detecta solo). No cambiar comandos de build.
+3. **Environment Variables**: `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` (valores de `.env.example`).
+4. **Deploy**. Luego poner la URL de producción en Supabase (siguiente sección).
+
+## Pruebas de reglas
+
+`scripts/prueba-reglas.mjs` prueba contra Supabase real, entrando como usuarios, 57 reglas (RLS, dominio, intentos, agotado, no contactar, cupones en paralelo, bloqueo, cargas sin duplicados, base completa, exportación registrada). Necesita tres usuarios temporales con contraseña creados por SQL; ver el encabezado del archivo. Borre esos usuarios y las campañas "PRUEBA REGLAS …" al terminar.
+
 ## Configuración de Supabase Auth (manual, una vez)
 
 En el panel de Supabase → Authentication:
