@@ -3,7 +3,7 @@
 //
 // Reglas:
 // - Solo puede llamarla un usuario del CRM activo con rol admin o supervisor.
-// - El supervisor solo genera accesos para asesores; el admin, para cualquiera.
+// - El supervisor solo genera accesos para asesores de sus campañas; el admin, para cualquiera.
 // - El usuario destino debe estar activo y ser @mibluemedical.com.
 // - Queda registrado en el historial (quién, para quién). El token nunca se guarda.
 // - La llave service_role la pone Supabase en el entorno de la función; nunca sale de aquí.
@@ -68,6 +68,12 @@ Deno.serve(async (req: Request) => {
   if (!DOMINIO.test(destino.email)) return responder({ error: "Solo correos @mibluemedical.com" }, 400);
   if (yo.rol === "supervisor" && destino.rol !== "asesor") {
     return responder({ error: "Un supervisor solo puede generar accesos para asesores" }, 403);
+  }
+  // Un supervisor solo da acceso a asesores de sus campañas (si no, entrando como ese
+  // asesor vería campañas que no le corresponden). Lo decide la base de datos.
+  const { data: permitido, error: errorPermiso } = await comoUsuario.rpc("crm_puede_generar_acceso", { p_usuario: destino.id });
+  if (errorPermiso || permitido !== true) {
+    return responder({ error: "Ese asesor trabaja en campañas que usted no supervisa. Pida el acceso al administrador." }, 403);
   }
 
   // 3. Asegura la cuenta de acceso y genera el enlace de un solo uso.
