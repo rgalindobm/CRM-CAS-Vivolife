@@ -78,6 +78,12 @@ Lo hace la función `supabase/functions/crm-generar-acceso` (Supabase Edge Funct
 
 El enlace por correo sigue disponible en la pantalla de inicio ("Recibir enlace por correo"), pero con el correo integrado de Supabase solo llega a los miembros de la organización de Supabase.
 
+## Datos de prueba
+
+Hay tres usuarios de prueba con código fijo, uno por perfil: `prueba.asesor@`, `prueba.supervisor@` y `prueba.admin@mibluemedical.com`. También hay una campaña "PRUEBA – Campaña de práctica" con 25 contactos ficticios (15 asignados al asesor de prueba, 10 sin asignar) y 20 cupones `PRUEBA-CUPON-n`, separada de las campañas y cupones reales.
+
+Para quitarlos: `scripts/limpiar-datos-prueba.sql` (pegar en el SQL Editor de Supabase), o desactivar los usuarios desde Usuarios y cerrar la campaña.
+
 ## Configuración de Supabase Auth (manual, una vez)
 
 En el panel de Supabase → Authentication:
