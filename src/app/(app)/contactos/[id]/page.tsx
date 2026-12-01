@@ -7,23 +7,26 @@ import { useState } from "react";
 import { CuponCaso } from "@/components/asesor/CuponCaso";
 import { DatosContacto } from "@/components/asesor/DatosContacto";
 import { EnlaceBoton } from "@/components/asesor/EnlaceBoton";
+import { GuionColapsable } from "@/components/asesor/GuionColapsable";
 import { HistorialGestiones } from "@/components/asesor/HistorialGestiones";
 import type { Nombres } from "@/components/asesor/HistorialGestiones";
 import { RegistroLlamada } from "@/components/asesor/RegistroLlamada";
+import { UltimaGestion } from "@/components/asesor/UltimaGestion";
 import { useBloqueo } from "@/components/asesor/useBloqueo";
 import { ESTADOS_FINALES, datosDe, esUuid, hora } from "@/components/asesor/util";
+import type { ResultadoLlamada } from "@/components/asesor/util";
 import { Aviso, Boton, Cargando, Encabezado, Insignia, Tarjeta, Vacio, useAvisar } from "@/components/ui";
 import { useDatos } from "@/lib/datos";
 import { ESTADOS_ACTIVOS, ESTADOS_CAMPANA, ESTADOS_CASO, TIPOS_CAMPANA, fecha, fechaHora, hoyGT } from "@/lib/formato";
 import { usePerfil } from "@/lib/perfil";
 import { mensajeError, supabase } from "@/lib/supabase/client";
-import type { Campana, Caso, Categoria, Cupon, EstadoCupon, Gestion, Motivo, Refuerzo, Resultado } from "@/lib/tipos";
+import type { Campana, Caso, Categoria, Cupon, EstadoCupon, Gestion, Motivo, Refuerzo } from "@/lib/tipos";
 
 interface DatosFicha {
   caso: Caso;
   campana: Campana | null;
   /** Resultados activos disponibles en la campaña, en orden. */
-  resultados: Resultado[];
+  resultados: ResultadoLlamada[];
   /** Motivos activos, en orden. */
   motivos: Motivo[];
   /** Otros casos del mismo contacto (otras campañas). */
@@ -55,7 +58,7 @@ async function cargarFicha(id: string): Promise<DatosFicha | null> {
   const [campana, permitidos, resultados, motivos, otros, cupon, refuerzos, gestiones, usuarios, campanas] = await Promise.all([
     sb.from("crm_campanas").select("*").eq("id", caso.campana_id).maybeSingle(),
     sb.from("crm_campana_resultados").select("resultado_id").eq("campana_id", caso.campana_id),
-    sb.from("crm_resultados").select("id, nombre, categoria, requiere_motivo, activo, orden").order("orden").order("nombre"),
+    sb.from("crm_resultados").select("*").order("orden").order("nombre"),
     sb.from("crm_motivos").select("id, nombre, activo, orden").order("orden").order("nombre"),
     sb.from("crm_v_casos").select("*").eq("contacto_id", caso.contacto_id).neq("id", id).order("creado_en", { ascending: false }),
     sb.from("crm_cupones").select("*").eq("campana_contacto_id", id).maybeSingle(),
@@ -66,7 +69,7 @@ async function cargarFicha(id: string): Promise<DatosFicha | null> {
     sb.from("crm_campanas").select("id, nombre"),
   ]);
 
-  const todosResultados = datosDe<Resultado[]>(resultados);
+  const todosResultados = datosDe<ResultadoLlamada[]>(resultados);
   const todosMotivos = datosDe<Motivo[]>(motivos);
   const enCampana = new Set(datosDe<{ resultado_id: string }[]>(permitidos).map((p) => p.resultado_id));
 
@@ -114,7 +117,7 @@ function Ficha({ id }: { id: string }) {
     return (
       <Aviso tipo="error">
         <p>{error}</p>
-        <Boton variante="secundario" tamano="sm" className="mt-3" onClick={recargar}>Reintentar</Boton>
+        <Boton variante="secundario" className="mt-3 min-h-11" onClick={recargar}>Reintentar</Boton>
       </Aviso>
     );
   }
@@ -138,6 +141,8 @@ function Ficha({ id }: { id: string }) {
   const intento = caso.intentos + 1;
   const codigo = cupon?.codigo ?? codigoCupon;
   const usaCupones = !!campana?.usa_cupones;
+  // Última gestión de este contacto en ESTA campaña (las gestiones vienen de la más reciente a la más antigua).
+  const ultimaGestion = datos.gestiones.find((g) => g.campana_contacto_id === caso.id) ?? null;
 
   function alGuardar(categoria: Categoria) {
     liberar();
@@ -202,16 +207,16 @@ function Ficha({ id }: { id: string }) {
         }
       >
         {esGestor && esFinal && !noContactar && (
-          <Boton variante="secundario" onClick={reabrir} cargando={accion === "reabrir"} disabled={accion !== null}>
+          <Boton variante="secundario" className="min-h-11" onClick={reabrir} cargando={accion === "reabrir"} disabled={accion !== null}>
             Reabrir caso
           </Boton>
         )}
         {esAdmin && noContactar && (
-          <Boton variante="peligro" onClick={quitarNoContactar} cargando={accion === "quitar"} disabled={accion !== null}>
+          <Boton variante="peligro" className="min-h-11" onClick={quitarNoContactar} cargando={accion === "quitar"} disabled={accion !== null}>
             Quitar No contactar
           </Boton>
         )}
-        <EnlaceBoton href="/" variante="secundario">Volver a mi cola</EnlaceBoton>
+        <EnlaceBoton href="/" variante="secundario" className="min-h-11">Volver a mi cola</EnlaceBoton>
       </Encabezado>
 
       {error && <Aviso tipo="error" className="mb-4">No se pudo actualizar la ficha: {error}</Aviso>}
@@ -226,23 +231,13 @@ function Ficha({ id }: { id: string }) {
         </Aviso>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_26rem] lg:grid-rows-[auto_1fr] xl:grid-cols-[minmax(0,1fr)_29rem]">
-        {/* Izquierda, arriba: datos y guion */}
-        <div className="min-w-0 space-y-5 lg:col-start-1 lg:row-start-1">
-          <DatosContacto caso={caso} campana={campana} hoy={datos.hoy} mostrarAsesor={esGestor} onCambio={recargar} />
+      <UltimaGestion gestion={ultimaGestion} nombres={datos.nombres} />
 
-          {campana?.guion && (
-            <details open className="group rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3.5 text-base font-semibold text-slate-900 [&::-webkit-details-marker]:hidden">
-                Guion de la campaña
-                <span className="text-sm font-medium text-blue-700 group-open:hidden">Mostrar</span>
-                <span className="hidden text-sm font-medium text-blue-700 group-open:inline">Ocultar</span>
-              </summary>
-              <div className="whitespace-pre-wrap break-words border-t border-slate-100 px-5 py-4 text-sm leading-relaxed text-slate-800">
-                {campana.guion}
-              </div>
-            </details>
-          )}
+      {/* Celular: una sola columna en este orden (datos, registro de llamada, cupón, guion, historial). */}
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_26rem] lg:grid-rows-[auto_1fr] xl:grid-cols-[minmax(0,1fr)_29rem]">
+        {/* Izquierda, arriba: datos del contacto */}
+        <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+          <DatosContacto caso={caso} campana={campana} hoy={datos.hoy} mostrarAsesor={esGestor} onCambio={recargar} />
         </div>
 
         {/* Derecha: registro de la llamada, siempre a la vista */}
@@ -301,7 +296,7 @@ function Ficha({ id }: { id: string }) {
                     <div className="mt-4 flex flex-col gap-2">
                       <EnlaceBoton href="/" tamano="lg">Volver a mi cola</EnlaceBoton>
                       {!noContactar && (
-                        <Boton variante="secundario" onClick={() => setGuardada(null)} disabled={cargando}>Registrar otra gestión</Boton>
+                        <Boton variante="secundario" className="min-h-11" onClick={() => setGuardada(null)} disabled={cargando}>Registrar otra gestión</Boton>
                       )}
                     </div>
                   </div>
@@ -323,7 +318,7 @@ function Ficha({ id }: { id: string }) {
           </div>
         </div>
 
-        {/* Izquierda, abajo: cupón, refuerzos, otras campañas e historial */}
+        {/* Izquierda, abajo: cupón, refuerzos, guion (colapsable), otras campañas e historial */}
         <div className="min-w-0 space-y-5 lg:col-start-1 lg:row-start-2">
           {usaCupones && (
             <CuponCaso cupon={cupon} codigoNuevo={codigoCupon} asignando={asignando} puedeAsignar={!cargando} onAsignar={asignarCupon} />
@@ -345,6 +340,8 @@ function Ficha({ id }: { id: string }) {
               )}
             </Tarjeta>
           )}
+
+          {campana?.guion && <GuionColapsable campanaId={caso.campana_id} guion={campana.guion} />}
 
           {otros.length > 0 && (
             <Tarjeta titulo="Otras campañas de este contacto">

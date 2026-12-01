@@ -9,16 +9,33 @@ import { supabase } from "@/lib/supabase/client";
 
 const MINIMO = 10;
 
+/** Qué es el código fijo, en palabras simples. */
+const AYUDA =
+  "Es una clave que usted elige para entrar siempre con su correo y esa clave, sin pedir un enlace o código de un solo uso cada vez. " +
+  "Solo los administradores pueden tenerla. Si deja de ser administrador o se desactiva, se borra. " +
+  "Cámbiela aquí cuando quiera; no la comparta.";
+
 export function BotonCodigoFijo() {
   const [abierto, setAbierto] = useState(false);
+  const [verAyuda, setVerAyuda] = useState(false);
   return (
     <>
-      <button
-        type="button" onClick={() => setAbierto(true)}
-        className="mt-2 block text-sm font-medium text-slate-200 underline-offset-2 hover:underline"
-      >
-        Mi código fijo
-      </button>
+      <div className="mt-1 flex items-center gap-1">
+        <button
+          type="button" onClick={() => setAbierto(true)}
+          className="min-h-11 text-sm font-medium text-slate-200 underline-offset-2 hover:underline"
+        >
+          Mi código fijo
+        </button>
+        <button
+          type="button" onClick={() => setVerAyuda((v) => !v)} aria-expanded={verAyuda}
+          aria-label="¿Qué es el código fijo?" title={AYUDA}
+          className="flex h-11 w-11 items-center justify-center rounded-md text-base text-slate-300 hover:bg-slate-800 hover:text-white"
+        >
+          ⓘ
+        </button>
+      </div>
+      {verAyuda && <p className="mb-2 rounded-md bg-slate-800 px-3 py-2 text-xs leading-relaxed text-slate-200">{AYUDA}</p>}
       {abierto && <ModalCodigoFijo onCerrar={() => setAbierto(false)} />}
     </>
   );
@@ -68,10 +85,11 @@ function ModalCodigoFijo({ onCerrar }: { onCerrar: () => void }) {
       }
     >
       <form id="form-codigo-fijo" onSubmit={guardar} className="space-y-4 text-sm">
-        <p className="text-slate-700">
-          Con un código fijo usted entra siempre con su correo y este código, sin pedir accesos de un solo uso.
-          Solo los administradores pueden tenerlo.
-        </p>
+        <Aviso tipo="info">
+          <p className="font-semibold">¿Qué es el código fijo?</p>
+          <p className="mt-1">{AYUDA}</p>
+          <p className="mt-1">Al guardar un código nuevo, este reemplaza al anterior.</p>
+        </Aviso>
         <Campo etiqueta="Nuevo código" ayuda={`Mínimo ${MINIMO} caracteres. Puede combinar letras y números.`}>
           <Entrada type="password" autoComplete="new-password" value={codigo} onChange={(e) => setCodigo(e.target.value)} autoFocus />
         </Campo>

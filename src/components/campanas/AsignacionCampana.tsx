@@ -2,11 +2,13 @@
 
 // Pestaña Asignación (gestor): resumen por asesor y reparto parejo de pendientes.
 import { useState } from "react";
+import { ReasignarAsesor } from "@/components/admin/ReasignarAsesor";
+import type { UsuarioArchivable } from "@/components/admin/tiposArchivado";
 import { Aviso, Boton, Cargando, Casilla, Selector, Tabla, Tarjeta, Td, Th, useAvisar } from "@/components/ui";
 import { useDatos } from "@/lib/datos";
 import { ESTADOS_ACTIVOS, ROLES, num } from "@/lib/formato";
+import { usePerfil } from "@/lib/perfil";
 import { mensajeError, supabase } from "@/lib/supabase/client";
-import type { Usuario } from "@/lib/tipos";
 
 interface Conteo {
   total: number;
@@ -30,16 +32,17 @@ async function contar(campanaId: string, asesor: string | null | undefined): Pro
 
 export function AsignacionCampana({ campanaId, usuarios, equipo, alCambiar }: {
   campanaId: string;
-  /** Todos los usuarios del CRM (activos e inactivos). */
-  usuarios: Usuario[];
+  /** Todos los usuarios del CRM visibles (activos e inactivos). */
+  usuarios: UsuarioArchivable[];
   /** Ids de los usuarios del equipo de la campaña. */
   equipo: string[];
   /** Se llama después de repartir, para refrescar el equipo de la campaña. */
   alCambiar: () => void;
 }) {
   const avisar = useAvisar();
+  const { esGestor } = usePerfil();
   const porId = new Map(usuarios.map((u) => [u.id, u]));
-  const miembros = equipo.map((id) => porId.get(id)).filter((u): u is Usuario => !!u);
+  const miembros = equipo.map((id) => porId.get(id)).filter((u): u is UsuarioArchivable => !!u);
 
   const { datos, cargando, error, recargar } = useDatos(async () => {
     const ids = equipo;
@@ -64,7 +67,7 @@ export function AsignacionCampana({ campanaId, usuarios, equipo, alCambiar }: {
 
   // Reparto: por defecto, los asesores activos del equipo.
   const [marcados, setMarcados] = useState<Set<string>>(
-    () => new Set(miembros.filter((u) => u.activo && u.rol === "asesor").map((u) => u.id)),
+    () => new Set(miembros.filter((u) => u.activo && !u.archivado && u.rol === "asesor").map((u) => u.id)),
   );
   const [agregados, setAgregados] = useState<string[]>([]);
   const [soloSinAsignar, setSoloSinAsignar] = useState(true);
@@ -73,10 +76,10 @@ export function AsignacionCampana({ campanaId, usuarios, equipo, alCambiar }: {
   const [resultado, setResultado] = useState<string | null>(null);
 
   const candidatos = [
-    ...miembros.filter((u) => u.activo),
-    ...agregados.filter((id) => !equipo.includes(id)).map((id) => porId.get(id)).filter((u): u is Usuario => !!u && u.activo),
+    ...miembros.filter((u) => u.activo && !u.archivado),
+    ...agregados.filter((id) => !equipo.includes(id)).map((id) => porId.get(id)).filter((u): u is UsuarioArchivable => !!u && u.activo && !u.archivado),
   ];
-  const disponibles = usuarios.filter((u) => u.activo && !candidatos.some((c) => c.id === u.id));
+  const disponibles = usuarios.filter((u) => u.activo && !u.archivado && !candidatos.some((c) => c.id === u.id));
   const elegidos = candidatos.filter((u) => marcados.has(u.id));
   const porRepartir = datos ? (soloSinAsignar ? datos.sinAsignar.pendientes : datos.todos.pendientes) : null;
 
@@ -145,7 +148,7 @@ export function AsignacionCampana({ campanaId, usuarios, equipo, alCambiar }: {
                   <tr key={a.id}>
                     <Td>
                       <span className="font-medium">{u?.nombre ?? "Usuario eliminado"}</span>
-                      {u && <span className="text-slate-500"> · {ROLES[u.rol] ?? u.rol}{!u.activo && " (inactivo)"}</span>}
+                      {u && <span className="text-slate-500"> · {ROLES[u.rol] ?? u.rol}{u.archivado ? " (archivado)" : !u.activo && " (inactivo)"}</span>}
                     </Td>
                     <Td className="tabular text-right">{num(a.total)}</Td>
                     <Td className="tabular text-right">{num(a.pendientes)}</Td>
@@ -239,6 +242,13 @@ export function AsignacionCampana({ campanaId, usuarios, equipo, alCambiar }: {
           {elegidos.length === 0 ? "Marque al menos una persona" : `Repartir parejo entre ${elegidos.length}`}
         </Boton>
       </Tarjeta>
+
+      {esGestor && (
+        <ReasignarAsesor
+          campanaId={campanaId} usuarios={usuarios} equipo={equipo}
+          alTerminar={() => { recargar(); alCambiar(); }}
+        />
+      )}
     </div>
   );
 }

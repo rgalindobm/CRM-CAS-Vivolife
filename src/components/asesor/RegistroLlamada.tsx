@@ -6,9 +6,9 @@ import type { KeyboardEvent } from "react";
 import { AreaTexto, Aviso, Boton, Campo, Entrada, Selector, cx } from "@/components/ui";
 import { CATEGORIAS, aInputFechaHora, deInputFechaHora, hoyGT, sumarDias } from "@/lib/formato";
 import { mensajeError, supabase } from "@/lib/supabase/client";
-import type { Campana, Caso, Categoria, Motivo, NuevaGestion, Resultado } from "@/lib/tipos";
+import type { Campana, Caso, Categoria, Motivo, NuevaGestion } from "@/lib/tipos";
 import { CATEGORIAS_NO_FINALES, aMonto, ahoraMs, deMonto, pareceTarjeta } from "./util";
-import type { Tono } from "./util";
+import type { ResultadoLlamada, Tono } from "./util";
 
 const TONO_BOTON: Record<Tono, { base: string; activo: string }> = {
   gris: { base: "bg-slate-50 text-slate-800 ring-slate-300 hover:bg-slate-100", activo: "bg-slate-700 text-white ring-slate-700" },
@@ -43,15 +43,15 @@ function Atajo({ etiqueta, onClick }: { etiqueta: string; onClick: () => void })
   return (
     <button
       type="button" onClick={onClick}
-      className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-blue-50 hover:text-blue-700 hover:ring-blue-200 disabled:opacity-50"
+      className="min-h-11 rounded-full bg-slate-100 px-4 py-1.5 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-blue-50 hover:text-blue-700 hover:ring-blue-200 disabled:opacity-50 sm:min-h-9 sm:px-3 sm:text-xs"
     >
       {etiqueta}
     </button>
   );
 }
 
-function ayudaProximo(categoria: Categoria, campana: Campana | null): string {
-  if (categoria === "seguimiento") return "Obligatoria: es cuando el contacto volverá a su cola.";
+function ayudaProximo(categoria: Categoria, campana: Campana | null, obligatoria: boolean): string {
+  if (obligatoria) return "Obligatoria para este resultado: es cuando el contacto volverá a su cola. Elija un atajo o escriba la fecha.";
   if (categoria === "compromiso") return "Si la deja vacía, el sistema lo agenda para el día del compromiso a las 9:00.";
   if (!campana) return "Si la deja vacía, el sistema la calcula con los días entre intentos de la campaña.";
   const dias = campana.dias_entre_intentos;
@@ -62,7 +62,7 @@ function ayudaProximo(categoria: Categoria, campana: Campana | null): string {
 export function RegistroLlamada({ caso, campana, resultados, motivos, deshabilitado, onGuardada }: {
   caso: Caso;
   campana: Campana | null;
-  resultados: Resultado[];
+  resultados: ResultadoLlamada[];
   motivos: Motivo[];
   deshabilitado: boolean;
   onGuardada: (categoria: Categoria) => void;
@@ -80,6 +80,7 @@ export function RegistroLlamada({ caso, campana, resultados, motivos, deshabilit
   const [guardando, setGuardando] = useState(false);
   const [hoy] = useState(() => hoyGT());
   const cajaComentario = useRef<HTMLDivElement>(null);
+  const formulario = useRef<HTMLFormElement>(null);
 
   const resultado = resultados.find((r) => r.id === resultadoId) ?? null;
   const categoria = resultado?.categoria ?? null;
@@ -87,6 +88,9 @@ export function RegistroLlamada({ caso, campana, resultados, motivos, deshabilit
   const esCompromiso = categoria === "compromiso";
   const esCobro = categoria === "exito" || categoria === "actualizo_pago";
   const motivoObligatorio = !!resultado?.requiere_motivo;
+  // El servidor exige la fecha de próximo contacto en "Seguimiento agendado" y en los resultados marcados
+  // con «requiere fecha» (hoy también "Contactado"); en Compromiso lo que se exige es la fecha del compromiso.
+  const fechaObligatoria = noFinal && categoria !== "compromiso" && (categoria === "seguimiento" || !!resultado?.requiere_fecha);
   const mostrarMotivo = motivoObligatorio || categoria === "no_interesado" || categoria === "cancelado";
   const intento = caso.intentos + 1;
   // El servidor agota el caso si llega al tope sin avance (no aplica si ya hay seguimiento o compromiso).
@@ -99,7 +103,7 @@ export function RegistroLlamada({ caso, campana, resultados, motivos, deshabilit
     setErrores((e) => (e[campo] ? { ...e, [campo]: undefined } : e));
   }
 
-  function elegir(r: Resultado) {
+  function elegir(r: ResultadoLlamada) {
     setResultadoId(r.id);
     setErrores({});
     setErrorServidor(null);
@@ -126,8 +130,10 @@ export function RegistroLlamada({ caso, campana, resultados, motivos, deshabilit
         const t = iso ? new Date(iso).getTime() : Number.NaN;
         if (Number.isNaN(t)) e.proximaFecha = "Fecha no válida";
         else if (t <= ahora) e.proximaFecha = "La fecha y hora deben ser futuras";
-      } else if (categoria === "seguimiento") {
-        e.proximaFecha = "Indique la fecha y hora del seguimiento";
+      } else if (fechaObligatoria) {
+        e.proximaFecha = categoria === "seguimiento"
+          ? "Indique la fecha y hora del seguimiento"
+          : "Este resultado exige fecha y hora de próximo contacto: elija un atajo o escríbala";
       }
     }
     if (esCompromiso) {
@@ -143,11 +149,22 @@ export function RegistroLlamada({ caso, campana, resultados, motivos, deshabilit
     return e;
   }
 
+  /** Lleva la vista al primer campo con error (en el celular el formulario es largo). */
+  function irAlPrimerError() {
+    requestAnimationFrame(() => {
+      const el = formulario.current?.querySelector<HTMLElement>('[aria-invalid="true"], [role="alert"]');
+      if (!el) return;
+      el.scrollIntoView({ block: "center", behavior: "smooth" });
+      el.focus({ preventScroll: true });
+    });
+  }
+
   async function guardar() {
     if (deshabilitado || guardando) return;
     const e = validar(ahoraMs());
     if (Object.keys(e).length > 0 || !resultado || !categoria) {
       setErrores(e);
+      irAlPrimerError();
       return;
     }
     if (categoria === "no_contactar" && !window.confirm(
@@ -194,7 +211,7 @@ export function RegistroLlamada({ caso, campana, resultados, motivos, deshabilit
   }
 
   return (
-    <form onSubmit={(e) => e.preventDefault()} onKeyDown={alTeclear} noValidate>
+    <form ref={formulario} onSubmit={(e) => e.preventDefault()} onKeyDown={alTeclear} noValidate>
       <fieldset disabled={deshabilitado || guardando} className="min-w-0 space-y-4">
         <legend className="sr-only">Registro de llamada</legend>
 
@@ -237,7 +254,7 @@ export function RegistroLlamada({ caso, campana, resultados, motivos, deshabilit
         {mostrarMotivo && (
           <Campo etiqueta="Motivo" obligatorio={motivoObligatorio} error={errores.motivo}>
             <Selector
-              value={motivoId} autoFocus={motivoObligatorio}
+              value={motivoId} autoFocus={motivoObligatorio} aria-invalid={!!errores.motivo} className="min-h-11"
               onChange={(e) => {
                 setMotivoId(e.target.value);
                 sinError("motivo");
@@ -252,10 +269,10 @@ export function RegistroLlamada({ caso, campana, resultados, motivos, deshabilit
         <div ref={cajaComentario}>
           <Campo
             etiqueta="Comentario" obligatorio error={errores.comentario}
-            ayuda="Corto y claro. Nunca escriba números de tarjeta."
+            ayuda="Obligatorio, mínimo 3 caracteres. Corto y claro; nunca escriba números de tarjeta."
           >
             <AreaTexto
-              value={comentario} rows={3} maxLength={1000}
+              value={comentario} rows={3} maxLength={1000} aria-invalid={!!errores.comentario}
               placeholder="Ej. No contestó, se dejó mensaje de voz"
               onChange={(e) => {
                 setComentario(e.target.value);
@@ -270,7 +287,7 @@ export function RegistroLlamada({ caso, campana, resultados, motivos, deshabilit
             <div className="grid grid-cols-2 gap-3">
               <Campo etiqueta="Fecha del compromiso" obligatorio error={errores.compromisoFecha}>
                 <Entrada
-                  type="date" min={hoy} value={compromisoFecha}
+                  type="date" min={hoy} value={compromisoFecha} aria-invalid={!!errores.compromisoFecha} className="min-h-11"
                   onChange={(e) => {
                     setCompromisoFecha(e.target.value);
                     sinError("compromisoFecha");
@@ -280,6 +297,7 @@ export function RegistroLlamada({ caso, campana, resultados, motivos, deshabilit
               <Campo etiqueta="Monto (Q)" error={errores.compromisoMonto}>
                 <Entrada
                   type="number" inputMode="decimal" min="0" step="0.01" placeholder="0.00" value={compromisoMonto}
+                  aria-invalid={!!errores.compromisoMonto} className="min-h-11"
                   onChange={(e) => {
                     setCompromisoMonto(e.target.value);
                     sinError("compromisoMonto");
@@ -311,6 +329,7 @@ export function RegistroLlamada({ caso, campana, resultados, motivos, deshabilit
             >
               <Entrada
                 type="number" inputMode="decimal" min="0" step="0.01" placeholder="0.00" value={montoRecuperado}
+                aria-invalid={!!errores.montoRecuperado} className="min-h-11"
                 onChange={(e) => {
                   setMontoRecuperado(e.target.value);
                   sinError("montoRecuperado");
@@ -325,6 +344,7 @@ export function RegistroLlamada({ caso, campana, resultados, motivos, deshabilit
             <Campo etiqueta="Próxima acción" error={errores.proximaAccion}>
               <Entrada
                 value={proximaAccion} maxLength={200} placeholder="Opcional. Ej. Llamar por la tarde"
+                aria-invalid={!!errores.proximaAccion} className="min-h-11"
                 onChange={(e) => {
                   setProximaAccion(e.target.value);
                   sinError("proximaAccion");
@@ -332,11 +352,12 @@ export function RegistroLlamada({ caso, campana, resultados, motivos, deshabilit
               />
             </Campo>
             <Campo
-              etiqueta="Próximo contacto" obligatorio={categoria === "seguimiento"} error={errores.proximaFecha}
-              ayuda={categoria ? ayudaProximo(categoria, campana) : undefined}
+              etiqueta="Próximo contacto" obligatorio={fechaObligatoria} error={errores.proximaFecha}
+              ayuda={categoria ? ayudaProximo(categoria, campana, fechaObligatoria) : undefined}
             >
               <Entrada
-                type="datetime-local" value={proximaFecha}
+                type="datetime-local" value={proximaFecha} aria-invalid={!!errores.proximaFecha}
+                aria-required={fechaObligatoria} className="min-h-11"
                 onChange={(e) => {
                   setProximaFecha(e.target.value);
                   sinError("proximaFecha");
@@ -353,7 +374,7 @@ export function RegistroLlamada({ caso, campana, resultados, motivos, deshabilit
                   }}
                 />
               ))}
-              {proximaFecha && (
+              {proximaFecha && !fechaObligatoria && (
                 <Atajo
                   etiqueta="Quitar fecha"
                   onClick={() => {
@@ -368,9 +389,10 @@ export function RegistroLlamada({ caso, campana, resultados, motivos, deshabilit
 
         {errorServidor && <Aviso tipo="error">{errorServidor}</Aviso>}
 
-        <div>
-          <Boton tamano="lg" className="w-full" onClick={guardar} cargando={guardando}>Guardar gestión</Boton>
-          <p className="mt-1.5 text-center text-xs text-slate-500">Atajo: Ctrl + Enter</p>
+        {/* Siempre a la vista al final del formulario (pegado abajo mientras se completa) */}
+        <div className="sticky bottom-0 z-10 -mx-5 border-t border-slate-200 bg-white/95 px-5 py-3 backdrop-blur">
+          <Boton tamano="lg" className="min-h-14 w-full" onClick={guardar} cargando={guardando}>Guardar gestión</Boton>
+          <p className="mt-1.5 hidden text-center text-xs text-slate-500 lg:block">Atajo: Ctrl + Enter</p>
         </div>
       </fieldset>
     </form>

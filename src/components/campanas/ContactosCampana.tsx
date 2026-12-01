@@ -1,34 +1,24 @@
 "use client";
 
-// Pestaña Contactos de una campaña: lista con búsqueda, filtros y asignación (gestor).
+// Pestaña Contactos de una campaña: lista paginada en el servidor con búsqueda, filtros y asignación (gestor).
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Aviso, Boton, Cargando, Entrada, Insignia, Paginacion, Selector, Tabla, Td, Th, Vacio, useAvisar } from "@/components/ui";
+import { POR_PAGINA, PENDIENTES, SIN_ASIGNAR, alClicFila, buscarCasos, usePagina } from "@/components/asesor/casos";
+import { PiePagina, ResumenLista } from "@/components/asesor/PaginadorCasos";
+import { TarjetaCaso } from "@/components/asesor/TarjetaCaso";
+import { Aviso, Boton, Casilla, Cargando, Entrada, Insignia, Selector, Tabla, Td, Th, Vacio, cx, useAvisar } from "@/components/ui";
 import { useDatos, useRetraso } from "@/lib/datos";
 import { ESTADOS_ACTIVOS, ESTADOS_CASO, ROLES, fecha, fechaHora, telefono } from "@/lib/formato";
 import { usePerfil } from "@/lib/perfil";
 import { mensajeError, supabase } from "@/lib/supabase/client";
 import type { Caso, EstadoCaso, Usuario } from "@/lib/tipos";
 
-const POR_PAGINA = 50;
-const SIN_ASIGNAR = "sin_asignar";
-const PENDIENTES = "pendientes";
-
-/**
- * Filtro `or` de PostgREST para buscar por nombre, teléfono o ID de suscripción (igual que en Contactos).
- * El valor va entre comillas, así las comas, puntos y paréntesis del texto no rompen el filtro;
- * los caracteres con significado especial (% * " \) se cambian por "_" (un carácter cualquiera).
- */
-function filtroBusqueda(texto: string): string | null {
-  const t = texto.trim().replace(/\s+/g, " ");
-  if (!t) return null;
-  const patron = (valor: string) => `"%${valor.replace(/[%*"\\]/g, "_")}%"`;
-  // "5555-1234" o "+502 5555 1234" se buscan como dígitos, que es como se guardan los teléfonos.
-  let digitos = /^[\d\s()+-]+$/.test(t) ? t.replace(/\D/g, "") : "";
-  if (digitos.length === 11 && digitos.startsWith("502")) digitos = digitos.slice(3);
-  const todo = patron(t);
-  const tel = patron(digitos || t);
-  return `nombre.ilike.${todo},telefono.ilike.${tel},telefono2.ilike.${tel},id_suscripcion.ilike.${todo}`;
+/** Qué mostrar en la columna de próximo contacto de un caso. */
+function proximo(c: Caso) {
+  if (c.estado === "compromiso" && c.compromiso_fecha) return <>Compromiso {fecha(c.compromiso_fecha)}</>;
+  if (c.proximo_contacto_en && ESTADOS_ACTIVOS.includes(c.estado)) return <>{fechaHora(c.proximo_contacto_en)}</>;
+  return null;
 }
 
 export function ContactosCampana({ campanaId, usuarios, alCambiar }: {
@@ -39,33 +29,25 @@ export function ContactosCampana({ campanaId, usuarios, alCambiar }: {
   alCambiar: () => void;
 }) {
   const { esGestor } = usePerfil();
+  const router = useRouter();
   const avisar = useAvisar();
   const [busqueda, setBusqueda] = useState("");
   const texto = useRetraso(busqueda.trim(), 300);
   const [estado, setEstado] = useState("");
   const [asesor, setAsesor] = useState("");
-  const [pagina, setPagina] = useState(1);
   const [seleccion, setSeleccion] = useState<Set<string>>(new Set());
   const [destino, setDestino] = useState("");
   const [asignando, setAsignando] = useState(false);
   const [errorAsignar, setErrorAsignar] = useState<string | null>(null);
+  const asesorFiltro = esGestor ? asesor : "";
 
-  const { datos, cargando, error, recargar } = useDatos(async () => {
-    let consulta = supabase().from("crm_v_casos").select("*", { count: "exact" }).eq("campana_id", campanaId);
-    const filtro = filtroBusqueda(texto);
-    if (filtro) consulta = consulta.or(filtro);
-    if (estado === PENDIENTES) consulta = consulta.in("estado", ESTADOS_ACTIVOS);
-    else if (estado) consulta = consulta.eq("estado", estado);
-    if (esGestor && asesor === SIN_ASIGNAR) consulta = consulta.is("asesor_id", null);
-    else if (esGestor && asesor) consulta = consulta.eq("asesor_id", asesor);
-    const desde = (pagina - 1) * POR_PAGINA;
-    const { data, count, error: e } = await consulta
-      .order("nombre")
-      .order("id")
-      .range(desde, desde + POR_PAGINA - 1);
-    if (e) throw e;
-    return { filas: data as Caso[], total: count ?? 0 };
-  }, [campanaId, texto, estado, asesor, pagina, esGestor]);
+  // Al cambiar cualquier filtro la página vuelve a la 1.
+  const [pagina, setPagina] = usePagina(`${campanaId}|${texto}|${estado}|${asesorFiltro}`);
+
+  const { datos, cargando, error, recargar } = useDatos(
+    () => buscarCasos({ campana: campanaId, estado, asesor: asesorFiltro, texto, pagina }),
+    [campanaId, texto, estado, asesorFiltro, pagina],
+  );
 
   const filas = datos?.filas ?? [];
   const total = datos?.total ?? 0;
@@ -76,10 +58,9 @@ export function ContactosCampana({ campanaId, usuarios, alCambiar }: {
   const enPagina = filas.filter((f) => seleccion.has(f.id)).length;
   const todaLaPagina = filas.length > 0 && enPagina === filas.length;
 
-  // Al cambiar un filtro se vuelve a la primera página y se limpia la selección.
+  // Al cambiar un filtro se limpia la selección (la página vuelve sola a la 1).
   function alFiltrar(aplicar: () => void) {
     aplicar();
-    setPagina(1);
     setSeleccion(new Set());
     setErrorAsignar(null);
   }
@@ -135,13 +116,13 @@ export function ContactosCampana({ campanaId, usuarios, alCambiar }: {
         <label className="min-w-56 flex-1">
           <span className="mb-1 block text-sm font-medium text-slate-700">Buscar</span>
           <Entrada
-            type="search" placeholder="Nombre, teléfono o ID de suscripción" value={busqueda}
+            type="search" placeholder="Nombre, teléfono o ID de suscripción" value={busqueda} className="min-h-11"
             onChange={(e) => alFiltrar(() => setBusqueda(e.target.value))}
           />
         </label>
         <label className="w-full sm:w-52">
           <span className="mb-1 block text-sm font-medium text-slate-700">Estado</span>
-          <Selector value={estado} onChange={(e) => alFiltrar(() => setEstado(e.target.value))}>
+          <Selector value={estado} className="min-h-11" onChange={(e) => alFiltrar(() => setEstado(e.target.value))}>
             <option value="">Todos</option>
             <option value={PENDIENTES}>Pendientes (en cola)</option>
             {(Object.keys(ESTADOS_CASO) as EstadoCaso[]).map((s) => <option key={s} value={s}>{ESTADOS_CASO[s].etiqueta}</option>)}
@@ -150,7 +131,7 @@ export function ContactosCampana({ campanaId, usuarios, alCambiar }: {
         {esGestor && (
           <label className="w-full sm:w-56">
             <span className="mb-1 block text-sm font-medium text-slate-700">Asesor</span>
-            <Selector value={asesor} onChange={(e) => alFiltrar(() => setAsesor(e.target.value))}>
+            <Selector value={asesor} className="min-h-11" onChange={(e) => alFiltrar(() => setAsesor(e.target.value))}>
               <option value="">Todos</option>
               <option value={SIN_ASIGNAR}>Sin asignar</option>
               {usuarios.map((u) => <option key={u.id} value={u.id}>{u.nombre}{!u.activo ? " (inactivo)" : ""}</option>)}
@@ -166,9 +147,15 @@ export function ContactosCampana({ campanaId, usuarios, alCambiar }: {
               ? "Marque contactos para asignarlos"
               : `${seleccion.size} ${seleccion.size === 1 ? "seleccionado" : "seleccionados"}`}
           </p>
-          <div className="ml-auto flex flex-wrap items-center gap-2">
+          {filas.length > 0 && (
+            <Casilla
+              etiqueta="Seleccionar los de esta página" checked={todaLaPagina} onChange={alternarPagina}
+              className="min-h-11 md:hidden"
+            />
+          )}
+          <div className="flex w-full flex-wrap items-center gap-2 md:ml-auto md:w-auto">
             <Selector
-              aria-label="Asignar a" className="w-56" value={destino} disabled={seleccion.size === 0 || asignando}
+              aria-label="Asignar a" className="min-h-11 w-full sm:w-56" value={destino} disabled={seleccion.size === 0 || asignando}
               onChange={(e) => setDestino(e.target.value)}
             >
               <option value="">Asignar a…</option>
@@ -181,14 +168,14 @@ export function ContactosCampana({ campanaId, usuarios, alCambiar }: {
                 </optgroup>
               )}
             </Selector>
-            <Boton disabled={seleccion.size === 0 || !destino} cargando={asignando} onClick={() => void asignar(destino)}>
+            <Boton className="min-h-11" disabled={seleccion.size === 0 || !destino} cargando={asignando} onClick={() => void asignar(destino)}>
               Asignar
             </Boton>
-            <Boton variante="secundario" disabled={seleccion.size === 0 || asignando} onClick={() => void asignar(null)}>
+            <Boton variante="secundario" className="min-h-11" disabled={seleccion.size === 0 || asignando} onClick={() => void asignar(null)}>
               Quitar asignación
             </Boton>
             {seleccion.size > 0 && (
-              <Boton variante="fantasma" disabled={asignando} onClick={() => setSeleccion(new Set())}>Limpiar</Boton>
+              <Boton variante="fantasma" className="min-h-11" disabled={asignando} onClick={() => setSeleccion(new Set())}>Limpiar</Boton>
             )}
           </div>
         </div>
@@ -199,7 +186,7 @@ export function ContactosCampana({ campanaId, usuarios, alCambiar }: {
 
       {!datos && cargando && <Cargando texto="Cargando contactos…" />}
 
-      {datos && total === 0 && (
+      {datos && total === 0 && !cargando && (
         <Vacio titulo={hayFiltros ? "Ningún contacto coincide con la búsqueda" : "Esta campaña aún no tiene contactos"}>
           {hayFiltros
             ? "Pruebe con otro texto o quite los filtros."
@@ -207,15 +194,32 @@ export function ContactosCampana({ campanaId, usuarios, alCambiar }: {
         </Vacio>
       )}
 
-      {datos && total > 0 && filas.length === 0 && (
+      {datos && total > 0 && filas.length === 0 && !cargando && (
         <Vacio titulo="Esta página ya no tiene contactos">
-          <Boton variante="secundario" tamano="sm" className="mt-2" onClick={() => setPagina(1)}>Ir a la primera página</Boton>
+          <Boton variante="secundario" className="mt-2 min-h-11" onClick={() => setPagina(1)}>Ir a la primera página</Boton>
         </Vacio>
       )}
 
       {filas.length > 0 && (
-        <div className={cargando ? "opacity-60 transition-opacity" : "transition-opacity"}>
-          <Tabla>
+        <div aria-busy={cargando}>
+          <ResumenLista total={total} pagina={pagina} porPagina={POR_PAGINA} cargando={cargando} />
+
+          {/* Celular: tarjetas (toda la tarjeta abre el contacto) */}
+          <ul className={cx("space-y-3 transition-opacity md:hidden", cargando && "opacity-60")}>
+            {filas.map((c) => {
+              const p = proximo(c);
+              return (
+                <TarjetaCaso
+                  key={c.id} caso={c} mostrarAsesor={esGestor}
+                  detalle={p ? <>Próximo: <span className="tabular">{p}</span></> : undefined}
+                  seleccion={esGestor ? { marcado: seleccion.has(c.id), onCambio: () => alternar(c.id) } : undefined}
+                />
+              );
+            })}
+          </ul>
+
+          {/* Pantallas anchas: tabla con toda la fila clicable */}
+          <Tabla className={cx("hidden transition-opacity md:block", cargando && "opacity-60")}>
             <thead>
               <tr>
                 {esGestor && (
@@ -240,15 +244,26 @@ export function ContactosCampana({ campanaId, usuarios, alCambiar }: {
             <tbody className="divide-y divide-slate-100">
               {filas.map((c) => {
                 const e = ESTADOS_CASO[c.estado];
+                const marcado = seleccion.has(c.id);
                 return (
-                  <tr key={c.id} className={seleccion.has(c.id) ? "bg-blue-50/60" : "hover:bg-slate-50"}>
+                  <tr
+                    key={c.id}
+                    onClick={(ev) => alClicFila(ev, `/contactos/${c.id}`, (h) => router.push(h))}
+                    className={cx(
+                      "cursor-pointer transition-colors focus-within:bg-blue-50/70",
+                      marcado ? "bg-blue-50 hover:bg-blue-100/60" : "hover:bg-blue-50/70",
+                    )}
+                  >
                     {esGestor && (
                       <Td>
-                        <input
-                          type="checkbox" aria-label={`Seleccionar a ${c.nombre}`}
-                          className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600"
-                          checked={seleccion.has(c.id)} onChange={() => alternar(c.id)}
-                        />
+                        {/* La etiqueta agranda el área de la casilla y evita abrir el contacto al marcarla. */}
+                        <label className="-m-2.5 flex cursor-pointer p-2.5">
+                          <input
+                            type="checkbox" aria-label={`Seleccionar a ${c.nombre}`}
+                            className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600"
+                            checked={marcado} onChange={() => alternar(c.id)}
+                          />
+                        </label>
                       </Td>
                     )}
                     <Td>
@@ -268,20 +283,14 @@ export function ContactosCampana({ campanaId, usuarios, alCambiar }: {
                       {c.ultimo_resultado ?? <span className="text-slate-400">Sin gestión</span>}
                       {c.ultima_gestion_en && <div className="text-xs text-slate-500">{fechaHora(c.ultima_gestion_en)}</div>}
                     </Td>
-                    <Td className="whitespace-nowrap">
-                      {c.estado === "compromiso" && c.compromiso_fecha
-                        ? <>Compromiso {fecha(c.compromiso_fecha)}</>
-                        : c.proximo_contacto_en && ESTADOS_ACTIVOS.includes(c.estado)
-                          ? fechaHora(c.proximo_contacto_en)
-                          : <span className="text-slate-400">—</span>}
-                    </Td>
+                    <Td className="whitespace-nowrap">{proximo(c) ?? <span className="text-slate-400">—</span>}</Td>
                     {esGestor && <Td>{c.asesor ?? <span className="text-amber-700">Sin asignar</span>}</Td>}
                   </tr>
                 );
               })}
             </tbody>
           </Tabla>
-          <Paginacion pagina={pagina} porPagina={POR_PAGINA} total={total} onCambio={setPagina} />
+          <PiePagina pagina={pagina} porPagina={POR_PAGINA} total={total} onCambio={setPagina} />
         </div>
       )}
     </div>

@@ -29,7 +29,7 @@ function Configuracion() {
         descripcion="Las opciones que el asesor elige al registrar una llamada."
       />
 
-      <Pestanas opciones={OPCIONES} valor={seccion} onCambio={setSeccion} className="mb-4 w-fit" />
+      <Pestanas opciones={OPCIONES} valor={seccion} onCambio={setSeccion} className="mb-4 w-full sm:w-fit" />
 
       {seccion === "resultados" ? (
         <Aviso className="mb-4">
@@ -38,6 +38,11 @@ function Configuracion() {
             «Seguimiento agendado» pide próxima fecha, «No contactar» saca al contacto de todas las colas y «Sin
             contacto» cuenta para el tope de intentos. Por eso puede renombrar o agregar resultados sin romper los
             reportes.
+          </p>
+          <p className="mt-1">
+            <strong>Exige fecha de próximo contacto:</strong> si está marcada, el asesor debe indicar fecha y hora del
+            próximo contacto al registrar este resultado. Los resultados finales (pagó, no interesado, cancelado, no
+            contactar) nunca la piden. El comentario es siempre obligatorio.
           </p>
           <p className="mt-1">
             Un resultado nuevo queda disponible para las campañas donde se marque en la pantalla de la campaña.

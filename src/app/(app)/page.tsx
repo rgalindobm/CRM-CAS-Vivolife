@@ -7,9 +7,12 @@ import { useState } from "react";
 import { CampanasActivas } from "@/components/asesor/CampanasActivas";
 import { EnlaceBoton } from "@/components/asesor/EnlaceBoton";
 import { SelectorCampana } from "@/components/asesor/SelectorCampana";
+import { TarjetaCaso } from "@/components/asesor/TarjetaCaso";
+import { alClicFila } from "@/components/asesor/casos";
+import { PiePagina } from "@/components/asesor/PaginadorCasos";
 import { datosDe, haceCuanto } from "@/components/asesor/util";
 import {
-  Aviso, Boton, Cargando, Encabezado, Indicador, Insignia, Paginacion, Pestanas, Tabla, Td, Th, Vacio, cx, useAvisar,
+  Aviso, Boton, Cargando, Encabezado, Indicador, Insignia, Pestanas, Tabla, Td, Th, Vacio, cx, useAvisar,
 } from "@/components/ui";
 import { guardarLocal, leerLocal, useMisCampanas } from "@/lib/campanas";
 import { useDatos } from "@/lib/datos";
@@ -41,16 +44,21 @@ interface Filtro {
   campana: string | null;
 }
 
+type Grupo = Pestana | "compromisos_vencidos";
+/** conteo: solo cuenta · filas: todas las columnas y el total · primero: columnas mínimas, sin conteo. */
+type Modo = "conteo" | "filas" | "primero";
+
 /** Casos en cola del asesor para una pestaña. `ahora` es ISO y `hoy` es AAAA-MM-DD de Guatemala. */
-function consultaCola(pestana: Pestana | "compromisos_vencidos", filtro: Filtro, ahora: string, hoy: string, soloConteo: boolean) {
+function consultaCola(grupo: Grupo, filtro: Filtro, ahora: string, hoy: string, modo: Modo) {
+  const columnas = modo === "conteo" ? "id" : modo === "filas" ? "*" : "id, nombre, campana, proximo_contacto_en, compromiso_fecha";
   let base = supabase()
     .from("crm_v_casos")
-    .select(soloConteo ? "id" : "*", { count: "exact", head: soloConteo })
+    .select(columnas, modo === "primero" ? undefined : { count: "exact", head: modo === "conteo" })
     .eq("asesor_id", filtro.asesorId)
     .eq("campana_estado", "activa")
     .eq("no_contactar", false);
   if (filtro.campana) base = base.eq("campana_id", filtro.campana);
-  switch (pestana) {
+  switch (grupo) {
     case "vencidos":
       return base
         .in("estado", ["en_gestion", "seguimiento"])
@@ -66,10 +74,50 @@ function consultaCola(pestana: Pestana | "compromisos_vencidos", filtro: Filtro,
   }
 }
 
-async function contar(pestana: Pestana | "compromisos_vencidos", filtro: Filtro, ahora: string, hoy: string): Promise<number> {
-  const { count, error } = await consultaCola(pestana, filtro, ahora, hoy, true);
+async function contar(grupo: Grupo, filtro: Filtro, ahora: string, hoy: string): Promise<number> {
+  const { count, error } = await consultaCola(grupo, filtro, ahora, hoy, "conteo");
   if (error) throw error;
   return count ?? 0;
+}
+
+/** Primer contacto de la cola y por qué le toca. */
+interface Siguiente {
+  id: string;
+  nombre: string;
+  campana: string;
+  motivo: string;
+}
+
+type FilaSiguiente = Pick<Caso, "id" | "nombre" | "campana" | "proximo_contacto_en" | "compromiso_fecha">;
+
+/**
+ * El primero de la cola: vencidos (el más atrasado), luego compromisos vencidos o de hoy, luego nuevos.
+ * Son tres consultas de una sola fila, en paralelo.
+ */
+async function primeroDeCola(filtro: Filtro, ahora: string, hoy: string): Promise<Siguiente | null> {
+  const [vencido, compromiso, nuevo] = await Promise.all([
+    consultaCola("vencidos", filtro, ahora, hoy, "primero")
+      .order("proximo_contacto_en", { ascending: true, nullsFirst: true }).order("id").limit(1),
+    consultaCola("compromisos_vencidos", filtro, ahora, hoy, "primero")
+      .order("compromiso_fecha", { ascending: true }).order("id").limit(1),
+    consultaCola("nuevos", filtro, ahora, hoy, "primero")
+      .order("creado_en", { ascending: true }).order("id").limit(1),
+  ]);
+  for (const r of [vencido, compromiso, nuevo]) if (r.error) throw r.error;
+  const v = (vencido.data as FilaSiguiente[] | null)?.[0];
+  if (v) {
+    const atraso = haceCuanto(v.proximo_contacto_en, ahora);
+    return { id: v.id, nombre: v.nombre, campana: v.campana, motivo: atraso ? `Vencido ${atraso}` : "Vencido" };
+  }
+  const c = (compromiso.data as FilaSiguiente[] | null)?.[0];
+  if (c) {
+    return {
+      id: c.id, nombre: c.nombre, campana: c.campana,
+      motivo: c.compromiso_fecha === hoy ? "Compromiso para hoy" : "Compromiso vencido",
+    };
+  }
+  const n = (nuevo.data as FilaSiguiente[] | null)?.[0];
+  return n ? { id: n.id, nombre: n.nombre, campana: n.campana, motivo: "Contacto nuevo" } : null;
 }
 
 export default function Inicio() {
@@ -106,7 +154,7 @@ export default function Inicio() {
     let gestionesHoy = sb.from("crm_gestiones").select("id", { count: "exact", head: true })
       .eq("asesor_id", perfil.id).gte("fecha_hora", inicioDia(hoy));
     if (campana) gestionesHoy = gestionesHoy.eq("campana_id", campana);
-    const [vencidos, compromisos, compromisosVencidos, nuevos, tarde, gestiones, cola] = await Promise.all([
+    const [vencidos, compromisos, compromisosVencidos, nuevos, tarde, gestiones, cola, siguiente] = await Promise.all([
       contar("vencidos", filtro, ahora, hoy),
       contar("compromisos", filtro, ahora, hoy),
       contar("compromisos_vencidos", filtro, ahora, hoy),
@@ -114,6 +162,7 @@ export default function Inicio() {
       contar("tarde", filtro, ahora, hoy),
       gestionesHoy,
       sb.rpc("crm_cola_disponibles"),
+      primeroDeCola(filtro, ahora, hoy),
     ]);
     if (gestiones.error) throw gestiones.error;
     const disponibles = (datosDe<Disponible[] | null>(cola) ?? [])
@@ -124,6 +173,7 @@ export default function Inicio() {
       compromisosVencidos,
       gestionesHoy: gestiones.count ?? 0,
       disponibles,
+      siguiente,
     };
   }, [perfil.id, campana]);
 
@@ -137,7 +187,7 @@ export default function Inicio() {
     const ahora = new Date().toISOString();
     const hoy = hoyGT();
     const desde = (pagina - 1) * POR_PAGINA;
-    const consulta = consultaCola(pestana, { asesorId: perfil.id, campana }, ahora, hoy, false);
+    const consulta = consultaCola(pestana, { asesorId: perfil.id, campana }, ahora, hoy, "filas");
     const ordenada =
       pestana === "compromisos" ? consulta.order("compromiso_fecha", { ascending: true, nullsFirst: false })
       : pestana === "nuevos" ? consulta.order("creado_en", { ascending: true })
@@ -180,6 +230,32 @@ export default function Inicio() {
   const totalDisponibles = disponibles.reduce((s, d) => s + d.disponibles, 0);
   const filas = lista.datos?.filas ?? [];
   const esCompromisos = pestana === "compromisos";
+  const siguiente = resumen.datos?.siguiente ?? null;
+  const colaVacia = resumen.datos !== undefined && !siguiente;
+  // Con la cola vacía, "Tomar siguiente" pasa a ser el botón principal de arriba.
+  const principalEsTomar = colaVacia && totalDisponibles > 0;
+
+  /** Línea extra de la tarjeta (celular) según la pestaña. */
+  function detalleDe(c: Caso, hoyDia: string, ahora: string) {
+    if (esCompromisos) {
+      const vencido = !!c.compromiso_fecha && c.compromiso_fecha <= hoyDia;
+      return (
+        <>
+          Compromiso <span className="tabular font-medium">{fecha(c.compromiso_fecha)}</span>
+          {c.compromiso_monto !== null && <span className="tabular"> · {q(c.compromiso_monto)}</span>}
+          {vencido && <Insignia tono="ambar" className="ml-2">{c.compromiso_fecha === hoyDia ? "Hoy" : "Vencido"}</Insignia>}
+        </>
+      );
+    }
+    if (pestana === "nuevos") return <span className="text-slate-500">Sin llamar</span>;
+    const atraso = pestana === "vencidos" ? haceCuanto(c.proximo_contacto_en, ahora) : "";
+    return (
+      <>
+        Próximo contacto: <span className="tabular">{c.proximo_contacto_en ? fechaHora(c.proximo_contacto_en) : "Ahora"}</span>
+        {atraso && <span className="ml-2 text-xs font-medium text-red-700">{atraso}</span>}
+      </>
+    );
+  }
 
   return (
     <>
@@ -187,8 +263,44 @@ export default function Inicio() {
         titulo={esGestor ? "Inicio" : "Mi cola de hoy"}
         descripcion={`Hola, ${perfil.nombre}. Estos son los contactos que le toca llamar.`}
       >
-        <Boton variante="secundario" onClick={recargar} cargando={resumen.cargando || lista.cargando}>Actualizar</Boton>
+        <Boton variante="secundario" className="min-h-11" onClick={recargar} cargando={resumen.cargando || lista.cargando}>Actualizar</Boton>
       </Encabezado>
+
+      {/* Acción principal: abrir el primero de la cola */}
+      <section aria-label="Siguiente contacto" className="mb-5">
+        {siguiente ? (
+          <>
+            <EnlaceBoton href={`/contactos/${siguiente.id}`} tamano="lg" className="min-h-16 w-full text-xl! sm:w-auto sm:min-w-80 sm:px-10">
+              Siguiente contacto →
+            </EnlaceBoton>
+            <p className="mt-2 text-sm text-slate-600">
+              Le toca: <strong className="text-slate-900">{siguiente.nombre}</strong>
+              {" · "}{siguiente.campana}{" · "}<span className="font-medium">{siguiente.motivo}</span>
+            </p>
+          </>
+        ) : principalEsTomar ? (
+          <>
+            <Boton
+              tamano="lg" className="min-h-16 w-full text-xl! sm:w-auto sm:min-w-80 sm:px-10"
+              onClick={() => tomarSiguiente(campana)} disabled={tomando !== null} cargando={tomando === (campana ?? "todas")}
+            >
+              Tomar siguiente
+            </Boton>
+            <p className="mt-2 text-sm text-slate-600">
+              No tiene contactos pendientes. Hay {num(totalDisponibles)} {totalDisponibles === 1 ? "contacto disponible" : "contactos disponibles"} sin asignar.
+            </p>
+          </>
+        ) : colaVacia ? (
+          <div className="rounded-xl bg-white px-5 py-6 text-center shadow-sm ring-1 ring-slate-200">
+            <p className="text-lg font-semibold text-slate-900">No tiene contactos pendientes</p>
+            <p className="mt-1 text-sm text-slate-600">Cuando le asignen contactos o llegue una llamada programada, aparecerán aquí.</p>
+          </div>
+        ) : (
+          <Boton tamano="lg" className="min-h-16 w-full text-xl! sm:w-auto sm:min-w-80 sm:px-10" disabled cargando={!resumen.error}>
+            Siguiente contacto
+          </Boton>
+        )}
+      </section>
 
       {conSelector && <SelectorCampana campanas={activas} valor={campana} onCambio={elegirCampana} />}
 
@@ -213,12 +325,14 @@ export default function Inicio() {
           aria-label="Contactos disponibles sin asignar"
           className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200"
         >
-          <Boton
-            tamano="lg" onClick={() => tomarSiguiente(campana)}
-            disabled={totalDisponibles === 0 || tomando !== null} cargando={tomando === (campana ?? "todas")}
-          >
-            Tomar siguiente
-          </Boton>
+          {!principalEsTomar && (
+            <Boton
+              variante="secundario" tamano="lg" className="min-h-14 w-full sm:w-auto" onClick={() => tomarSiguiente(campana)}
+              disabled={totalDisponibles === 0 || tomando !== null} cargando={tomando === (campana ?? "todas")}
+            >
+              Tomar siguiente
+            </Boton>
+          )}
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-slate-900">
               {totalDisponibles === 0
@@ -232,7 +346,7 @@ export default function Inicio() {
                   onClick={() => tomarSiguiente(d.campana_id)}
                   disabled={d.disponibles === 0 || tomando !== null}
                   title={d.disponibles > 0 ? `Tomar el siguiente de ${d.campana}` : undefined}
-                  className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 ring-1 ring-inset ring-slate-200 enabled:hover:bg-blue-50 enabled:hover:text-blue-700 enabled:hover:ring-blue-200 disabled:cursor-default disabled:opacity-60"
+                  className="min-h-11 rounded-full bg-slate-100 px-3.5 py-1 text-xs font-medium text-slate-700 ring-1 ring-inset ring-slate-200 enabled:hover:bg-blue-50 enabled:hover:text-blue-700 enabled:hover:ring-blue-200 disabled:cursor-default disabled:opacity-60"
                 >
                   {d.campana}: <span className="tabular font-semibold">{num(d.disponibles)}</span>
                 </button>
@@ -243,7 +357,7 @@ export default function Inicio() {
       )}
 
       <Pestanas
-        className="mt-5"
+        className="mt-5 [&_button]:min-h-11 [&_button]:flex-1 sm:[&_button]:flex-none"
         valor={pestana}
         onCambio={cambiarPestana}
         opciones={[
@@ -264,8 +378,20 @@ export default function Inicio() {
           </Vacio>
         )}
         {lista.datos && filas.length > 0 && (
-          <>
-            <Tabla className={cx(lista.cargando && "opacity-60")}>
+          <div aria-busy={lista.cargando}>
+            {/* Celular: tarjetas */}
+            <ul className={cx("space-y-3 transition-opacity md:hidden", lista.cargando && "opacity-60")}>
+              {filas.map((c) => (
+                <TarjetaCaso
+                  key={c.id} caso={c}
+                  resaltar={esCompromisos && !!c.compromiso_fecha && c.compromiso_fecha <= lista.datos!.hoy}
+                  detalle={detalleDe(c, lista.datos!.hoy, lista.datos!.ahora)}
+                />
+              ))}
+            </ul>
+
+            {/* Pantallas anchas: tabla */}
+            <Tabla className={cx("hidden transition-opacity md:block", lista.cargando && "opacity-60")}>
               <thead>
                 <tr>
                   <Th>Contacto</Th>
@@ -282,7 +408,11 @@ export default function Inicio() {
                   const compromisoVencido = esCompromisos && !!c.compromiso_fecha && c.compromiso_fecha <= lista.datos!.hoy;
                   const atraso = pestana === "vencidos" ? haceCuanto(c.proximo_contacto_en, lista.datos!.ahora) : "";
                   return (
-                    <tr key={c.id} className={cx(compromisoVencido ? "bg-amber-50" : "hover:bg-slate-50")}>
+                    <tr
+                      key={c.id}
+                      onClick={(e) => alClicFila(e, `/contactos/${c.id}`, (h) => router.push(h))}
+                      className={cx("cursor-pointer", compromisoVencido ? "bg-amber-50 hover:bg-amber-100/70" : "hover:bg-blue-50/70")}
+                    >
                       <Td>
                         <Link href={`/contactos/${c.id}`} className="font-semibold text-slate-900 hover:text-blue-700 hover:underline">
                           {c.nombre}
@@ -321,8 +451,8 @@ export default function Inicio() {
                 })}
               </tbody>
             </Tabla>
-            <Paginacion pagina={pagina} porPagina={POR_PAGINA} total={lista.datos.total} onCambio={setPagina} />
-          </>
+            <PiePagina pagina={pagina} porPagina={POR_PAGINA} total={lista.datos.total} onCambio={setPagina} />
+          </div>
         )}
       </div>
 

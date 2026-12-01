@@ -28,7 +28,7 @@ export function CuponCaso({ cupon, codigoNuevo, asignando, puedeAsignar, onAsign
           <div className="flex flex-wrap items-center gap-3">
             <p className="select-all break-all font-mono text-2xl font-bold text-slate-900">{codigo}</p>
             {cupon && <Insignia tono={ESTADOS_CUPON[cupon.estado].tono}>{ESTADOS_CUPON[cupon.estado].etiqueta}</Insignia>}
-            <Boton variante="secundario" tamano="sm" onClick={copiar}>Copiar</Boton>
+            <Boton variante="secundario" className="min-h-11" onClick={copiar}>Copiar</Boton>
           </div>
           {cupon && (
             <p className="mt-2 text-sm text-slate-600">
@@ -44,7 +44,7 @@ export function CuponCaso({ cupon, codigoNuevo, asignando, puedeAsignar, onAsign
           <p className="text-sm text-slate-600">
             Este contacto todavía no tiene cupón. Asígnelo cuando el cliente pague o renueve.
           </p>
-          <Boton variante="exito" onClick={onAsignar} cargando={asignando} disabled={!puedeAsignar}>Asignar cupón</Boton>
+          <Boton variante="exito" className="min-h-11" onClick={onAsignar} cargando={asignando} disabled={!puedeAsignar}>Asignar cupón</Boton>
         </div>
       )}
     </Tarjeta>

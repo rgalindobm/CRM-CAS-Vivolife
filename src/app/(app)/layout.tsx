@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import type { ReactNode } from "react";
+import { FranjaArchivados, useVerArchivados } from "@/components/admin/verArchivados";
 import { MenuLateral } from "@/components/navegacion/MenuLateral";
 import { Boton, Cargando, ProveedorAvisos } from "@/components/ui";
 import { ProveedorPerfil, cerrarSesion, useEstadoPerfil } from "@/lib/perfil";
@@ -12,6 +13,7 @@ function Centro({ children }: { children: ReactNode }) {
 
 export default function LayoutApp({ children }: { children: ReactNode }) {
   const estado = useEstadoPerfil();
+  const verArchivados = useVerArchivados();
 
   useEffect(() => {
     if (estado.fase === "sin_sesion") window.location.href = "/login";
@@ -47,12 +49,15 @@ export default function LayoutApp({ children }: { children: ReactNode }) {
   }
 
   const { perfil } = estado;
+  // Franja fija arriba mientras el administrador tiene encendido «Mostrar archivados».
+  const franja = verArchivados && perfil.rol === "admin";
 
   return (
     <ProveedorPerfil perfil={perfil}>
       <ProveedorAvisos>
+        {franja && <FranjaArchivados />}
         <div className="min-h-screen lg:flex">
-          <MenuLateral />
+          <MenuLateral franja={franja} />
           <main className="min-w-0 flex-1 p-4 sm:p-6 lg:ml-56">
             <div className="mx-auto max-w-7xl">{children}</div>
           </main>

@@ -4,7 +4,7 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import {
-  Aviso, Boton, Campo, Cargando, Casilla, Entrada, Insignia, Modal, Selector, Tabla, Tarjeta, Td, Th, Vacio, useAvisar,
+  Aviso, Boton, Campo, Cargando, Casilla, Entrada, Insignia, Modal, Selector, Tabla, Tarjeta, Td, Th, Vacio, cx, useAvisar,
 } from "@/components/ui";
 import { useDatos } from "@/lib/datos";
 import { CATEGORIAS } from "@/lib/formato";
@@ -22,6 +22,7 @@ interface Fila {
   orden: number;
   categoria?: Categoria;
   requiere_motivo?: boolean;
+  requiere_fecha?: boolean;
 }
 
 interface Borrador {
@@ -29,6 +30,7 @@ interface Borrador {
   nombre: string;
   categoria: Categoria;
   requiere_motivo: boolean;
+  requiere_fecha: boolean;
   orden: string;
   activo: boolean;
 }
@@ -39,7 +41,7 @@ const CONFIG: Record<TipoCatalogo, {
 }> = {
   resultados: {
     tabla: "crm_resultados",
-    columnas: "id, nombre, categoria, requiere_motivo, activo, orden",
+    columnas: "id, nombre, categoria, requiere_motivo, requiere_fecha, activo, orden",
     titulo: "Resultados de llamada",
     singular: "resultado",
     nuevo: "Agregar resultado",
@@ -62,6 +64,19 @@ const CONFIG: Record<TipoCatalogo, {
 const EN_USO = "No se puede eliminar porque ya se usó en gestiones; desactívelo.";
 const CATEGORIAS_ORDEN = Object.keys(CATEGORIAS) as Categoria[];
 
+/** Resultados finales: el servidor nunca les pide fecha de próximo contacto (el compromiso pide su propia fecha). */
+const SIN_FECHA_PROXIMA: Categoria[] = ["compromiso", "exito", "actualizo_pago", "no_interesado", "cancelado", "no_contactar"];
+
+const AYUDA_FECHA =
+  "Si está marcada, el asesor debe indicar fecha y hora del próximo contacto al registrar este resultado. " +
+  "Los resultados finales (pagó, no interesado, cancelado, no contactar) nunca la piden.";
+
+/** Lo que se muestra en la columna «Exige fecha de próximo contacto». */
+function exigeFecha(f: Fila): "Sí" | "No" | "No aplica" {
+  if (f.categoria && SIN_FECHA_PROXIMA.includes(f.categoria)) return "No aplica";
+  return f.categoria === "seguimiento" || f.requiere_fecha ? "Sí" : "No";
+}
+
 export function Catalogo({ tipo }: { tipo: TipoCatalogo }) {
   const cfg = CONFIG[tipo];
   const esResultados = tipo === "resultados";
@@ -79,7 +94,7 @@ export function Catalogo({ tipo }: { tipo: TipoCatalogo }) {
   function abrirNuevo() {
     const mayor = (filas ?? []).reduce((m, f) => Math.max(m, f.orden), 0);
     setBorrador({
-      id: null, nombre: "", categoria: "contactado", requiere_motivo: false, orden: String(mayor + 10), activo: true,
+      id: null, nombre: "", categoria: "contactado", requiere_motivo: false, requiere_fecha: false, orden: String(mayor + 10), activo: true,
     });
   }
 
@@ -89,6 +104,7 @@ export function Catalogo({ tipo }: { tipo: TipoCatalogo }) {
       nombre: f.nombre,
       categoria: f.categoria ?? "contactado",
       requiere_motivo: f.requiere_motivo ?? false,
+      requiere_fecha: f.requiere_fecha ?? false,
       orden: String(f.orden),
       activo: f.activo,
     });
@@ -103,6 +119,23 @@ export function Catalogo({ tipo }: { tipo: TipoCatalogo }) {
     recargar();
   }
 
+  function acciones(f: Fila) {
+    return (
+      <>
+        <Boton variante="secundario" tamano="sm" onClick={() => abrirEditar(f)}>Editar</Boton>
+        <Boton
+          variante={f.activo ? "fantasma" : "secundario"} tamano="sm" className="min-w-24"
+          cargando={cambiando === f.id} onClick={() => cambiarActivo(f)}
+        >
+          {f.activo ? "Desactivar" : "Activar"}
+        </Boton>
+        <Boton variante="fantasma" tamano="sm" className="text-red-700 hover:bg-red-50" onClick={() => setPorEliminar(f)}>
+          Eliminar
+        </Boton>
+      </>
+    );
+  }
+
   return (
     <>
       <Tarjeta
@@ -114,51 +147,68 @@ export function Catalogo({ tipo }: { tipo: TipoCatalogo }) {
         {filas && filas.length === 0 && <Vacio titulo={cfg.vacio}>Use el botón «{cfg.nuevo}».</Vacio>}
         {filas && filas.length > 0 && (
           <>
-            <Tabla className="shadow-none">
-              <thead>
-                <tr>
-                  <Th className="w-16">Orden</Th>
-                  <Th>Nombre</Th>
-                  {esResultados && <Th>Categoría</Th>}
-                  {esResultados && <Th>Requiere motivo</Th>}
-                  <Th>Estado</Th>
-                  <Th className="text-right">Acciones</Th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filas.map((f) => {
-                  const cat = f.categoria ? CATEGORIAS[f.categoria] : undefined;
-                  return (
-                    <tr key={f.id} className={f.activo ? undefined : "bg-slate-50/70"}>
-                      <Td className="tabular text-slate-500">{f.orden}</Td>
-                      <Td className={f.activo ? "font-medium text-slate-900" : "font-medium text-slate-500"}>{f.nombre}</Td>
-                      {esResultados && (
-                        <Td>{cat ? <Insignia tono={cat.tono}>{cat.etiqueta}</Insignia> : (f.categoria ?? "—")}</Td>
-                      )}
-                      {esResultados && <Td>{f.requiere_motivo ? "Sí" : "No"}</Td>}
-                      <Td><Insignia tono={f.activo ? "verde" : "gris"}>{f.activo ? "Activo" : "Inactivo"}</Insignia></Td>
-                      <Td>
-                        <div className="flex justify-end gap-2">
-                          <Boton variante="secundario" tamano="sm" onClick={() => abrirEditar(f)}>Editar</Boton>
-                          <Boton
-                            variante={f.activo ? "fantasma" : "secundario"} tamano="sm" className="min-w-24"
-                            cargando={cambiando === f.id} onClick={() => cambiarActivo(f)}
-                          >
-                            {f.activo ? "Desactivar" : "Activar"}
-                          </Boton>
-                          <Boton
-                            variante="fantasma" tamano="sm" className="text-red-700 hover:bg-red-50"
-                            onClick={() => setPorEliminar(f)}
-                          >
-                            Eliminar
-                          </Boton>
-                        </div>
-                      </Td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </Tabla>
+            {/* Escritorio ancho: tabla */}
+            <div className="hidden xl:block">
+              <Tabla className="shadow-none">
+                <thead>
+                  <tr>
+                    <Th className="w-16">Orden</Th>
+                    <Th>Nombre</Th>
+                    {esResultados && <Th>Categoría</Th>}
+                    {esResultados && <Th>Requiere motivo</Th>}
+                    {esResultados && <Th>Exige fecha de próximo contacto</Th>}
+                    <Th>Estado</Th>
+                    <Th className="text-right">Acciones</Th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filas.map((f) => {
+                    const cat = f.categoria ? CATEGORIAS[f.categoria] : undefined;
+                    return (
+                      <tr key={f.id} className={f.activo ? undefined : "bg-slate-50/70"}>
+                        <Td className="tabular text-slate-500">{f.orden}</Td>
+                        <Td className={f.activo ? "font-medium text-slate-900" : "font-medium text-slate-500"}>{f.nombre}</Td>
+                        {esResultados && (
+                          <Td>{cat ? <Insignia tono={cat.tono}>{cat.etiqueta}</Insignia> : (f.categoria ?? "—")}</Td>
+                        )}
+                        {esResultados && <Td>{f.requiere_motivo ? "Sí" : "No"}</Td>}
+                        {esResultados && <Td className={exigeFecha(f) === "No aplica" ? "text-slate-400" : undefined}>{exigeFecha(f)}</Td>}
+                        <Td><Insignia tono={f.activo ? "verde" : "gris"}>{f.activo ? "Activo" : "Inactivo"}</Insignia></Td>
+                        <Td>
+                          <div className="flex justify-end gap-2">{acciones(f)}</div>
+                        </Td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </Tabla>
+            </div>
+
+            {/* Móvil y pantallas medianas: tarjetas */}
+            <ul className="grid gap-3 md:grid-cols-2 xl:hidden">
+              {filas.map((f) => {
+                const cat = f.categoria ? CATEGORIAS[f.categoria] : undefined;
+                return (
+                  <li key={f.id} className={cx("rounded-xl p-4 ring-1 ring-slate-200", f.activo ? "bg-white" : "bg-slate-50")}>
+                    <div className="flex items-start justify-between gap-3">
+                      <p className={cx("min-w-0 font-semibold", f.activo ? "text-slate-900" : "text-slate-500")}>{f.nombre}</p>
+                      <span className="tabular shrink-0 text-xs text-slate-500">Orden {f.orden}</span>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      {cat && <Insignia tono={cat.tono}>{cat.etiqueta}</Insignia>}
+                      <Insignia tono={f.activo ? "verde" : "gris"}>{f.activo ? "Activo" : "Inactivo"}</Insignia>
+                    </div>
+                    {esResultados && (
+                      <dl className="mt-3 space-y-1 text-sm">
+                        <div className="flex justify-between gap-3"><dt className="text-slate-500">Requiere motivo</dt><dd>{f.requiere_motivo ? "Sí" : "No"}</dd></div>
+                        <div className="flex justify-between gap-3"><dt className="text-slate-500">Exige fecha de próximo contacto</dt><dd>{exigeFecha(f)}</dd></div>
+                      </dl>
+                    )}
+                    <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">{acciones(f)}</div>
+                  </li>
+                );
+              })}
+            </ul>
             <p className="mt-3 text-xs text-slate-500">
               {filas.length} en total · {filas.filter((f) => f.activo).length} activos. {cfg.inactivo}
             </p>
@@ -206,6 +256,7 @@ function ModalEdicion({ tipo, inicial, onCerrar, onGuardado }: {
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const idForm = `form-${tipo}`;
+  const finalSinFecha = esResultados && SIN_FECHA_PROXIMA.includes(b.categoria);
 
   async function guardar(e: FormEvent) {
     e.preventDefault();
@@ -218,7 +269,12 @@ function ModalEdicion({ tipo, inicial, onCerrar, onGuardado }: {
     setError(null);
     setGuardando(true);
     const valores: Record<string, string | number | boolean> = esResultados
-      ? { nombre, categoria: b.categoria, requiere_motivo: b.requiere_motivo, orden, activo: b.activo }
+      ? {
+          nombre, categoria: b.categoria, requiere_motivo: b.requiere_motivo,
+          // Los resultados finales nunca piden fecha: se guarda en «No».
+          requiere_fecha: SIN_FECHA_PROXIMA.includes(b.categoria) ? false : b.requiere_fecha,
+          orden, activo: b.activo,
+        }
       : { nombre, orden, activo: b.activo };
     const consulta = b.id
       ? supabase().from(cfg.tabla).update(valores).eq("id", b.id)
@@ -262,6 +318,20 @@ function ModalEdicion({ tipo, inicial, onCerrar, onGuardado }: {
               checked={b.requiere_motivo}
               onChange={(e) => setB({ ...b, requiere_motivo: e.target.checked })}
             />
+            <div>
+              <Casilla
+                etiqueta="Exige fecha de próximo contacto"
+                checked={!finalSinFecha && b.requiere_fecha}
+                disabled={finalSinFecha}
+                onChange={(e) => setB({ ...b, requiere_fecha: e.target.checked })}
+              />
+              <p className="mt-1 text-xs text-slate-500">
+                {AYUDA_FECHA}
+                {finalSinFecha && " Esta categoría es final, así que no la pide."}
+                {b.categoria === "seguimiento" && " La categoría «Seguimiento agendado» siempre la pide."}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">El comentario es siempre obligatorio, con cualquier resultado.</p>
+            </div>
           </>
         )}
 

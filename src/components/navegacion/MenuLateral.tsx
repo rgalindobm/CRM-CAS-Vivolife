@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { BotonCodigoFijo } from "@/components/admin/CodigoFijo";
+import { InterruptorArchivados } from "@/components/admin/verArchivados";
 import { cx } from "@/components/ui";
 import { useMisCampanas } from "@/lib/campanas";
 import { ROLES, num } from "@/lib/formato";
@@ -65,7 +66,7 @@ function MisCampanasMenu({ ruta, alElegir }: { ruta: string; alElegir: () => voi
               href={`/campanas/${c.id}`} onClick={alElegir} aria-current={actual ? "page" : undefined}
               title={c.nombre}
               className={cx(
-                "flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px]",
+                "flex min-h-11 items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] lg:min-h-0",
                 actual ? "bg-blue-600 font-semibold text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white",
               )}
             >
@@ -93,7 +94,7 @@ function MisCampanasMenu({ ruta, alElegir }: { ruta: string; alElegir: () => voi
         <li>
           <Link
             href="/campanas" onClick={alElegir}
-            className="block rounded-md px-2.5 py-1.5 text-[13px] font-medium text-blue-300 hover:bg-slate-800 hover:text-white"
+            className="flex min-h-11 items-center rounded-md px-2.5 py-1.5 text-[13px] font-medium text-blue-300 hover:bg-slate-800 hover:text-white lg:min-h-0"
           >
             Ver todas ({num(visibles.length)})
           </Link>
@@ -103,29 +104,43 @@ function MisCampanasMenu({ ruta, alElegir }: { ruta: string; alElegir: () => voi
   );
 }
 
-export function MenuLateral() {
+/** `franja`: hay una franja fija arriba de la app (modo «Mostrar archivados»); el menú queda debajo de ella. */
+export function MenuLateral({ franja = false }: { franja?: boolean }) {
   const { perfil } = usePerfil();
   const ruta = usePathname();
-  const [abierto, setAbierto] = useState(false);
+  // El menú móvil recuerda en qué ruta se abrió: al navegar a otra, se cierra solo.
+  const [abiertoEn, setAbiertoEn] = useState<string | null>(null);
+  const abierto = abiertoEn === ruta;
   const enlaces = MENU.filter((m) => m.roles.includes(perfil.rol));
-  const cerrar = () => setAbierto(false);
+  const cerrar = () => setAbiertoEn(null);
 
   // En una campaña concreta se resalta la campaña en la lista; «Campañas» queda marcado más suave.
   const enUnaCampana = /^\/campanas\/(?!nueva(?:\/|$))[^/]+/.test(ruta);
   const activo = (href: string) => (href === "/" ? ruta === "/" : ruta === href || ruta.startsWith(`${href}/`));
 
   return (
-    <aside className="bg-slate-900 text-slate-100 lg:fixed lg:inset-y-0 lg:w-56 lg:overflow-y-auto">
-      <div className="flex items-center justify-between px-5 py-4">
-        <Link href="/" className="text-lg font-bold tracking-tight">CRM CAS</Link>
+    <aside
+      className={cx(
+        "sticky z-40 bg-slate-900 text-slate-100 lg:fixed lg:bottom-0 lg:w-56 lg:overflow-y-auto",
+        franja ? "top-14 sm:top-10 lg:top-10" : "top-0 lg:top-0",
+      )}
+    >
+      <div className="flex items-center justify-between px-5 py-2 lg:py-4">
+        <Link href="/" onClick={cerrar} className="flex min-h-11 items-center text-lg font-bold tracking-tight">CRM CAS</Link>
         <button
-          type="button" className="rounded-md px-2 py-1 text-sm ring-1 ring-slate-600 lg:hidden"
-          onClick={() => setAbierto((v) => !v)} aria-expanded={abierto}
+          type="button" className="min-h-11 min-w-11 rounded-md px-4 text-sm font-medium ring-1 ring-slate-600 lg:hidden"
+          onClick={() => setAbiertoEn(abierto ? null : ruta)} aria-expanded={abierto} aria-controls="menu-principal"
         >
-          Menú
+          {abierto ? "Cerrar" : "Menú"}
         </button>
       </div>
-      <nav className={cx("px-3 pb-3 lg:block", abierto ? "block" : "hidden")}>
+      <nav
+        id="menu-principal"
+        className={cx(
+          "px-3 pb-3 lg:block",
+          abierto ? "block max-h-[calc(100dvh-7.5rem)] overflow-y-auto overscroll-contain lg:max-h-none" : "hidden",
+        )}
+      >
         {enlaces.map((m) => {
           const esCampanas = m.href === "/campanas";
           const marcado = activo(m.href);
@@ -135,7 +150,7 @@ export function MenuLateral() {
               <Link
                 href={m.href} onClick={cerrar} aria-current={marcado && !suave ? "page" : undefined}
                 className={cx(
-                  "mb-1 block rounded-lg px-3 py-2.5 text-sm font-medium",
+                  "mb-1 flex min-h-11 items-center rounded-lg px-3 py-2.5 text-sm font-medium",
                   marcado && !suave && "bg-blue-600 text-white",
                   suave && "bg-slate-800 text-white",
                   !marcado && "text-slate-300 hover:bg-slate-800 hover:text-white",
@@ -151,10 +166,15 @@ export function MenuLateral() {
           <p className="truncate font-medium text-slate-200">{perfil.nombre}</p>
           <p className="truncate">{perfil.email}</p>
           <p className="mt-0.5">{ROLES[perfil.rol]}</p>
-          <button type="button" onClick={cerrarSesion} className="mt-3 text-sm font-medium text-slate-200 underline-offset-2 hover:underline">
+          <button type="button" onClick={cerrarSesion} className="mt-1 min-h-11 text-sm font-medium text-slate-200 underline-offset-2 hover:underline">
             Cerrar sesión
           </button>
-          {perfil.rol === "admin" && <BotonCodigoFijo />}
+          {perfil.rol === "admin" && (
+            <>
+              <BotonCodigoFijo />
+              <InterruptorArchivados oscuro />
+            </>
+          )}
         </div>
       </nav>
     </aside>

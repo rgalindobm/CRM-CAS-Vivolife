@@ -31,11 +31,11 @@ function Telefono({ numero, etiqueta }: { numero: string; etiqueta: string }) {
     <div className="flex items-center gap-3 rounded-lg bg-blue-50 px-4 py-3 ring-1 ring-inset ring-blue-200">
       <div className="min-w-0">
         <p className="text-xs font-medium uppercase tracking-wide text-blue-800">{etiqueta}</p>
-        <a href={`tel:${numero}`} className="tabular text-2xl font-bold text-blue-800 hover:underline">
+        <a href={`tel:${numero}`} className="tabular inline-flex min-h-11 items-center text-2xl font-bold text-blue-800 hover:underline">
           {telefono(numero)}
         </a>
       </div>
-      <Boton variante="secundario" tamano="sm" className="ml-auto" onClick={copiar}>Copiar</Boton>
+      <Boton variante="secundario" className="ml-auto min-h-11" onClick={copiar}>Copiar</Boton>
     </div>
   );
 }
@@ -103,8 +103,8 @@ function CorregirDatos({ caso, onCerrar, onGuardado }: { caso: Caso; onCerrar: (
       abierto titulo="Corregir datos del contacto" onCerrar={onCerrar}
       pie={
         <>
-          <Boton variante="secundario" onClick={onCerrar} disabled={guardando}>Cancelar</Boton>
-          <Boton onClick={guardar} cargando={guardando}>Guardar</Boton>
+          <Boton variante="secundario" className="min-h-11" onClick={onCerrar} disabled={guardando}>Cancelar</Boton>
+          <Boton className="min-h-11" onClick={guardar} cargando={guardando}>Guardar</Boton>
         </>
       }
     >
@@ -141,7 +141,7 @@ export function DatosContacto({ caso, campana, hoy, mostrarAsesor, onCambio }: {
   return (
     <Tarjeta
       titulo="Datos del contacto"
-      accion={<Boton variante="secundario" tamano="sm" onClick={() => setCorrigiendo(true)}>Corregir datos</Boton>}
+      accion={<Boton variante="secundario" className="min-h-11" onClick={() => setCorrigiendo(true)}>Corregir datos</Boton>}
     >
       <div className="grid gap-3 sm:grid-cols-2">
         {caso.telefono
