@@ -43,7 +43,7 @@ function TarjetaCampana({ campana, esAsesor }: { campana: Campana; esAsesor: boo
       </div>
       <h2 className="mt-2 text-lg font-semibold leading-snug text-slate-900">{campana.nombre}</h2>
       <p className="mt-1 text-sm text-slate-500">{rangoFechas(campana.fecha_inicio, campana.fecha_fin)}</p>
-      <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-slate-100 pt-4 sm:grid-cols-4">
+      <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-slate-100 pt-4">
         <Numero etiqueta={esAsesor ? "Mi base" : "Base"} valor={datos ? num(datos.foto.base) : pendiente} />
         <Numero etiqueta="Pendientes" valor={datos ? num(datos.foto.pendientes) : pendiente} />
         <Numero etiqueta="Gestionados" valor={datos ? pct(datos.foto.gestionados, datos.foto.base) : pendiente} />

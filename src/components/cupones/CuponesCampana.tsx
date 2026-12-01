@@ -325,7 +325,7 @@ export function CuponesCampana({ campanaId }: { campanaId: string }) {
         )}
       </Modal>
 
-      {importando && <ImportarCanjes onCerrar={() => setImportando(false)} onImportado={refrescar} />}
+      {importando && <ImportarCanjes campanaId={campanaId} onCerrar={() => setImportando(false)} onImportado={refrescar} />}
       {creando && (
         <CrearCupones
           campanaId={campanaId} siguiente={(r?.mayor ?? 0) + 1}

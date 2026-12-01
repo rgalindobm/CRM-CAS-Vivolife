@@ -22,7 +22,7 @@ const CRITERIOS: Record<LecturaCanjes["criterio"], string> = {
   todos: "El archivo no trae columnas Estado ni Usos: todos los códigos se toman como canjeados.",
 };
 
-export function ImportarCanjes({ onCerrar, onImportado }: { onCerrar: () => void; onImportado: () => void }) {
+export function ImportarCanjes({ campanaId, onCerrar, onImportado }: { campanaId: string; onCerrar: () => void; onImportado: () => void }) {
   const [archivo, setArchivo] = useState<string | null>(null);
   const [leyendo, setLeyendo] = useState(false);
   const [lectura, setLectura] = useState<LecturaCanjes | null>(null);
@@ -52,7 +52,7 @@ export function ImportarCanjes({ onCerrar, onImportado }: { onCerrar: () => void
     setImportando(true);
     setError(null);
     try {
-      const { data, error: e } = await supabase().rpc("crm_importar_canjes", { p_filas: lectura.filas });
+      const { data, error: e } = await supabase().rpc("crm_importar_canjes", { p_filas: lectura.filas, p_campana: campanaId });
       if (e) throw e;
       const r = data as ResultadoCanjes;
       setResultado({ ...r, no_encontrados: r.no_encontrados ?? [] });
