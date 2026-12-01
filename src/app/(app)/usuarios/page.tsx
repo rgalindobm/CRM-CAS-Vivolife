@@ -7,6 +7,7 @@ import {
   Aviso, Boton, Campo, Cargando, Encabezado, Entrada, Insignia, Modal, Selector, Tabla, Tarjeta, Td, Th, Vacio, useAvisar,
 } from "@/components/ui";
 import { codigoError } from "@/components/admin/errores";
+import { BotonGenerarAcceso } from "@/components/admin/ModalAcceso";
 import { useDatos } from "@/lib/datos";
 import { ROLES } from "@/lib/formato";
 import { usePerfil } from "@/lib/perfil";
@@ -26,14 +27,14 @@ const TONO_ROL: Record<Rol, "gris" | "azul" | "morado"> = { asesor: "gris", supe
 
 export default function PaginaUsuarios() {
   return (
-    <SoloRol roles={["admin"]}>
+    <SoloRol roles={["supervisor", "admin"]}>
       <Usuarios />
     </SoloRol>
   );
 }
 
 function Usuarios() {
-  const { perfil } = usePerfil();
+  const { perfil, esAdmin } = usePerfil();
   const avisar = useAvisar();
   const [editando, setEditando] = useState<Usuario | null>(null);
   const [cambiando, setCambiando] = useState<string | null>(null);
@@ -62,7 +63,11 @@ function Usuarios() {
     <>
       <Encabezado
         titulo="Usuarios y roles"
-        descripcion="Quién puede entrar al CRM y qué puede hacer. Solo se aceptan correos @mibluemedical.com."
+        descripcion={
+          esAdmin
+            ? "Quién puede entrar al CRM y qué puede hacer. Solo se aceptan correos @mibluemedical.com."
+            : "Genere aquí el acceso de los asesores. Solo un administrador agrega usuarios o cambia roles."
+        }
       />
 
       <ul className="mb-5 grid gap-2 text-sm text-slate-700 sm:grid-cols-3">
@@ -73,7 +78,12 @@ function Usuarios() {
         ))}
       </ul>
 
-      <FormularioAgregar onAgregado={recargar} />
+      {esAdmin && <FormularioAgregar onAgregado={recargar} />}
+
+      <Aviso tipo="info" className="mt-5">
+        <strong>Cómo entra cada persona:</strong> pulse <em>Generar acceso</em> y envíele el mensaje por Teams o WhatsApp.
+        Trae un enlace y un código de un solo uso (vencen en 1 hora). No se usan contraseñas ni correo.
+      </Aviso>
 
       <div className="mt-5">
         {error && <Aviso tipo="error" className="mb-3">{error}</Aviso>}
@@ -113,6 +123,8 @@ function Usuarios() {
                       </Td>
                       <Td>
                         <div className="flex justify-end gap-2">
+                          {(esAdmin || u.rol === "asesor") && <BotonGenerarAcceso usuario={u} />}
+                          {esAdmin && <>
                           <Boton variante="secundario" tamano="sm" onClick={() => setEditando(u)}>Editar</Boton>
                           <Boton
                             variante={u.activo ? "fantasma" : "secundario"}
@@ -125,6 +137,7 @@ function Usuarios() {
                           >
                             {u.activo ? "Desactivar" : "Activar"}
                           </Boton>
+                          </>}
                         </div>
                       </Td>
                     </tr>

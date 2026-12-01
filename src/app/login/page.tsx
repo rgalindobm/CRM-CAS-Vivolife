@@ -1,14 +1,19 @@
 "use client";
 
+// Acceso sin contraseña. El camino principal es el acceso que genera el administrador o el
+// supervisor en Usuarios (enlace o código de un solo uso, enviado por Teams o WhatsApp).
+// El enlace por correo queda como alternativa: solo funciona si Supabase tiene correo configurado.
 import { useEffect, useState } from "react";
 import { Aviso, Boton, Campo, Entrada } from "@/components/ui";
 import { mensajeError, supabase } from "@/lib/supabase/client";
 
 const DOMINIO = "@mibluemedical.com";
+const CORREO_VALIDO = /^[^@\s]+@mibluemedical\.com$/;
 
 export default function Login() {
   const [correo, setCorreo] = useState("");
   const [codigo, setCodigo] = useState("");
+  const [modo, setModo] = useState<"codigo" | "correo">("codigo");
   const [enviado, setEnviado] = useState(false);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -20,12 +25,23 @@ export default function Login() {
   }, []);
 
   const email = correo.trim().toLowerCase();
-  const valido = /^[^@\s]+@mibluemedical\.com$/.test(email);
 
-  async function enviar(e: React.FormEvent) {
+  async function entrarConCodigo(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!valido) return setError(`Use su correo ${DOMINIO}`);
+    if (!CORREO_VALIDO.test(email)) return setError(`Use su correo ${DOMINIO}`);
+    if (codigo.length < 6) return setError("Escriba el código completo");
+    setCargando(true);
+    const { error } = await supabase().auth.verifyOtp({ email, token: codigo, type: "email" });
+    setCargando(false);
+    if (error) return setError("El código no es válido o ya venció. Pida uno nuevo a su supervisor.");
+    window.location.href = "/";
+  }
+
+  async function enviarCorreo(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (!CORREO_VALIDO.test(email)) return setError(`Use su correo ${DOMINIO}`);
     setCargando(true);
     const { error } = await supabase().auth.signInWithOtp({
       email,
@@ -38,20 +54,18 @@ export default function Login() {
           ? `Solo se permiten correos ${DOMINIO}`
           : /rate limit|security purposes/i.test(error.message)
             ? "Ya se envió un correo hace poco. Espere un minuto e intente de nuevo."
-            : mensajeError(error),
+            : /not authorized|authorized/i.test(error.message)
+              ? "El envío por correo no está disponible para este usuario. Pida su acceso a su supervisor."
+              : mensajeError(error),
       );
     }
     setEnviado(true);
   }
 
-  async function verificar(e: React.FormEvent) {
-    e.preventDefault();
+  function cambiarModo(m: "codigo" | "correo") {
+    setModo(m);
     setError(null);
-    setCargando(true);
-    const { error } = await supabase().auth.verifyOtp({ email, token: codigo.trim(), type: "email" });
-    setCargando(false);
-    if (error) return setError("El código no es válido o ya venció. Pida uno nuevo.");
-    window.location.href = "/";
+    setEnviado(false);
   }
 
   return (
@@ -60,34 +74,59 @@ export default function Login() {
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">CRM CAS</h1>
         <p className="mt-1 text-sm text-slate-600">Contact center · Blue Medical</p>
 
-        {!enviado ? (
-          <form onSubmit={enviar} className="mt-6 space-y-4">
-            <Campo etiqueta="Correo de trabajo" ayuda={`Solo correos ${DOMINIO}. No se usa contraseña.`}>
+        {modo === "codigo" && (
+          <form onSubmit={entrarConCodigo} className="mt-6 space-y-4">
+            <p className="text-sm text-slate-700">
+              Entre con el <strong>código de acceso</strong> que le envió su supervisor. Si le enviaron un enlace,
+              solo ábralo.
+            </p>
+            <Campo etiqueta="Correo de trabajo">
+              <Entrada
+                type="email" name="email" autoComplete="email" autoFocus required
+                placeholder={`nombre${DOMINIO}`} value={correo} onChange={(e) => setCorreo(e.target.value)}
+              />
+            </Campo>
+            <Campo etiqueta="Código de acceso">
+              <Entrada
+                inputMode="numeric" autoComplete="one-time-code" placeholder="Código del mensaje" maxLength={10}
+                className="tabular text-lg tracking-widest"
+                value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ""))}
+              />
+            </Campo>
+            {error && <Aviso tipo="error">{error}</Aviso>}
+            <Boton type="submit" tamano="lg" className="w-full" cargando={cargando}>Entrar</Boton>
+            <p className="text-xs text-slate-500">
+              ¿No tiene código? Pídalo a su supervisor o al administrador del CRM. No se usan contraseñas.
+            </p>
+            <button type="button" className="text-sm font-medium text-blue-700 hover:underline" onClick={() => cambiarModo("correo")}>
+              Recibir enlace por correo
+            </button>
+          </form>
+        )}
+
+        {modo === "correo" && !enviado && (
+          <form onSubmit={enviarCorreo} className="mt-6 space-y-4">
+            <Campo etiqueta="Correo de trabajo" ayuda={`Solo correos ${DOMINIO}.`}>
               <Entrada
                 type="email" name="email" autoComplete="email" autoFocus required
                 placeholder={`nombre${DOMINIO}`} value={correo} onChange={(e) => setCorreo(e.target.value)}
               />
             </Campo>
             {error && <Aviso tipo="error">{error}</Aviso>}
-            <Boton type="submit" tamano="lg" className="w-full" cargando={cargando}>Enviar enlace de acceso</Boton>
+            <Boton type="submit" tamano="lg" className="w-full" cargando={cargando}>Enviar enlace</Boton>
+            <button type="button" className="text-sm font-medium text-blue-700 hover:underline" onClick={() => cambiarModo("codigo")}>
+              Entrar con código
+            </button>
           </form>
-        ) : (
+        )}
+
+        {modo === "correo" && enviado && (
           <div className="mt-6 space-y-4">
             <Aviso tipo="exito">
               Enviamos un enlace a <strong>{email}</strong>. Ábralo desde este mismo navegador.
             </Aviso>
-            <form onSubmit={verificar} className="space-y-3">
-              <Campo etiqueta="¿El correo trae un código? Escríbalo aquí">
-                <Entrada
-                  inputMode="numeric" autoComplete="one-time-code" placeholder="Código del correo"
-                  value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ""))}
-                />
-              </Campo>
-              {error && <Aviso tipo="error">{error}</Aviso>}
-              <Boton type="submit" className="w-full" cargando={cargando} disabled={codigo.length < 6}>Entrar con código</Boton>
-            </form>
-            <button type="button" className="text-sm font-medium text-blue-700 hover:underline" onClick={() => { setEnviado(false); setError(null); setCodigo(""); }}>
-              Usar otro correo o reenviar
+            <button type="button" className="text-sm font-medium text-blue-700 hover:underline" onClick={() => cambiarModo("codigo")}>
+              Entrar con código
             </button>
           </div>
         )}

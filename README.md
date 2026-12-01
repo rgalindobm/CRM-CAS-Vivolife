@@ -63,6 +63,19 @@ Producción se despliega desde la rama `main`.
 
 `scripts/prueba-reglas.mjs` prueba contra Supabase real, entrando como usuarios, 57 reglas (RLS, dominio, intentos, agotado, no contactar, cupones en paralelo, bloqueo, cargas sin duplicados, base completa, exportación registrada). Necesita tres usuarios temporales con contraseña creados por SQL; ver el encabezado del archivo. Borre esos usuarios y las campañas "PRUEBA REGLAS …" al terminar.
 
+## Acceso de usuarios (sin correo)
+
+No se usa el servidor de correo de Blue Medical. Para que alguien entre:
+
+1. El administrador lo agrega en **Usuarios** (correo, nombre, rol).
+2. El administrador (o el supervisor, solo para asesores) pulsa **Generar acceso** y envía el mensaje por Teams o WhatsApp.
+3. El mensaje trae un enlace y un código de un solo uso que vencen en 1 hora. Generar uno nuevo anula el anterior.
+4. Después de entrar, la sesión queda abierta en ese navegador.
+
+Lo hace la función `supabase/functions/crm-generar-acceso` (Supabase Edge Function). La llave `service_role` la pone Supabase dentro de la función; no está en el repositorio ni en Vercel. Cada acceso generado queda en el Historial.
+
+El enlace por correo sigue disponible en la pantalla de inicio ("Recibir enlace por correo"), pero con el correo integrado de Supabase solo llega a los miembros de la organización de Supabase.
+
 ## Configuración de Supabase Auth (manual, una vez)
 
 En el panel de Supabase → Authentication:

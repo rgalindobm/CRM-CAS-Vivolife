@@ -256,6 +256,12 @@ export function ResumenDetalle({ fila, nombres }: { fila: Auditoria; nombres: No
     return <>{partes.filter(Boolean).join(" · ")}</>;
   }
 
+  if (accion === "generar_acceso") {
+    const nombre = typeof d.nombre === "string" ? d.nombre : null;
+    const para = typeof d.para === "string" ? d.para : "un usuario";
+    return <>Para {nombre ? `${nombre} (${para})` : para}</>;
+  }
+
   if (accion === "asignar" || accion === "repartir") {
     const casos = plural(numero(d.casos) ?? 0, "caso", "casos");
     if (accion === "repartir") {
