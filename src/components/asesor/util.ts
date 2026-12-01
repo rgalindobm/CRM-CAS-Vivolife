@@ -1,8 +1,11 @@
 // Ayudas del flujo del asesor (cola, lista de contactos y ficha).
 import { fechaHora } from "@/lib/formato";
-import type { Categoria, EstadoCaso } from "@/lib/tipos";
+import type { Categoria, EstadoCaso, Resultado } from "@/lib/tipos";
 
 export type Tono = "gris" | "azul" | "verde" | "ambar" | "rojo" | "morado";
+
+/** Resultado de llamada tal como lo devuelve la base (incluye si exige fecha de próximo contacto). */
+export type ResultadoLlamada = Resultado & { requiere_fecha?: boolean };
 
 /** Estados en los que el caso ya salió de la cola. */
 export const ESTADOS_FINALES: EstadoCaso[] = [
@@ -32,35 +35,6 @@ export function haceCuanto(v: string | null | undefined, ahora: string): string 
   if (min < 60) return `hace ${min} min`;
   if (min < 60 * 24) return `hace ${Math.floor(min / 60)} h`;
   return `hace ${Math.floor(min / (60 * 24))} d`;
-}
-
-/**
- * Valor para un filtro `ilike` dentro de `.or()` de PostgREST.
- * Va entre comillas (así las comas y paréntesis del usuario son texto) y los
- * caracteres con significado especial (% * " \) se cambian por "_" (un carácter cualquiera).
- */
-function patronIlike(texto: string): string {
-  return `"%${texto.replace(/[%*"\\]/g, "_")}%"`;
-}
-
-/** Filtro de búsqueda por nombre, teléfono o ID de suscripción para `crm_v_casos`. Null si no hay qué buscar. */
-export function filtroBusqueda(texto: string): string | null {
-  const t = texto.trim().replace(/\s+/g, " ");
-  if (t.length < 2) return null;
-  const general = patronIlike(t);
-  const partes = [`nombre.ilike.${general}`, `id_suscripcion.ilike.${general}`];
-  let tel = general;
-  if (/^[\d\s()+-]+$/.test(t)) {
-    // Solo dígitos y separadores: se busca como teléfono, sin guiones ni prefijo 502.
-    let digitos = t.replace(/\D/g, "");
-    if (digitos.length === 11 && digitos.startsWith("502")) digitos = digitos.slice(3);
-    if (digitos) {
-      tel = patronIlike(digitos);
-      if (tel !== general) partes.push(`id_suscripcion.ilike.${tel}`);
-    }
-  }
-  partes.push(`telefono.ilike.${tel}`, `telefono2.ilike.${tel}`);
-  return partes.join(",");
 }
 
 /** Igual que el servidor: secuencia de 13 a 19 dígitos que pasa Luhn (posible número de tarjeta). */

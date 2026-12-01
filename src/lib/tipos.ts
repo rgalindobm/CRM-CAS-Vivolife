@@ -61,6 +61,8 @@ export interface Resultado {
   nombre: string;
   categoria: Categoria;
   requiere_motivo: boolean;
+  /** Si es true, el servidor exige fecha y hora del próximo contacto (salvo categorías finales). */
+  requiere_fecha: boolean;
   activo: boolean;
   orden: number;
 }

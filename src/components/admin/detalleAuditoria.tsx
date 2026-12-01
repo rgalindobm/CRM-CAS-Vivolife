@@ -8,6 +8,8 @@
 //   exportar → { tipo, campana, desde, hasta, asesor_id, filas }
 //   cargar_base → { carga_id, archivo, filas, nuevos, actualizados, reactivados, duplicados, invalidos, resueltos, base_completa }
 //   asignar → { asesor_id, casos } · repartir → { asesores: uuid[], casos, solo_sin_asignar }
+//   reasignar_asesor → { origen, origen_nombre, destinos: uuid[], casos, reparto: [{ asesor_id, nombre, rol, casos, ya_tiene }] }
+//   archivar/desarchivar_campana → { nombre } · archivar/desarchivar_usuario → { para: correo }
 //   otras → pares clave/valor sueltos.
 import type { ReactNode } from "react";
 import {
@@ -34,6 +36,16 @@ const CAMPOS: Record<string, string> = {
   actualizado_en: "Actualizado",
   categoria: "Categoría",
   requiere_motivo: "Requiere motivo",
+  requiere_fecha: "Exige fecha de próximo contacto",
+  archivada: "Archivada",
+  archivado: "Archivado",
+  archivada_en: "Archivada el",
+  archivado_en: "Archivado el",
+  origen_nombre: "Asesor de origen",
+  destinos: "Destinos",
+  reparto: "Reparto",
+  ya_tiene: "Ya tenía",
+  para: "Para",
   orden: "Orden",
   tipo: "Tipo",
   descripcion: "Descripción",
@@ -199,6 +211,19 @@ function rangoFechas(desde: unknown, hasta: unknown): string | null {
   return null;
 }
 
+/** Nombres de los destinos de una reasignación, desde `detalle.reparto` (o `detalle.destinos` si no hay reparto). */
+function nombresDestinos(d: Objeto): string {
+  const nombres: string[] = [];
+  if (Array.isArray(d.reparto)) {
+    for (const r of d.reparto) {
+      const nombre = objeto(r).nombre;
+      if (typeof nombre === "string" && nombre) nombres.push(nombre);
+    }
+  }
+  if (nombres.length === 0 && Array.isArray(d.destinos)) return plural(d.destinos.length, "asesor", "asesores");
+  return nombres.join(", ");
+}
+
 // ---------------------------------------------------------------- Resumen (una celda)
 export function ResumenDetalle({ fila, nombres }: { fila: Auditoria; nombres: Nombres }) {
   const d = objeto(fila.detalle);
@@ -260,6 +285,27 @@ export function ResumenDetalle({ fila, nombres }: { fila: Auditoria; nombres: No
     const nombre = typeof d.nombre === "string" ? d.nombre : null;
     const para = typeof d.para === "string" ? d.para : "un usuario";
     return <>Para {nombre ? `${nombre} (${para})` : para}</>;
+  }
+
+  if (accion === "reasignar_asesor") {
+    const casos = plural(numero(d.casos) ?? 0, "caso", "casos");
+    const origen = typeof d.origen_nombre === "string" && d.origen_nombre
+      ? d.origen_nombre
+      : typeof d.origen === "string" ? (nombres[d.origen] ?? "un asesor") : "un asesor";
+    const destinos = nombresDestinos(d);
+    return <>{casos} de {origen}{destinos ? ` a ${destinos}` : ""}</>;
+  }
+
+  if (accion === "archivar_campana" || accion === "desarchivar_campana") {
+    const nombre = typeof d.nombre === "string" && d.nombre ? d.nombre : fila.entidad_id ? nombres[fila.entidad_id] : undefined;
+    return <>{nombre ?? "Campaña"}</>;
+  }
+
+  if (accion === "archivar_usuario" || accion === "desarchivar_usuario") {
+    const correo = typeof d.para === "string" && d.para ? d.para : null;
+    const nombre = fila.entidad_id ? nombres[fila.entidad_id] : undefined;
+    const partes = [nombre, correo].filter(Boolean);
+    return <>{partes.length > 0 ? partes.join(" · ") : "Usuario"}</>;
   }
 
   if (accion === "asignar" || accion === "repartir") {
