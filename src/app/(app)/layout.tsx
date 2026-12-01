@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import { BotonCodigoFijo } from "@/components/admin/CodigoFijo";
 import { Boton, Cargando, ProveedorAvisos, cx } from "@/components/ui";
 import { ROLES } from "@/lib/formato";
 import { ProveedorPerfil, cerrarSesion, useEstadoPerfil } from "@/lib/perfil";
@@ -99,6 +100,7 @@ export default function LayoutApp({ children }: { children: ReactNode }) {
                 <button type="button" onClick={cerrarSesion} className="mt-3 text-sm font-medium text-slate-200 underline-offset-2 hover:underline">
                   Cerrar sesión
                 </button>
+                {perfil.rol === "admin" && <BotonCodigoFijo />}
               </div>
             </nav>
           </aside>

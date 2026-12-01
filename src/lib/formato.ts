@@ -177,6 +177,7 @@ export const ACCIONES: Record<string, string> = {
   importar_refuerzos: "Importó refuerzos de WhatsApp",
   crear_cupones: "Creó cupones",
   generar_acceso: "Generó acceso",
+  codigo_fijo: "Cambió su código fijo",
 };
 
 export const ENTIDADES: Record<string, string> = {

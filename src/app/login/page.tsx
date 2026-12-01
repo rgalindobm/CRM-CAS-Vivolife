@@ -32,9 +32,13 @@ export default function Login() {
     if (!CORREO_VALIDO.test(email)) return setError(`Use su correo ${DOMINIO}`);
     if (codigo.length < 6) return setError("Escriba el código completo");
     setCargando(true);
-    const { error } = await supabase().auth.verifyOtp({ email, token: codigo, type: "email" });
+    const sb = supabase();
+    // Código de un solo uso (solo números) o código fijo de administrador.
+    let ok = false;
+    if (/^\d{6,10}$/.test(codigo)) ok = !(await sb.auth.verifyOtp({ email, token: codigo, type: "email" })).error;
+    if (!ok) ok = !(await sb.auth.signInWithPassword({ email, password: codigo })).error;
     setCargando(false);
-    if (error) return setError("El código no es válido o ya venció. Pida uno nuevo a su supervisor.");
+    if (!ok) return setError("El código no es válido o ya venció. Pida uno nuevo a su supervisor.");
     window.location.href = "/";
   }
 
@@ -88,9 +92,9 @@ export default function Login() {
             </Campo>
             <Campo etiqueta="Código de acceso">
               <Entrada
-                inputMode="numeric" autoComplete="one-time-code" placeholder="Código del mensaje" maxLength={10}
+                type="password" autoComplete="current-password" placeholder="Código del mensaje" maxLength={72}
                 className="tabular text-lg tracking-widest"
-                value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ""))}
+                value={codigo} onChange={(e) => setCodigo(e.target.value.trim())}
               />
             </Campo>
             {error && <Aviso tipo="error">{error}</Aviso>}

@@ -74,6 +74,8 @@ No se usa el servidor de correo de Blue Medical. Para que alguien entre:
 
 Lo hace la función `supabase/functions/crm-generar-acceso` (Supabase Edge Function). La llave `service_role` la pone Supabase dentro de la función; no está en el repositorio ni en Vercel. Cada acceso generado queda en el Historial.
 
+**Código fijo (solo administradores):** cada administrador puede definir su propio código desde "Mi código fijo" (menú lateral) y entrar siempre con correo + código. Es la contraseña de Supabase Auth; un trigger en `auth.users` rechaza que un usuario que no es administrador se ponga una, y si un administrador cambia de rol o se desactiva, su código se borra. El cambio queda en el Historial (sin el código).
+
 El enlace por correo sigue disponible en la pantalla de inicio ("Recibir enlace por correo"), pero con el correo integrado de Supabase solo llega a los miembros de la organización de Supabase.
 
 ## Configuración de Supabase Auth (manual, una vez)
