@@ -79,6 +79,13 @@ Se hace cumplir en la base de datos (RLS y funciones, migración `crm_09`), no s
 
 **Para que un supervisor o asesor vea una campaña, el administrador debe agregarlo al equipo** (Campañas → Editar → Equipo).
 
+## Reasignar, archivar y datos de prueba
+
+- **Reasignar de un asesor a otros** (Campañas → Asignación): se elige el asesor de origen (aunque esté archivado), los destinos, y se ve cómo quedaría el reparto equitativo **antes** de confirmar. Solo mueve los casos pendientes; el historial de llamadas no cambia. Solo supervisor de esa campaña y administrador. Queda en el Historial.
+- **Archivar** (solo administrador): campañas y usuarios se archivan sin borrar nada. Lo archivado no aparece en listas, reportes ni filtros. El interruptor **Mostrar archivados** (menú lateral, solo administrador) lo vuelve a mostrar con una franja de aviso, y ahí se puede **Restaurar**. Archivar un usuario lo desactiva, borra su código fijo, lo saca de los equipos y cierra su sesión; sus casos asignados se reasignan aparte.
+- **Fecha de próximo contacto obligatoria**: cada resultado puede exigirla (Configuración → "Exige fecha de próximo contacto"); hoy "Contactado" y "Seguimiento agendado". El comentario es siempre obligatorio. Lo exige el servidor, no solo la pantalla.
+- **Listas rápidas**: las listas de contactos se piden por páginas de 50 (`crm_buscar_casos`).
+
 ## Carga de bases con IA
 
 Al subir un Excel o CSV, la función `supabase/functions/crm-asistente-carga` le pide a Claude (`claude-opus-5-5`) que interprete el archivo: fila de encabezados, qué columna es qué, nombres partidos en dos columnas, dos teléfonos en una celda, formato de fechas, coma decimal y valores de estado de tarjeta. También marca columnas sensibles (número de tarjeta, DPI) para no cargarlas.

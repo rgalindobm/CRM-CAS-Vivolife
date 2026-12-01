@@ -110,7 +110,7 @@ function Usuarios() {
 
   // Casos asignados por persona (solo vuelve a contar si cambia la lista de personas).
   const idsClave = usuarios?.map((u) => u.id).join(",") ?? "";
-  const conteos = useDatos(async () => (idsClave ? contarCasos(idsClave.split(",")) : {}), [idsClave]);
+  const conteos = useDatos(async (): Promise<Record<string, Conteo>> => (idsClave ? contarCasos(idsClave.split(",")) : {}), [idsClave]);
 
   async function cambiarActivo(u: Usuario) {
     setCambiando(u.id);

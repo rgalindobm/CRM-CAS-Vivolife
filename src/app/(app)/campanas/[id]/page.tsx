@@ -2,6 +2,9 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
+import { BotonArchivarCampana } from "@/components/admin/ArchivarCampana";
+import type { CampanaArchivable } from "@/components/admin/tiposArchivado";
+import { useVerArchivados } from "@/components/admin/verArchivados";
 import { AsignacionCampana } from "@/components/campanas/AsignacionCampana";
 import { CargasCampana } from "@/components/campanas/CargasCampana";
 import { ContactosCampana } from "@/components/campanas/ContactosCampana";
@@ -11,6 +14,7 @@ import { CuponesCampana } from "@/components/cupones/CuponesCampana";
 import { DashboardCampana } from "@/components/dashboard/DashboardCampana";
 import { RefuerzosCampana } from "@/components/refuerzos/RefuerzosCampana";
 import { Aviso, Boton, Cargando, Encabezado, Insignia, Pestanas, Vacio } from "@/components/ui";
+import { recargarMisCampanas } from "@/lib/campanas";
 import { useDatos } from "@/lib/datos";
 import { ESTADOS_CAMPANA, TIPOS_CAMPANA } from "@/lib/formato";
 import { ProveedorPerfil, usePerfil } from "@/lib/perfil";
@@ -31,6 +35,7 @@ export default function PaginaCampana() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { perfil, esAdmin } = usePerfil();
+  const verArchivados = useVerArchivados();
   const hash = useSyncExternalStore(suscribirHash, leerHash, sinHash);
   const [elegida, setElegida] = useState<Pestana | null>(null);
 
@@ -78,7 +83,8 @@ export default function PaginaCampana() {
 
   // La gestión depende de la campaña (crm_puede_gestionar), no solo del rol:
   // un supervisor que no está en el equipo la ve como asesor.
-  const { campana, usuarios, equipo, puedeGestionar: gestiona } = datos;
+  const { usuarios, equipo, puedeGestionar: gestiona } = datos;
+  const campana: CampanaArchivable = datos.campana;
   const estado = ESTADOS_CAMPANA[campana.estado];
   const opciones: { valor: Pestana; etiqueta: string }[] = [
     { valor: "dashboard", etiqueta: "Dashboard" },
@@ -99,6 +105,7 @@ export default function PaginaCampana() {
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <Insignia tono="azul">{TIPOS_CAMPANA[campana.tipo] ?? campana.tipo}</Insignia>
             <Insignia tono={estado?.tono}>{estado?.etiqueta ?? campana.estado}</Insignia>
+            {campana.archivada && <Insignia tono="gris">Archivada</Insignia>}
             <span>{rangoFechas(campana.fecha_inicio, campana.fecha_fin)}</span>
             {campana.comparte_base && <span>Base compartida por: {campana.comparte_base}</span>}
           </span>
@@ -107,6 +114,17 @@ export default function PaginaCampana() {
         {gestiona && <Boton onClick={() => router.push(`/campanas/${campana.id}/cargar`)}>Cargar base</Boton>}
         {gestiona && <Boton variante="secundario" onClick={() => router.push(`/reportes?campana=${campana.id}`)}>Reporte</Boton>}
         {esAdmin && <Boton variante="secundario" onClick={() => router.push(`/campanas/${campana.id}/editar`)}>Editar</Boton>}
+        {esAdmin && (
+          <BotonArchivarCampana
+            campana={campana}
+            onHecho={(archivada) => {
+              void recargarMisCampanas(perfil.id);
+              // Sin «Mostrar archivados» la campaña archivada ya no se ve: se vuelve a la lista.
+              if (archivada && !verArchivados) router.push("/campanas");
+              else recargar();
+            }}
+          />
+        )}
       </Encabezado>
 
       {error && <Aviso tipo="error" className="mb-4">{error}</Aviso>}

@@ -27,6 +27,11 @@ const TONO_ACCION: Record<string, Tono> = {
   eliminar: "rojo",
   exportar: "ambar",
   cargar_base: "morado",
+  reasignar_asesor: "azul",
+  archivar_campana: "ambar",
+  desarchivar_campana: "verde",
+  archivar_usuario: "ambar",
+  desarchivar_usuario: "verde",
 };
 
 /** Texto libre → patrón seguro para `ilike` (sin comodines del usuario). */
@@ -195,58 +200,95 @@ function Historial() {
       )}
       {datos && datos.filas.length > 0 && (
         <>
-          <Tabla className={cx("transition-opacity", cargando && "opacity-60")}>
-            <thead>
-              <tr>
-                <Th>Fecha y hora</Th>
-                <Th>Usuario</Th>
-                <Th>Acción</Th>
-                <Th>Sobre qué</Th>
-                <Th>Resumen</Th>
-                <Th><span className="sr-only">Detalle</span></Th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {datos.filas.map((f) => {
-                const expandida = abierta === f.id;
-                const nombreRegistro = f.entidad_id ? mapaNombres[f.entidad_id] : undefined;
-                return (
-                  <Fragment key={f.id}>
-                    <tr className={cx("align-top", expandida && "bg-blue-50/40")}>
-                      <Td className="tabular whitespace-nowrap">{fechaHora(f.fecha)}</Td>
-                      <Td className="whitespace-nowrap">{f.usuario_email ?? "—"}</Td>
-                      <Td>
-                        <Insignia tono={TONO_ACCION[f.accion] ?? "gris"}>{ACCIONES[f.accion] ?? f.accion}</Insignia>
-                      </Td>
-                      <Td>
-                        <span className="whitespace-nowrap">{ENTIDADES[f.entidad] ?? f.entidad}</span>
-                        {nombreRegistro && <span className="block text-xs text-slate-500">{nombreRegistro}</span>}
-                      </Td>
-                      <Td className="min-w-64 max-w-xl break-words text-slate-700">
-                        <ResumenDetalle fila={f} nombres={mapaNombres} />
-                      </Td>
-                      <Td className="text-right">
-                        <Boton
-                          variante="fantasma" tamano="sm" className="whitespace-nowrap"
-                          aria-expanded={expandida} aria-controls={`detalle-${f.id}`}
-                          onClick={() => setAbierta(expandida ? null : f.id)}
-                        >
-                          {expandida ? "Ocultar" : "Ver detalle"}
-                        </Boton>
-                      </Td>
-                    </tr>
-                    {expandida && (
-                      <tr id={`detalle-${f.id}`} className="bg-slate-50">
-                        <Td colSpan={COLUMNAS} className="px-5 py-4">
-                          <DetalleCompleto fila={f} nombres={mapaNombres} />
+          {/* Escritorio ancho: tabla */}
+          <div className="hidden xl:block">
+            <Tabla className={cx("transition-opacity", cargando && "opacity-60")}>
+              <thead>
+                <tr>
+                  <Th>Fecha y hora</Th>
+                  <Th>Usuario</Th>
+                  <Th>Acción</Th>
+                  <Th>Sobre qué</Th>
+                  <Th>Resumen</Th>
+                  <Th><span className="sr-only">Detalle</span></Th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {datos.filas.map((f) => {
+                  const expandida = abierta === f.id;
+                  const nombreRegistro = f.entidad_id ? mapaNombres[f.entidad_id] : undefined;
+                  return (
+                    <Fragment key={f.id}>
+                      <tr className={cx("align-top", expandida && "bg-blue-50/40")}>
+                        <Td className="tabular whitespace-nowrap">{fechaHora(f.fecha)}</Td>
+                        <Td className="whitespace-nowrap">{f.usuario_email ?? "—"}</Td>
+                        <Td>
+                          <Insignia tono={TONO_ACCION[f.accion] ?? "gris"}>{ACCIONES[f.accion] ?? f.accion}</Insignia>
+                        </Td>
+                        <Td>
+                          <span className="whitespace-nowrap">{ENTIDADES[f.entidad] ?? f.entidad}</span>
+                          {nombreRegistro && <span className="block text-xs text-slate-500">{nombreRegistro}</span>}
+                        </Td>
+                        <Td className="min-w-64 max-w-xl break-words text-slate-700">
+                          <ResumenDetalle fila={f} nombres={mapaNombres} />
+                        </Td>
+                        <Td className="text-right">
+                          <Boton
+                            variante="fantasma" tamano="sm" className="whitespace-nowrap"
+                            aria-expanded={expandida} aria-controls={`detalle-${f.id}`}
+                            onClick={() => setAbierta(expandida ? null : f.id)}
+                          >
+                            {expandida ? "Ocultar" : "Ver detalle"}
+                          </Boton>
                         </Td>
                       </tr>
-                    )}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </Tabla>
+                      {expandida && (
+                        <tr id={`detalle-${f.id}`} className="bg-slate-50">
+                          <Td colSpan={COLUMNAS} className="px-5 py-4">
+                            <DetalleCompleto fila={f} nombres={mapaNombres} />
+                          </Td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </Tabla>
+          </div>
+
+          {/* Móvil y pantallas medianas: tarjetas */}
+          <ul className={cx("grid gap-3 transition-opacity md:grid-cols-2 xl:hidden", cargando && "opacity-60")}>
+            {datos.filas.map((f) => {
+              const expandida = abierta === f.id;
+              const nombreRegistro = f.entidad_id ? mapaNombres[f.entidad_id] : undefined;
+              return (
+                <li key={f.id} className={cx("min-w-0 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200", expandida && "md:col-span-2")}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Insignia tono={TONO_ACCION[f.accion] ?? "gris"}>{ACCIONES[f.accion] ?? f.accion}</Insignia>
+                    <span className="tabular text-xs text-slate-500">{fechaHora(f.fecha)}</span>
+                  </div>
+                  <p className="mt-2 break-all text-sm text-slate-600">{f.usuario_email ?? "—"}</p>
+                  <p className="mt-1 text-sm text-slate-800">
+                    <span className="font-medium">{ENTIDADES[f.entidad] ?? f.entidad}</span>
+                    {nombreRegistro && <span className="text-slate-500"> · {nombreRegistro}</span>}
+                  </p>
+                  <div className="mt-2 break-words text-sm text-slate-700"><ResumenDetalle fila={f} nombres={mapaNombres} /></div>
+                  <Boton
+                    variante="fantasma" tamano="sm" className="mt-2 -ml-3"
+                    aria-expanded={expandida} aria-controls={`detalle-movil-${f.id}`}
+                    onClick={() => setAbierta(expandida ? null : f.id)}
+                  >
+                    {expandida ? "Ocultar detalle" : "Ver detalle"}
+                  </Boton>
+                  {expandida && (
+                    <div id={`detalle-movil-${f.id}`} className="mt-2 border-t border-slate-100 pt-3">
+                      <DetalleCompleto fila={f} nombres={mapaNombres} />
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
           <Paginacion
             pagina={pagina} porPagina={POR_PAGINA} total={datos.total}
             onCambio={(p) => {

@@ -31,7 +31,10 @@ export function fijarVerArchivados(activo: boolean): void {
  * (el cliente se crea una sola vez). El servidor ignora la cabecera para cualquier rol que no sea administrador.
  */
 function fetchConArchivados(entrada: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  if (!verArchivadosActivo()) return fetch(entrada, init);
+  // Solo las consultas a la base de datos (/rest/v1/) llevan la cabecera: las funciones de Supabase
+  // (acceso, asistente de IA) tienen su propia lista de cabeceras permitidas y la rechazarían.
+  const direccion = typeof entrada === "string" ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
+  if (!verArchivadosActivo() || !direccion.includes("/rest/v1/")) return fetch(entrada, init);
   const cabeceras = new Headers(init?.headers ?? (entrada instanceof Request ? entrada.headers : undefined));
   cabeceras.set(CABECERA_ARCHIVADOS, "on");
   return fetch(entrada, { ...init, headers: cabeceras });

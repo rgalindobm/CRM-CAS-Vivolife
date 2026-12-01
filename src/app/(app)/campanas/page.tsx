@@ -3,15 +3,20 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { archivarCampana } from "@/components/admin/ArchivarCampana";
+import type { CampanaArchivable } from "@/components/admin/tiposArchivado";
+import { InterruptorArchivados, useVerArchivados } from "@/components/admin/verArchivados";
 import { ordenarCampanas, rangoFechas } from "@/components/campanas/datos";
-import { Aviso, Boton, Campo, Cargando, Encabezado, Entrada, Insignia, Pestanas, Selector, Vacio } from "@/components/ui";
-import { idsDe, useMisCampanas } from "@/lib/campanas";
+import { Aviso, Boton, Campo, Cargando, Encabezado, Entrada, Insignia, Pestanas, Selector, Vacio, cx, useAvisar } from "@/components/ui";
+import { idsDe, recargarMisCampanas, useMisCampanas } from "@/lib/campanas";
 import type { MiCampana } from "@/lib/campanas";
 import { useDatos } from "@/lib/datos";
 import { ESTADOS_CAMPANA, TIPOS_CAMPANA, num, pct } from "@/lib/formato";
 import { usePerfil } from "@/lib/perfil";
 import { supabase } from "@/lib/supabase/client";
-import type { Campana, Dashboard, EstadoCampana } from "@/lib/tipos";
+import type { Dashboard, EstadoCampana } from "@/lib/tipos";
+
+type Campana = CampanaArchivable;
 
 type Vista = "mias" | "todas";
 type FiltroEstado = "sin_cerradas" | "todas" | EstadoCampana;
@@ -31,9 +36,12 @@ function Numero({ etiqueta, valor }: { etiqueta: string; valor: string }) {
   );
 }
 
-function TarjetaCampana({ campana, esAsesor, mia, misCargando }: {
-  campana: Campana; esAsesor: boolean; mia: MiCampana | undefined; misCargando: boolean;
+function TarjetaCampana({ campana, esAsesor, mia, misCargando, alRestaurar }: {
+  campana: Campana; esAsesor: boolean; mia: MiCampana | undefined; misCargando: boolean; alRestaurar?: () => void;
 }) {
+  const { perfil, esAdmin } = usePerfil();
+  const avisar = useAvisar();
+  const [restaurando, setRestaurando] = useState(false);
   // Cada tarjeta pide sus números por separado para que la lista aparezca de inmediato.
   const { datos, cargando, error } = useDatos(async () => {
     const { data, error: e } = await supabase().rpc("crm_dashboard", {
@@ -49,42 +57,65 @@ function TarjetaCampana({ campana, esAsesor, mia, misCargando }: {
   const verPendientes = esAsesor || (mia?.asignados ?? 0) > 0;
   const misPendientes = mia ? num(mia.pendientes) : misCargando ? "…" : "0";
 
+  async function restaurar() {
+    setRestaurando(true);
+    const e = await archivarCampana(campana.id, false);
+    setRestaurando(false);
+    if (e) return avisar(e, "error");
+    avisar(`«${campana.nombre}» se restauró`, "exito");
+    void recargarMisCampanas(perfil.id);
+    alRestaurar?.();
+  }
+
   return (
-    <Link
-      href={`/campanas/${campana.id}`}
-      className="flex flex-col rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200 transition hover:shadow-md hover:ring-blue-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <Insignia tono="azul">{TIPOS_CAMPANA[campana.tipo] ?? campana.tipo}</Insignia>
-        <Insignia tono={estado?.tono}>{estado?.etiqueta ?? campana.estado}</Insignia>
-        {mia?.en_equipo && !esAsesor && <Insignia tono="morado">En mi equipo</Insignia>}
-      </div>
-      <h2 className="mt-2 text-lg font-semibold leading-snug text-slate-900">{campana.nombre}</h2>
-      <p className="mt-1 text-sm text-slate-500">{rangoFechas(campana.fecha_inicio, campana.fecha_fin)}</p>
-      {verPendientes && (
-        <p className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-1.5 text-sm font-semibold text-blue-800 ring-1 ring-inset ring-blue-200">
-          Mis pendientes: <span className="tabular">{misPendientes}</span>
-        </p>
+    <div
+      className={cx(
+        "flex flex-col rounded-xl shadow-sm ring-1 ring-slate-200 transition hover:shadow-md hover:ring-blue-300",
+        campana.archivada ? "bg-slate-50" : "bg-white",
       )}
-      <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-slate-100 pt-4">
-        <Numero etiqueta={esAsesor ? "Mi base" : "Base"} valor={datos ? num(datos.foto.base) : pendiente} />
-        <Numero etiqueta="Pendientes" valor={datos ? num(datos.foto.pendientes) : pendiente} />
-        <Numero etiqueta="Gestionados" valor={datos ? pct(datos.foto.gestionados, datos.foto.base) : pendiente} />
-        <Numero etiqueta="Recuperados" valor={datos ? num(datos.meta.recuperados) : pendiente} />
-      </dl>
-      {error && <p className="mt-3 text-xs font-medium text-red-600">No se pudieron cargar los números: {error}</p>}
-    </Link>
+    >
+      <Link
+        href={`/campanas/${campana.id}`}
+        className="flex flex-1 flex-col rounded-xl p-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <Insignia tono="azul">{TIPOS_CAMPANA[campana.tipo] ?? campana.tipo}</Insignia>
+          <Insignia tono={estado?.tono}>{estado?.etiqueta ?? campana.estado}</Insignia>
+          {campana.archivada && <Insignia tono="gris">Archivada</Insignia>}
+          {mia?.en_equipo && !esAsesor && <Insignia tono="morado">En mi equipo</Insignia>}
+        </div>
+        <h2 className="mt-2 text-lg font-semibold leading-snug text-slate-900">{campana.nombre}</h2>
+        <p className="mt-1 text-sm text-slate-500">{rangoFechas(campana.fecha_inicio, campana.fecha_fin)}</p>
+        {verPendientes && (
+          <p className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-1.5 text-sm font-semibold text-blue-800 ring-1 ring-inset ring-blue-200">
+            Mis pendientes: <span className="tabular">{misPendientes}</span>
+          </p>
+        )}
+        <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-slate-100 pt-4">
+          <Numero etiqueta={esAsesor ? "Mi base" : "Base"} valor={datos ? num(datos.foto.base) : pendiente} />
+          <Numero etiqueta="Pendientes" valor={datos ? num(datos.foto.pendientes) : pendiente} />
+          <Numero etiqueta="Gestionados" valor={datos ? pct(datos.foto.gestionados, datos.foto.base) : pendiente} />
+          <Numero etiqueta="Recuperados" valor={datos ? num(datos.meta.recuperados) : pendiente} />
+        </dl>
+        {error && <p className="mt-3 text-xs font-medium text-red-600">No se pudieron cargar los números: {error}</p>}
+      </Link>
+      {campana.archivada && esAdmin && (
+        <div className="border-t border-slate-200 px-5 py-3">
+          <Boton variante="secundario" cargando={restaurando} onClick={() => void restaurar()}>Restaurar</Boton>
+        </div>
+      )}
+    </div>
   );
 }
 
-function Rejilla({ campanas, esAsesor, mis, misCargando }: {
-  campanas: Campana[]; esAsesor: boolean; mis: MiCampana[] | undefined; misCargando: boolean;
+function Rejilla({ campanas, esAsesor, mis, misCargando, alRestaurar }: {
+  campanas: Campana[]; esAsesor: boolean; mis: MiCampana[] | undefined; misCargando: boolean; alRestaurar?: () => void;
 }) {
   const porId = new Map((mis ?? []).map((c) => [c.id, c]));
   return (
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       {campanas.map((c) => (
-        <TarjetaCampana key={c.id} campana={c} esAsesor={esAsesor} mia={porId.get(c.id)} misCargando={misCargando} />
+        <TarjetaCampana key={c.id} campana={c} esAsesor={esAsesor} mia={porId.get(c.id)} misCargando={misCargando} alRestaurar={alRestaurar} />
       ))}
     </div>
   );
@@ -132,17 +163,23 @@ export default function PaginaCampanas() {
       </Encabezado>
       {avisoError}
       {!datos && cargando && <Cargando texto="Cargando campañas…" />}
-      {datos && datos.length === 0 && <Vacio titulo="Aún no hay campañas">Cree la primera con el botón «Nueva campaña».</Vacio>}
+      {datos && datos.length === 0 && (
+        <>
+          <Vacio titulo="Aún no hay campañas">Cree la primera con el botón «Nueva campaña».</Vacio>
+          <InterruptorArchivados className="mt-3" />
+        </>
+      )}
       {datos && datos.length > 0 && (
-        <VistaAdmin campanas={datos} mis={mis.campanas} misCargando={mis.cargando} misError={mis.error} />
+        <VistaAdmin campanas={datos} mis={mis.campanas} misCargando={mis.cargando} misError={mis.error} alRestaurar={recargar} />
       )}
     </>
   );
 }
 
-function VistaAdmin({ campanas, mis, misCargando, misError }: {
-  campanas: Campana[]; mis: MiCampana[] | undefined; misCargando: boolean; misError: string | null;
+function VistaAdmin({ campanas, mis, misCargando, misError, alRestaurar }: {
+  campanas: Campana[]; mis: MiCampana[] | undefined; misCargando: boolean; misError: string | null; alRestaurar: () => void;
 }) {
+  const verArchivados = useVerArchivados();
   const [elegida, setElegida] = useState<Vista | null>(null);
   const [texto, setTexto] = useState("");
   const [filtroEstado, setFiltroEstado] = useState<FiltroEstado>("sin_cerradas");
@@ -153,12 +190,16 @@ function VistaAdmin({ campanas, mis, misCargando, misError }: {
   // Por defecto: "Mis campañas" si está en algún equipo; si no, "Todas".
   const vista: Vista = elegida ?? (mias.size > 0 ? "mias" : "todas");
   const buscado = plano(texto);
+  // Las archivadas solo llegan con «Mostrar archivados»; entonces se ven siempre (la búsqueda sí las filtra).
   const pasaFiltros = (c: Campana) =>
-    (filtroEstado === "todas" || (filtroEstado === "sin_cerradas" ? c.estado !== "cerrada" : c.estado === filtroEstado)) &&
+    (c.archivada ||
+      filtroEstado === "todas" ||
+      (filtroEstado === "sin_cerradas" ? c.estado !== "cerrada" : c.estado === filtroEstado)) &&
     (!buscado || plano(c.nombre).includes(buscado));
   const filtradas = campanas.filter(pasaFiltros);
   const propias = filtradas.filter((c) => mias.has(c.id));
-  const lista = vista === "mias" ? propias : filtradas;
+  const archivadas = filtradas.filter((c) => c.archivada);
+  const lista = vista === "mias" ? [...propias, ...archivadas.filter((c) => !mias.has(c.id))] : filtradas;
   const hayFiltros = buscado !== "" || filtroEstado !== "sin_cerradas";
 
   function limpiar() {
@@ -188,7 +229,13 @@ function VistaAdmin({ campanas, mis, misCargando, misError }: {
           </Selector>
         </Campo>
         {hayFiltros && <Boton variante="fantasma" tamano="sm" onClick={limpiar}>Quitar filtros</Boton>}
+        <InterruptorArchivados className="sm:ml-auto" />
       </div>
+      {verArchivados && (
+        <Aviso tipo="alerta" className="mb-4">
+          Está viendo también las campañas archivadas ({archivadas.length}). Use «Restaurar» para devolverlas a la lista.
+        </Aviso>
+      )}
 
       {misError && vista === "mias" && <Aviso tipo="error" className="mb-4">No se pudieron cargar sus campañas: {misError}</Aviso>}
 
@@ -203,7 +250,7 @@ function VistaAdmin({ campanas, mis, misCargando, misError }: {
           </Vacio>
         )
       ) : (
-        <Rejilla campanas={lista} esAsesor={false} mis={mis} misCargando={misCargando} />
+        <Rejilla campanas={lista} esAsesor={false} mis={mis} misCargando={misCargando} alRestaurar={alRestaurar} />
       )}
     </>
   );

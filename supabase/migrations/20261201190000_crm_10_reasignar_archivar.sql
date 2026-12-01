@@ -171,12 +171,14 @@ begin
   from unnest(p_destinos) with ordinality as t (d, ord) join public.crm_usuarios u on u.id = t.d;
 
   if not p_simular and v_total > 0 then
-    with pend as (
-      select cc.id, row_number() over (order by cc.creado_en, cc.id) as rn
+    with bloqueados as (
+      select cc.id, cc.creado_en
       from public.crm_campana_contactos cc
       where cc.campana_id = p_campana and cc.asesor_id = p_origen
         and cc.estado in ('nuevo', 'en_gestion', 'seguimiento', 'compromiso')
       for update
+    ), pend as (
+      select b.id, row_number() over (order by b.creado_en, b.id) as rn from bloqueados b
     ), dest as (
       select d, (ord - 1)::int as idx from unnest(p_destinos) with ordinality as t (d, ord)
     )

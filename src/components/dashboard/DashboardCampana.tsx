@@ -250,7 +250,7 @@ export function DashboardCampana({ campanaId }: { campanaId: string }) {
           )}
         </Seccion>
 
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           <Tarjeta titulo="Avance contra meta">
             {!hayMetas && <p className="text-sm text-slate-600">Esta campaña no tiene metas definidas.</p>}
             <div className="space-y-5">
@@ -344,7 +344,7 @@ export function DashboardCampana({ campanaId }: { campanaId: string }) {
           )}
         </Seccion>
 
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           <Seccion titulo="Por resultado" nota="% del total de gestiones">
             {d.por_resultado.length === 0 ? (
               <Vacio titulo="Sin gestiones en este rango" />
@@ -402,12 +402,12 @@ export function DashboardCampana({ campanaId }: { campanaId: string }) {
 
         <BloquesCampana d={d} />
 
-        <p className="text-xs text-slate-500">
-          Actualizado: {fechaHora(d.generado_en)}.{" "}
-          <button type="button" className="font-semibold text-blue-700 underline-offset-2 hover:underline" onClick={recargar}>
+        <div className="flex flex-wrap items-center gap-x-3 text-xs text-slate-500">
+          <span>Actualizado: {fechaHora(d.generado_en)}.</span>
+          <button type="button" className="min-h-11 px-2 font-semibold text-blue-700 underline-offset-2 hover:underline" onClick={recargar}>
             Actualizar
           </button>
-        </p>
+        </div>
       </div>
     </div>
   );
