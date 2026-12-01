@@ -178,6 +178,11 @@ export const ACCIONES: Record<string, string> = {
   crear_cupones: "Creó cupones",
   generar_acceso: "Generó acceso",
   codigo_fijo: "Cambió su código fijo",
+  reasignar_asesor: "Reasignó contactos",
+  archivar_campana: "Archivó campaña",
+  desarchivar_campana: "Restauró campaña",
+  archivar_usuario: "Archivó usuario",
+  desarchivar_usuario: "Restauró usuario",
 };
 
 export const ENTIDADES: Record<string, string> = {
