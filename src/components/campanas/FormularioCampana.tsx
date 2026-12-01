@@ -164,12 +164,7 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
       if (!clave) return { campos, error: `La etiqueta «${etiqueta}» debe tener letras o números.` };
       if (claves.has(clave)) return { campos, error: `Hay dos campos extra iguales («${etiqueta}»). Cambie una de las etiquetas.` };
       if (CLAVE_BLOQUEADA.test(clave)) {
-        return {
-          campos,
-          error: c.clave
-            ? `El campo «${etiqueta}» no se puede cargar: su clave contiene una palabra bloqueada por seguridad (tarjeta, card, pan, cvv, cvc). Quítelo y agréguelo con otra etiqueta.`
-            : `Cambie la etiqueta «${etiqueta}»: contiene una palabra bloqueada por seguridad (tarjeta, card, pan, cvv, cvc) y sus datos no se cargarían.`,
-        };
+        return { campos, error: `Quite el campo «${etiqueta}»: el CRM no guarda números de tarjeta ni códigos de seguridad.` };
       }
       claves.add(clave);
       campos.push({ clave, etiqueta, tipo: c.tipo });

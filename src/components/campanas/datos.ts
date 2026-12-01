@@ -60,10 +60,11 @@ export function claveDeEtiqueta(etiqueta: string): string {
 }
 
 /**
- * El servidor descarta, por seguridad, los datos extra cuya clave contenga estas palabras
- * (ver crm_privado.limpiar_extra). Se avisa antes de guardar para que no se pierdan datos en la carga.
+ * Claves que el servidor descarta al cargar porque son datos de tarjeta
+ * (misma regla que crm_privado.limpiar_extra). Estos campos no se pueden crear.
  */
-export const CLAVE_BLOQUEADA = /(tarjeta|card|pan|cvv|cvc)/i;
+export const CLAVE_BLOQUEADA =
+  /^(numero_?(de_?)?(la_?)?tarjeta|no_?tarjeta|tarjeta_?numero|card_?number|pan|cvv|cvc|codigo_?de_?seguridad)$/i;
 
 export const TIPOS_CAMPO_EXTRA: Record<CampoExtra["tipo"], string> = {
   texto: "Texto",

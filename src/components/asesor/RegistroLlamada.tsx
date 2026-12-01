@@ -7,7 +7,7 @@ import { AreaTexto, Aviso, Boton, Campo, Entrada, Selector, cx } from "@/compone
 import { CATEGORIAS, aInputFechaHora, deInputFechaHora, hoyGT, sumarDias } from "@/lib/formato";
 import { mensajeError, supabase } from "@/lib/supabase/client";
 import type { Campana, Caso, Categoria, Motivo, NuevaGestion, Resultado } from "@/lib/tipos";
-import { CATEGORIAS_NO_FINALES, aMonto, deMonto, pareceTarjeta } from "./util";
+import { CATEGORIAS_NO_FINALES, aMonto, ahoraMs, deMonto, pareceTarjeta } from "./util";
 import type { Tono } from "./util";
 
 const TONO_BOTON: Record<Tono, { base: string; activo: string }> = {
@@ -110,7 +110,7 @@ export function RegistroLlamada({ caso, campana, resultados, motivos, deshabilit
     if (!r.requiere_motivo) cajaComentario.current?.querySelector("textarea")?.focus();
   }
 
-  function validar(): Errores {
+  function validar(ahora: number): Errores {
     const e: Errores = {};
     if (!resultado || !categoria) e.resultado = "Elija el resultado de la llamada";
     const texto = comentario.trim();
@@ -125,14 +125,14 @@ export function RegistroLlamada({ caso, campana, resultados, motivos, deshabilit
         const iso = deInputFechaHora(proximaFecha);
         const t = iso ? new Date(iso).getTime() : Number.NaN;
         if (Number.isNaN(t)) e.proximaFecha = "Fecha no válida";
-        else if (t <= Date.now()) e.proximaFecha = "La fecha y hora deben ser futuras";
+        else if (t <= ahora) e.proximaFecha = "La fecha y hora deben ser futuras";
       } else if (categoria === "seguimiento") {
         e.proximaFecha = "Indique la fecha y hora del seguimiento";
       }
     }
     if (esCompromiso) {
       if (!compromisoFecha) e.compromisoFecha = "Indique la fecha del compromiso";
-      else if (compromisoFecha < hoyGT()) e.compromisoFecha = "La fecha del compromiso no puede ser pasada";
+      else if (compromisoFecha < hoy) e.compromisoFecha = "La fecha del compromiso no puede ser pasada";
       if (Number.isNaN(aMonto(compromisoMonto))) e.compromisoMonto = "Monto no válido";
     }
     if (esCobro) {
@@ -145,7 +145,7 @@ export function RegistroLlamada({ caso, campana, resultados, motivos, deshabilit
 
   async function guardar() {
     if (deshabilitado || guardando) return;
-    const e = validar();
+    const e = validar(ahoraMs());
     if (Object.keys(e).length > 0 || !resultado || !categoria) {
       setErrores(e);
       return;

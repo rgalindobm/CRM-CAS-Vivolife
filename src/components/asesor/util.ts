@@ -109,3 +109,8 @@ export function datosDe<T>(r: { data: unknown; error: unknown }): T {
   if (r.error) throw r.error;
   return r.data as T;
 }
+
+/** Hora actual en milisegundos. Úsela solo en manejadores de eventos, nunca al dibujar. */
+export function ahoraMs(): number {
+  return Date.now();
+}

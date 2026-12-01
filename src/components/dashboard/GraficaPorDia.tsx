@@ -97,7 +97,10 @@ export function GraficaPorDia({ dias }: { dias: Dia[] }) {
       {vista === "tabla" ? (
         <TablaDias dias={[...dias].reverse()} />
       ) : (
-        <div className="h-80 w-full" role="img" aria-label="Gráfica de gestiones, contactados y recuperados por día">
+        <figure className="h-80 w-full">
+          <figcaption className="sr-only">
+            Gestiones, contactados y recuperados por día. Los mismos datos están en la pestaña Tabla.
+          </figcaption>
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={dias} margin={{ top: 8, right: 12, bottom: 0, left: 0 }} barCategoryGap="25%">
               <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" vertical={false} />
@@ -132,7 +135,7 @@ export function GraficaPorDia({ dias }: { dias: Dia[] }) {
               />
             </ComposedChart>
           </ResponsiveContainer>
-        </div>
+        </figure>
       )}
     </div>
   );

@@ -30,7 +30,15 @@ export async function leerLibro(archivo: File): Promise<Hoja[]> {
   const nombre = archivo.name.toLowerCase();
   if (nombre.endsWith(".csv") || nombre.endsWith(".txt")) {
     const Papa = (await import("papaparse")).default;
-    const texto = await archivo.text();
+    // Excel suele guardar los CSV en Latin-1: si no es UTF-8 válido, se lee como windows-1252.
+    const bytes = await archivo.arrayBuffer();
+    let texto: string;
+    try {
+      texto = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch {
+      texto = new TextDecoder("windows-1252").decode(bytes);
+    }
+    texto = texto.replace(/^\uFEFF/, "");
     const r = Papa.parse<string[]>(texto, { skipEmptyLines: true });
     return [{ nombre: archivo.name, filas: r.data.map((f) => f.map((c) => valorCelda(c))) }];
   }
