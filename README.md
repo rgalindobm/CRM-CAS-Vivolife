@@ -36,6 +36,9 @@ Las migraciones están en `supabase/migrations/` y se aplican en orden. Todo usa
 | `crm_05_dashboard` | `crm_dashboard` y `crm_exportar` (cada exportación queda registrada) |
 | `crm_06_semilla` | Administrador inicial, resultados, motivos, 3 campañas y 450 cupones |
 | `crm_07_ajuste_extra` | Ajuste del filtro de campos extra |
+| `crm_08` … `crm_14` | Código fijo, alcance por campaña, reasignar/archivar, correcciones de seguridad, preregistro |
+| `crm_15_correcciones_qa` | Correcciones de la prueba de QA: cupón solo con pago, compromiso con monto, dashboard por cliente, búsqueda sin tildes, bloqueo de 5 min, supervisor limitado a su equipo, nadie cambia su propio rol, resumen completo de cargas, nombres en el historial |
+| `crm_16_sesion_cerrada` | Una sesión cerrada o revocada pierde el acceso y el rol al instante |
 
 ### Reglas que hace cumplir la base de datos
 
@@ -44,11 +47,15 @@ Las migraciones están en `supabase/migrations/` y se aplican en orden. Todo usa
 3. El asesor solo ve sus contactos asignados (RLS). Exportar es solo para supervisor y admin, y queda en el historial.
 4. Cada gestión exige resultado y comentario; sube el contador de intentos; al llegar al tope el caso pasa a "agotado" sin borrarse.
 5. Las gestiones no se editan ni se borran.
-6. Dos asesores no pueden tomar el mismo contacto (bloqueo de 15 minutos y `FOR UPDATE SKIP LOCKED`).
+6. Dos personas no pueden registrar en el mismo contacto a la vez (bloqueo de 5 minutos que la ficha renueva y suelta al cerrarse; `FOR UPDATE SKIP LOCKED`). Supervisor y administrador abren fichas ajenas en modo lectura hasta empezar a registrar.
 7. "No contactar" saca al contacto de todas las colas.
 8. Un cupón no se asigna dos veces; un contacto recibe un solo cupón por campaña.
 9. Cargar una base no borra historial ni duplica contactos (ID de suscripción, luego teléfono). Con "base completa", los casos que ya no vienen pasan a "resuelto".
 10. No hay campo para números de tarjeta; comentarios y cargas rechazan o descartan valores que parezcan número de tarjeta.
+11. El cupón solo se asigna a un caso en "Pagó o renovó"; un "Compromiso" exige fecha y monto.
+12. El supervisor solo asigna, reparte o reasigna a personas del equipo de la campaña y solo ve a esas personas.
+13. Nadie puede cambiar su propio rol, desactivarse ni archivarse.
+14. Cerrar sesión (aquí o en todos los dispositivos) o archivar a alguien corta su acceso a los datos al instante, aunque su token no haya vencido.
 
 ## Despliegue en Vercel
 
@@ -84,6 +91,10 @@ Se hace cumplir en la base de datos (RLS y funciones, migración `crm_09`), no s
 `scripts/prueba-seguridad.mjs` prueba contra el proyecto real, con usuarios y contactos de PRUEBA (secciones `sin-sesion`, `asesor`, `importacion`, `registro`). Cubre: sin sesión no se lee ni se escribe nada; un asesor no ve ni toca casos de otro; no exporta, no importa, no ve usuarios ni cambia roles; cupones y reportes acotados; las cargas no resuelven ni pisan casos de otras campañas; el dominio `@mibluemedical.com` se hace cumplir en el servidor; no hay llaves secretas en el repositorio ni en el navegador; todas las tablas tienen RLS. Limpieza: `scripts/prueba-seguridad-limpiar.sql`.
 
 **Configuración pendiente en el panel de Supabase** (no se puede hacer desde el código): Authentication → Sign In / Providers → desactivar **"Allow new users to sign up"**. Las cuentas las crea la función `crm-generar-acceso`; con el registro público abierto cualquiera puede crear cuentas sin confirmar con un correo @mibluemedical.com (no pueden ver datos, pero ensucian la lista de usuarios de Auth). Mientras tanto, la migración 13 borra cualquier contraseña puesta de antemano cuando la cuenta se confirma.
+
+## Prueba de QA (diciembre 2026)
+
+Se probó cada pantalla con los tres roles en computadora, tablet y celular (cuentas `qa.asesor`, `qa.supervisor`, `qa.admin` y campañas "PRUEBA QA – …"). `scripts/prueba-qa-servidor.mjs` repite las 17 comprobaciones de servidor de esa ronda (requiere `QA_PASSWORD`).
 
 ## Reasignar, archivar y datos de prueba
 
