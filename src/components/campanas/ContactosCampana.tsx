@@ -7,7 +7,7 @@ import { useState } from "react";
 import { POR_PAGINA, PENDIENTES, SIN_ASIGNAR, alClicFila, buscarCasos, usePagina } from "@/components/asesor/casos";
 import { PiePagina, ResumenLista } from "@/components/asesor/PaginadorCasos";
 import { TarjetaCaso } from "@/components/asesor/TarjetaCaso";
-import { Aviso, Boton, Casilla, Cargando, Entrada, Insignia, Selector, Tabla, Td, Th, Vacio, cx, useAvisar } from "@/components/ui";
+import { Aviso, Boton, Casilla, Cargando, Entrada, Insignia, Modal, Selector, Tabla, Td, Th, Vacio, cx, useAvisar } from "@/components/ui";
 import { useDatos, useRetraso } from "@/lib/datos";
 import { ESTADOS_ACTIVOS, ESTADOS_CASO, ROLES, fecha, fechaHora, telefono } from "@/lib/formato";
 import { usePerfil } from "@/lib/perfil";
@@ -21,14 +21,16 @@ function proximo(c: Caso) {
   return null;
 }
 
-export function ContactosCampana({ campanaId, usuarios, alCambiar }: {
+export function ContactosCampana({ campanaId, usuarios, equipo = [], alCambiar }: {
   campanaId: string;
   /** Todos los usuarios del CRM (activos e inactivos). */
   usuarios: Usuario[];
+  /** Ids del equipo de la campaña: quien no es administrador solo puede asignar a ellos. */
+  equipo?: string[];
   /** Se llama después de asignar, para refrescar el equipo de la campaña. */
   alCambiar: () => void;
 }) {
-  const { esGestor } = usePerfil();
+  const { esGestor, esAdmin } = usePerfil();
   const router = useRouter();
   const avisar = useAvisar();
   const [busqueda, setBusqueda] = useState("");
@@ -39,6 +41,8 @@ export function ContactosCampana({ campanaId, usuarios, alCambiar }: {
   const [destino, setDestino] = useState("");
   const [asignando, setAsignando] = useState(false);
   const [errorAsignar, setErrorAsignar] = useState<string | null>(null);
+  /** Confirmación pendiente: asignar a varios (asesor) o quitar la asignación (null). */
+  const [confirmar, setConfirmar] = useState<{ asesor: string | null } | null>(null);
   const asesorFiltro = esGestor ? asesor : "";
 
   // Al cambiar cualquier filtro la página vuelve a la 1.
@@ -51,7 +55,10 @@ export function ContactosCampana({ campanaId, usuarios, alCambiar }: {
 
   const filas = datos?.filas ?? [];
   const total = datos?.total ?? 0;
-  const activos = usuarios.filter((u) => u.activo);
+  // El administrador puede asignar a cualquier usuario activo (y así lo agrega al equipo);
+  // el supervisor, solo a quienes ya están en el equipo de la campaña.
+  const enEquipo = new Set(equipo);
+  const activos = usuarios.filter((u) => u.activo && (esAdmin || enEquipo.has(u.id)));
   const asesores = activos.filter((u) => u.rol === "asesor");
   const otros = activos.filter((u) => u.rol !== "asesor");
   const hayFiltros = busqueda.trim() !== "" || estado !== "" || asesor !== "";
@@ -85,6 +92,14 @@ export function ContactosCampana({ campanaId, usuarios, alCambiar }: {
     });
   }
 
+  /** «Quitar asignación» siempre se confirma; «Asignar», cuando hay más de un contacto marcado. */
+  function pedirAsignar(asesorId: string | null) {
+    if (seleccion.size === 0 || asignando) return;
+    setErrorAsignar(null);
+    if (asesorId === null || seleccion.size > 1) setConfirmar({ asesor: asesorId });
+    else void asignar(asesorId);
+  }
+
   async function asignar(asesorId: string | null) {
     if (seleccion.size === 0 || asignando) return;
     setAsignando(true);
@@ -92,9 +107,11 @@ export function ContactosCampana({ campanaId, usuarios, alCambiar }: {
     const { data, error: e } = await supabase().rpc("crm_asignar", { p_casos: [...seleccion], p_asesor: asesorId });
     setAsignando(false);
     if (e) {
+      // Con la confirmación abierta, el error se ve dentro de ella.
       setErrorAsignar(mensajeError(e));
       return;
     }
+    setConfirmar(null);
     const n = (data as number | null) ?? 0;
     const nombre = usuarios.find((u) => u.id === asesorId)?.nombre;
     avisar(
@@ -150,7 +167,7 @@ export function ContactosCampana({ campanaId, usuarios, alCambiar }: {
           {filas.length > 0 && (
             <Casilla
               etiqueta="Seleccionar los de esta página" checked={todaLaPagina} onChange={alternarPagina}
-              className="min-h-11 md:hidden"
+              className="min-h-11 lg:hidden"
             />
           )}
           <div className="flex w-full flex-wrap items-center gap-2 md:ml-auto md:w-auto">
@@ -158,20 +175,22 @@ export function ContactosCampana({ campanaId, usuarios, alCambiar }: {
               aria-label="Asignar a" className="min-h-11 w-full sm:w-56" value={destino} disabled={seleccion.size === 0 || asignando}
               onChange={(e) => setDestino(e.target.value)}
             >
-              <option value="">Asignar a…</option>
-              <optgroup label="Asesores">
-                {asesores.map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}
-              </optgroup>
+              <option value="">{activos.length === 0 ? "El equipo no tiene personas activas" : "Asignar a…"}</option>
+              {asesores.length > 0 && (
+                <optgroup label="Asesores">
+                  {asesores.map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}
+                </optgroup>
+              )}
               {otros.length > 0 && (
                 <optgroup label="Supervisores y administradores">
                   {otros.map((u) => <option key={u.id} value={u.id}>{u.nombre} · {ROLES[u.rol] ?? u.rol}</option>)}
                 </optgroup>
               )}
             </Selector>
-            <Boton className="min-h-11" disabled={seleccion.size === 0 || !destino} cargando={asignando} onClick={() => void asignar(destino)}>
+            <Boton className="min-h-11" disabled={seleccion.size === 0 || !destino} cargando={asignando && !confirmar} onClick={() => pedirAsignar(destino)}>
               Asignar
             </Boton>
-            <Boton variante="secundario" className="min-h-11" disabled={seleccion.size === 0 || asignando} onClick={() => void asignar(null)}>
+            <Boton variante="secundario" className="min-h-11" disabled={seleccion.size === 0 || asignando} onClick={() => pedirAsignar(null)}>
               Quitar asignación
             </Boton>
             {seleccion.size > 0 && (
@@ -204,8 +223,8 @@ export function ContactosCampana({ campanaId, usuarios, alCambiar }: {
         <div aria-busy={cargando}>
           <ResumenLista total={total} pagina={pagina} porPagina={POR_PAGINA} cargando={cargando} />
 
-          {/* Celular: tarjetas (toda la tarjeta abre el contacto) */}
-          <ul className={cx("space-y-3 transition-opacity md:hidden", cargando && "opacity-60")}>
+          {/* Celular y tablet: tarjetas (toda la tarjeta abre el contacto); se ve el asesor sin desplazar. */}
+          <ul className={cx("space-y-3 transition-opacity md:grid md:grid-cols-2 md:gap-3 md:space-y-0 lg:hidden", cargando && "opacity-60")}>
             {filas.map((c) => {
               const p = proximo(c);
               return (
@@ -218,8 +237,8 @@ export function ContactosCampana({ campanaId, usuarios, alCambiar }: {
             })}
           </ul>
 
-          {/* Pantallas anchas: tabla con toda la fila clicable */}
-          <Tabla className={cx("hidden transition-opacity md:block", cargando && "opacity-60")}>
+          {/* Computadora: tabla con toda la fila clicable */}
+          <Tabla className={cx("hidden transition-opacity lg:block", cargando && "opacity-60")}>
             <thead>
               <tr>
                 {esGestor && (
@@ -280,10 +299,10 @@ export function ContactosCampana({ campanaId, usuarios, alCambiar }: {
                     <Td><Insignia tono={e?.tono}>{e?.etiqueta ?? c.estado}</Insignia></Td>
                     <Td className="tabular whitespace-nowrap">{c.intentos} de {c.max_intentos}</Td>
                     <Td>
-                      {c.ultimo_resultado ?? <span className="text-slate-400">Sin gestión</span>}
+                      {c.ultimo_resultado ?? <span className="text-slate-500">Sin gestión</span>}
                       {c.ultima_gestion_en && <div className="text-xs text-slate-500">{fechaHora(c.ultima_gestion_en)}</div>}
                     </Td>
-                    <Td className="whitespace-nowrap">{proximo(c) ?? <span className="text-slate-400">—</span>}</Td>
+                    <Td className="whitespace-nowrap">{proximo(c) ?? <span className="text-slate-500">—</span>}</Td>
                     {esGestor && <Td>{c.asesor ?? <span className="text-amber-700">Sin asignar</span>}</Td>}
                   </tr>
                 );
@@ -292,6 +311,40 @@ export function ContactosCampana({ campanaId, usuarios, alCambiar }: {
           </Tabla>
           <PiePagina pagina={pagina} porPagina={POR_PAGINA} total={total} onCambio={setPagina} />
         </div>
+      )}
+
+      {confirmar && (
+        <Modal
+          abierto titulo={confirmar.asesor ? "Confirmar asignación" : "Quitar asignación"}
+          onCerrar={() => { if (!asignando) setConfirmar(null); }}
+          pie={
+            <>
+              <Boton variante="secundario" disabled={asignando} onClick={() => setConfirmar(null)}>Cancelar</Boton>
+              <Boton
+                variante={confirmar.asesor ? "primario" : "peligro"} cargando={asignando}
+                onClick={() => void asignar(confirmar.asesor)}
+              >
+                {confirmar.asesor
+                  ? `Sí, asignar ${seleccion.size}`
+                  : `Sí, quitar a ${seleccion.size}`}
+              </Boton>
+            </>
+          }
+        >
+          {confirmar.asesor ? (
+            <p className="text-sm text-slate-800">
+              ¿Asignar <strong>{seleccion.size} {seleccion.size === 1 ? "contacto" : "contactos"}</strong> a{" "}
+              <strong>{usuarios.find((u) => u.id === confirmar.asesor)?.nombre ?? "la persona elegida"}</strong>? Si ya tenían asesor,
+              pasan a esta persona. El historial de llamadas no cambia.
+            </p>
+          ) : (
+            <p className="text-sm text-slate-800">
+              ¿Quitar el asesor a <strong>{seleccion.size} {seleccion.size === 1 ? "contacto" : "contactos"}</strong>? Quedarán
+              sin asignar hasta que los reparta de nuevo. El historial de llamadas no cambia.
+            </p>
+          )}
+          {errorAsignar && <Aviso tipo="error" className="mt-3">{errorAsignar}</Aviso>}
+        </Modal>
       )}
     </div>
   );

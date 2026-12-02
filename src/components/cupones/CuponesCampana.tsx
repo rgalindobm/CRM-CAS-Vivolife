@@ -150,6 +150,47 @@ export function CuponesCampana({ campanaId }: { campanaId: string }) {
     }
   }
 
+  /** Botones de acción de un cupón (los mismos en la tabla y en las tarjetas del celular). */
+  function acciones(c: Cupon, nombre: string | null, ancho = false) {
+    const clase = ancho ? "flex-1" : undefined;
+    return (
+      <>
+        {c.estado === "canjeado" ? (
+          <Boton variante="secundario" tamano="sm" className={clase} onClick={() => setAccion({ tipo: "deshacer", cupon: c, contacto: nombre })}>
+            Deshacer canje
+          </Boton>
+        ) : (
+          <Boton variante="secundario" tamano="sm" className={clase} onClick={() => setAccion({ tipo: "canjear", cupon: c, contacto: nombre })}>
+            Marcar canjeado
+          </Boton>
+        )}
+        {c.estado === "asignado" && (
+          <Boton variante="fantasma" tamano="sm" className={clase} onClick={() => setAccion({ tipo: "liberar", cupon: c, contacto: nombre })}>
+            Liberar
+          </Boton>
+        )}
+      </>
+    );
+  }
+
+  /** Nombre del contacto (con enlace si se puede abrir) e ID de suscripción. */
+  function celdaContacto(c: Cupon, contacto: ContactoCupon | undefined) {
+    if (!c.contacto_id) return <span className="text-slate-500">Sin contacto</span>;
+    const nombre = contacto?.nombre ?? null;
+    return (
+      <>
+        {c.campana_contacto_id ? (
+          <Link href={`/contactos/${c.campana_contacto_id}`} className="font-medium text-blue-700 hover:underline">
+            {nombre ?? "Ver contacto"}
+          </Link>
+        ) : (
+          <span className="font-medium">{nombre ?? "Contacto"}</span>
+        )}
+        {contacto?.id_suscripcion && <span className="block text-xs text-slate-600">ID {contacto.id_suscripcion}</span>}
+      </>
+    );
+  }
+
   const r = resumen.datos && resumen.datos.campanaId === campanaId ? resumen.datos : undefined;
   const l = lista.datos && lista.datos.campanaId === campanaId ? lista.datos : undefined;
   const usados = r ? r.asignados + r.canjeados : 0;
@@ -209,7 +250,44 @@ export function CuponesCampana({ campanaId }: { campanaId: string }) {
         )
       ) : (
         <div className={cx("transition-opacity", lista.cargando && "opacity-60")} aria-busy={lista.cargando}>
-          <Tabla>
+          {/* Celular, tablet y pantallas medianas: una tarjeta por cupón, con estado y acciones a la vista. */}
+          <ul className="space-y-3 md:grid md:grid-cols-2 md:gap-3 md:space-y-0 xl:hidden">
+            {l.filas.map((c) => {
+              const contacto = c.contacto_id ? l.contactos[c.contacto_id] : undefined;
+              const nombre = contacto?.nombre ?? null;
+              return (
+                <li key={c.id} className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="whitespace-nowrap font-mono text-sm font-semibold text-slate-900">{c.codigo}</span>
+                    <Insignia tono={ESTADOS_CUPON[c.estado].tono}>{ESTADOS_CUPON[c.estado].etiqueta}</Insignia>
+                  </div>
+                  <div className="mt-2 text-sm">{celdaContacto(c, contacto)}</div>
+                  <dl className="mt-2 space-y-0.5 text-xs text-slate-600">
+                    {c.asignado_en && (
+                      <div>
+                        <dt className="inline">Asignado: </dt>
+                        <dd className="inline">{(c.asignado_por && l.usuarios[c.asignado_por]) || "—"} · {fechaHora(c.asignado_en)}</dd>
+                      </div>
+                    )}
+                    {c.canjeado_en && (
+                      <div>
+                        <dt className="inline">Canjeado: </dt>
+                        <dd className="inline">
+                          {fechaHora(c.canjeado_en)}
+                          {c.canje_sede && <> · {c.canje_sede}</>}
+                          {c.canje_referencia && <> · Ref. {c.canje_referencia}</>}
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                  {esGestor && <div className="mt-3 flex flex-wrap gap-2">{acciones(c, nombre, true)}</div>}
+                </li>
+              );
+            })}
+          </ul>
+
+          {/* Pantalla ancha: tabla. */}
+          <Tabla className="hidden xl:block">
             <thead>
               <tr>
                 <Th>Código</Th>
@@ -228,55 +306,25 @@ export function CuponesCampana({ campanaId }: { campanaId: string }) {
                 const nombre = contacto?.nombre ?? null;
                 return (
                   <tr key={c.id}>
-                    <Td className="font-mono text-xs">{c.codigo}</Td>
+                    <Td className="whitespace-nowrap font-mono text-xs">{c.codigo}</Td>
                     <Td><Insignia tono={ESTADOS_CUPON[c.estado].tono}>{ESTADOS_CUPON[c.estado].etiqueta}</Insignia></Td>
-                    <Td>
-                      {!c.contacto_id ? (
-                        <span className="text-slate-400">—</span>
-                      ) : (
-                        <>
-                          {c.campana_contacto_id ? (
-                            <Link href={`/contactos/${c.campana_contacto_id}`} className="font-medium text-blue-700 hover:underline">
-                              {nombre ?? "Ver contacto"}
-                            </Link>
-                          ) : (
-                            <span className="font-medium">{nombre ?? "Contacto"}</span>
-                          )}
-                          {contacto?.id_suscripcion && <span className="block text-xs text-slate-500">ID {contacto.id_suscripcion}</span>}
-                        </>
-                      )}
-                    </Td>
+                    <Td>{c.contacto_id ? celdaContacto(c, contacto) : <span className="text-slate-500">—</span>}</Td>
                     <Td>
                       {c.asignado_en ? (
                         <>
                           <span>{(c.asignado_por && l.usuarios[c.asignado_por]) || "—"}</span>
-                          <span className="block whitespace-nowrap text-xs text-slate-500">{fechaHora(c.asignado_en)}</span>
+                          <span className="block whitespace-nowrap text-xs text-slate-600">{fechaHora(c.asignado_en)}</span>
                         </>
                       ) : (
-                        <span className="text-slate-400">—</span>
+                        <span className="text-slate-500">—</span>
                       )}
                     </Td>
-                    <Td className="whitespace-nowrap">{c.canjeado_en ? fechaHora(c.canjeado_en) : <span className="text-slate-400">—</span>}</Td>
-                    <Td>{c.canje_sede ?? <span className="text-slate-400">—</span>}</Td>
-                    <Td>{c.canje_referencia ?? <span className="text-slate-400">—</span>}</Td>
+                    <Td className="whitespace-nowrap">{c.canjeado_en ? fechaHora(c.canjeado_en) : <span className="text-slate-500">—</span>}</Td>
+                    <Td>{c.canje_sede ?? <span className="text-slate-500">—</span>}</Td>
+                    <Td>{c.canje_referencia ?? <span className="text-slate-500">—</span>}</Td>
                     {esGestor && (
                       <Td className="text-right">
-                        <div className="flex justify-end gap-1.5 whitespace-nowrap">
-                          {c.estado === "canjeado" ? (
-                            <Boton variante="secundario" tamano="sm" onClick={() => setAccion({ tipo: "deshacer", cupon: c, contacto: nombre })}>
-                              Deshacer canje
-                            </Boton>
-                          ) : (
-                            <Boton variante="secundario" tamano="sm" onClick={() => setAccion({ tipo: "canjear", cupon: c, contacto: nombre })}>
-                              Marcar canjeado
-                            </Boton>
-                          )}
-                          {c.estado === "asignado" && (
-                            <Boton variante="fantasma" tamano="sm" onClick={() => setAccion({ tipo: "liberar", cupon: c, contacto: nombre })}>
-                              Liberar
-                            </Boton>
-                          )}
-                        </div>
+                        <div className="flex justify-end gap-1.5 whitespace-nowrap">{acciones(c, nombre)}</div>
                       </Td>
                     )}
                   </tr>
@@ -303,7 +351,7 @@ export function CuponesCampana({ campanaId }: { campanaId: string }) {
         {accion && (
           <div className="space-y-2 text-sm text-slate-700">
             <p>
-              Cupón <span className="break-all font-mono font-semibold text-slate-900">{accion.cupon.codigo}</span>
+              Cupón <span className="whitespace-nowrap font-mono font-semibold text-slate-900">{accion.cupon.codigo}</span>
               {accion.contacto && <> · {accion.contacto}</>}
             </p>
             {accion.tipo === "canjear" && (

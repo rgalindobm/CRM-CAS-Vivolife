@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { Aviso, Boton, Campo, Cargando, Casilla, Insignia, Modal, Selector, Tarjeta, cx, useAvisar } from "@/components/ui";
 import { useDatos, useRetraso } from "@/lib/datos";
 import { ROLES, num } from "@/lib/formato";
+import { usePerfil } from "@/lib/perfil";
 import { mensajeError, supabase } from "@/lib/supabase/client";
 import type { Rol } from "@/lib/tipos";
 import type { UsuarioArchivable } from "./tiposArchivado";
@@ -136,6 +137,7 @@ export function ReasignarAsesor({ campanaId, usuarios, equipo, alTerminar }: {
   alTerminar: () => void;
 }) {
   const avisar = useAvisar();
+  const { esAdmin } = usePerfil();
   const porId = new Map(usuarios.map((u) => [u.id, u]));
   const [origen, setOrigen] = useState("");
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
@@ -156,14 +158,15 @@ export function ReasignarAsesor({ campanaId, usuarios, equipo, alTerminar }: {
   const pendientesDe = new Map(conCasos.map((a) => [a.usuario_id, a.pendientes]));
   const elOrigen = conCasos.find((a) => a.usuario_id === origen);
 
-  // Destinos: equipo activo no archivado + las personas que se agreguen. El origen nunca es destino.
+  // Destinos: equipo activo no archivado + las personas que agregue el administrador. El origen nunca es destino.
+  // El supervisor solo reasigna dentro del equipo (agregar gente al equipo es tarea del administrador).
   const activo = (u: UsuarioArchivable | undefined): u is UsuarioArchivable => !!u && u.activo && !u.archivado;
   const delEquipo = equipo.map((id) => porId.get(id)).filter(activo);
-  const extras = agregados.filter((id) => !equipo.includes(id)).map((id) => porId.get(id)).filter(activo);
+  const extras = (esAdmin ? agregados : []).filter((id) => !equipo.includes(id)).map((id) => porId.get(id)).filter(activo);
   const candidatos = [...delEquipo, ...extras].filter((u) => u.id !== origen);
-  const porAgregar = usuarios.filter(
-    (u) => activo(u) && u.rol !== "admin" && u.id !== origen && !candidatos.some((c) => c.id === u.id),
-  );
+  const porAgregar = esAdmin
+    ? usuarios.filter((u) => activo(u) && u.rol !== "admin" && u.id !== origen && !candidatos.some((c) => c.id === u.id))
+    : [];
   const elegidos = candidatos.filter((u) => marcados.has(u.id));
 
   const clave = origen && elegidos.length > 0 ? `${origen}|${elegidos.map((u) => u.id).join(",")}` : "";
@@ -304,7 +307,7 @@ export function ReasignarAsesor({ campanaId, usuarios, equipo, alTerminar }: {
               {elOrigen && (
                 <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg bg-slate-50 px-4 py-3 text-sm ring-1 ring-slate-200">
                   <span className="font-medium text-slate-900">{elOrigen.nombre}</span>
-                  <span className="text-slate-500">{etiquetaRol(elOrigen.rol)}</span>
+                  <span className="text-slate-600">{etiquetaRol(elOrigen.rol)}</span>
                   {elOrigen.archivado && <Insignia tono="gris">Archivado</Insignia>}
                   {!elOrigen.archivado && !elOrigen.activo && <Insignia tono="rojo">Inactivo</Insignia>}
                   <span className="tabular text-slate-700">
@@ -322,7 +325,11 @@ export function ReasignarAsesor({ campanaId, usuarios, equipo, alTerminar }: {
           ) : (
             <>
               {candidatos.length === 0 ? (
-                <p className="text-sm text-slate-500">No hay otras personas activas en el equipo. Agregue una con el selector de abajo.</p>
+                <p className="text-sm text-slate-600">
+                  {esAdmin
+                    ? "No hay otras personas activas en el equipo. Agregue una con el selector de abajo."
+                    : "No hay otras personas activas en el equipo. Pida a un administrador que agregue personas."}
+                </p>
               ) : (
                 <fieldset disabled={bloqueado}>
                   <legend className="sr-only">Personas que reciben los casos</legend>
@@ -373,7 +380,7 @@ export function ReasignarAsesor({ campanaId, usuarios, equipo, alTerminar }: {
                   <TablaReparto filas={vista.reparto} recibe="Recibe" />
                   <Aviso tipo="info">
                     Se moverán <strong>{casosTexto(vista.casos_a_mover)} pendientes</strong>; el historial de llamadas no cambia.
-                    Los destinos que no estén en el equipo de la campaña se agregan a él.
+                    {esAdmin && " Los destinos que no estén en el equipo de la campaña se agregan a él."}
                   </Aviso>
                 </>
               )}

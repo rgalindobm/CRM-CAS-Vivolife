@@ -7,8 +7,10 @@ import type { FormEvent } from "react";
 import {
   AreaTexto, Aviso, Boton, Campo, Cargando, Casilla, Encabezado, Entrada, Insignia, Selector, Tarjeta, Vacio, useAvisar,
 } from "@/components/ui";
+import { recargarMisCampanas } from "@/lib/campanas";
 import { useDatos } from "@/lib/datos";
 import { CATEGORIAS, ESTADOS_CAMPANA, TIPOS_CAMPANA } from "@/lib/formato";
+import { usePerfil } from "@/lib/perfil";
 import { mensajeError, supabase } from "@/lib/supabase/client";
 import type { Campana, CampoExtra, EstadoCampana, Resultado, TipoCampana, Usuario } from "@/lib/tipos";
 import { CLAVE_BLOQUEADA, TIPOS_CAMPO_EXTRA, claveDeEtiqueta, leerCampana } from "./datos";
@@ -47,7 +49,35 @@ interface Valores {
 }
 
 type Accion = "borrador" | "guardar" | "activar";
-type Errores = Partial<Record<keyof Valores | "resultados" | "campos_extra", string>>;
+type CampoConError = keyof Valores | "resultados" | "campos_extra";
+type Errores = Partial<Record<CampoConError, string>>;
+
+/**
+ * Campos que se validan, en el orden en que aparecen en pantalla, con su nombre para el resumen de errores.
+ * El id es el del control (o el del grupo) que se enfoca al fallar la validación.
+ */
+const CAMPOS_VALIDADOS: { campo: CampoConError; nombre: string }[] = [
+  { campo: "nombre", nombre: "Nombre" },
+  { campo: "tipo", nombre: "Tipo" },
+  { campo: "fecha_fin", nombre: "Fecha de fin" },
+  { campo: "meta_diaria", nombre: "Meta diaria" },
+  { campo: "meta_total", nombre: "Meta total" },
+  { campo: "max_intentos", nombre: "Máximo de intentos" },
+  { campo: "dias_entre_intentos", nombre: "Días entre intentos" },
+  { campo: "resultados", nombre: "Resultados disponibles" },
+  { campo: "campos_extra", nombre: "Campos extra" },
+];
+const idCampo = (campo: CampoConError) => `campana-${campo.replace(/_/g, "-")}`;
+
+/** Lleva la vista al campo y le pone el foco (o al grupo, si no es un control). */
+function irACampo(campo: CampoConError) {
+  const el = document.getElementById(idCampo(campo));
+  if (!el) return;
+  el.scrollIntoView({ block: "center", behavior: "smooth" });
+  el.focus({ preventScroll: true });
+}
+
+const META_NO_VALIDA = "Use un número entero de 0 o más (deje vacío si no hay meta)";
 
 function entero(texto: string): number | null {
   const t = texto.trim();
@@ -96,6 +126,7 @@ export function FormularioCampana({ campanaId }: { campanaId?: string }) {
 function Formulario({ datos }: { datos: DatosFormulario }) {
   const router = useRouter();
   const avisar = useAvisar();
+  const { perfil } = usePerfil();
   const { campana } = datos;
   const esNueva = !campana;
 
@@ -191,9 +222,9 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
       e.fecha_fin = "La fecha de fin no puede ser anterior a la de inicio";
     }
     const metaDiaria = v.meta_diaria.trim() === "" ? null : entero(v.meta_diaria);
-    if (v.meta_diaria.trim() !== "" && metaDiaria === null) e.meta_diaria = "Use un número entero";
+    if (v.meta_diaria.trim() !== "" && metaDiaria === null) e.meta_diaria = META_NO_VALIDA;
     const metaTotal = v.meta_total.trim() === "" ? null : entero(v.meta_total);
-    if (v.meta_total.trim() !== "" && metaTotal === null) e.meta_total = "Use un número entero";
+    if (v.meta_total.trim() !== "" && metaTotal === null) e.meta_total = META_NO_VALIDA;
     const maxIntentos = entero(v.max_intentos);
     if (maxIntentos === null || maxIntentos < 1 || maxIntentos > 50) e.max_intentos = "Use un número entre 1 y 50";
     const diasEntre = entero(v.dias_entre_intentos);
@@ -204,7 +235,12 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
 
     setErrores(e);
     setErrorGuardar(null);
-    if (Object.keys(e).length > 0) return;
+    const primero = CAMPOS_VALIDADOS.find((c) => e[c.campo]);
+    if (primero) {
+      // Se espera a que React pinte los errores antes de mover la vista al primero.
+      requestAnimationFrame(() => irACampo(primero.campo));
+      return;
+    }
 
     const estado: EstadoCampana = accion === "borrador" ? "borrador" : accion === "activar" ? "activa" : v.estado;
     setGuardando(accion);
@@ -235,6 +271,7 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
       if (/duplicate key|crm_campanas_nombre_key/i.test(error.message)) {
         setErrores({ nombre: "Ya existe una campaña con ese nombre. Use otro nombre." });
         setErrorGuardar("Ya existe una campaña con ese nombre. Cámbielo y guarde de nuevo.");
+        requestAnimationFrame(() => irACampo("nombre"));
       } else {
         setErrorGuardar(mensajeError(error));
       }
@@ -242,6 +279,8 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
     }
     const id = data as string;
     avisar(estado === "activa" ? "Campaña guardada y activa" : "Campaña guardada", "exito");
+    // El menú «Mis campañas» se actualiza sin recargar la página (nombre, estado o equipo pudieron cambiar).
+    void recargarMisCampanas(perfil.id);
     // Tras crear, el siguiente paso es subir la base.
     router.push(esNueva ? `/campanas/${id}/cargar` : `/campanas/${id}`);
   }
@@ -251,7 +290,8 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
     ev.preventDefault();
   }
 
-  const hayErrores = Object.values(errores).some(Boolean);
+  const conError = CAMPOS_VALIDADOS.filter((c) => errores[c.campo]);
+  const hayErrores = conError.length > 0;
   const ocupado = guardando !== null;
 
   return (
@@ -269,30 +309,33 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
         <Tarjeta titulo="Datos generales">
           <div className="grid gap-4 sm:grid-cols-2">
             <Campo etiqueta="Nombre" obligatorio error={errores.nombre} className="sm:col-span-2">
-              <Entrada value={v.nombre} onChange={(e) => cambiar("nombre", e.target.value)} maxLength={120} autoFocus={esNueva} />
+              <Entrada id={idCampo("nombre")} name="nombre" value={v.nombre} onChange={(e) => cambiar("nombre", e.target.value)} maxLength={120} autoFocus={esNueva} />
             </Campo>
             <Campo etiqueta="Tipo" obligatorio error={errores.tipo}>
-              <Selector value={v.tipo} onChange={(e) => cambiar("tipo", e.target.value as TipoCampana | "")}>
+              <Selector id={idCampo("tipo")} name="tipo" value={v.tipo} onChange={(e) => cambiar("tipo", e.target.value as TipoCampana | "")}>
                 <option value="">Seleccione…</option>
                 {(Object.keys(TIPOS_CAMPANA) as TipoCampana[]).map((t) => <option key={t} value={t}>{TIPOS_CAMPANA[t]}</option>)}
               </Selector>
             </Campo>
             <Campo etiqueta="Estado" ayuda="Los asesores solo reciben contactos de campañas activas.">
-              <Selector value={v.estado} onChange={(e) => cambiar("estado", e.target.value as EstadoCampana)}>
+              <Selector id={idCampo("estado")} name="estado" value={v.estado} onChange={(e) => cambiar("estado", e.target.value as EstadoCampana)}>
                 {(Object.keys(ESTADOS_CAMPANA) as EstadoCampana[]).map((s) => <option key={s} value={s}>{ESTADOS_CAMPANA[s].etiqueta}</option>)}
               </Selector>
             </Campo>
             <Campo etiqueta="Fecha de inicio">
-              <Entrada type="date" value={v.fecha_inicio} onChange={(e) => cambiar("fecha_inicio", e.target.value)} />
+              <Entrada id={idCampo("fecha_inicio")} name="fecha_inicio" type="date" value={v.fecha_inicio} onChange={(e) => cambiar("fecha_inicio", e.target.value)} />
             </Campo>
             <Campo etiqueta="Fecha de fin" error={errores.fecha_fin}>
-              <Entrada type="date" value={v.fecha_fin} min={v.fecha_inicio || undefined} onChange={(e) => cambiar("fecha_fin", e.target.value)} />
+              <Entrada
+                id={idCampo("fecha_fin")} name="fecha_fin" type="date" value={v.fecha_fin} min={v.fecha_inicio || undefined}
+                onChange={(e) => cambiar("fecha_fin", e.target.value)}
+              />
             </Campo>
             <Campo etiqueta="Descripción" className="sm:col-span-2">
-              <AreaTexto value={v.descripcion} onChange={(e) => cambiar("descripcion", e.target.value)} rows={3} />
+              <AreaTexto id={idCampo("descripcion")} name="descripcion" value={v.descripcion} onChange={(e) => cambiar("descripcion", e.target.value)} rows={3} />
             </Campo>
             <Campo etiqueta="Quién comparte la base" ayuda="Persona o equipo que envía la base. Ejemplo: Vivolife (base diaria de mora)." className="sm:col-span-2">
-              <Entrada value={v.comparte_base} onChange={(e) => cambiar("comparte_base", e.target.value)} maxLength={200} />
+              <Entrada id={idCampo("comparte_base")} name="comparte_base" value={v.comparte_base} onChange={(e) => cambiar("comparte_base", e.target.value)} maxLength={200} />
             </Campo>
           </div>
         </Tarjeta>
@@ -300,23 +343,35 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
         <Tarjeta titulo="Metas e intentos">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Campo etiqueta="Meta diaria" ayuda="Gestiones por día" error={errores.meta_diaria}>
-              <Entrada type="number" inputMode="numeric" min={0} step={1} value={v.meta_diaria} onChange={(e) => cambiar("meta_diaria", e.target.value)} />
+              <Entrada
+                id={idCampo("meta_diaria")} name="meta_diaria" type="number" inputMode="numeric" min={0} step={1} value={v.meta_diaria}
+                onChange={(e) => cambiar("meta_diaria", e.target.value)}
+              />
             </Campo>
             <Campo etiqueta="Meta total" ayuda="Casos recuperados" error={errores.meta_total}>
-              <Entrada type="number" inputMode="numeric" min={0} step={1} value={v.meta_total} onChange={(e) => cambiar("meta_total", e.target.value)} />
+              <Entrada
+                id={idCampo("meta_total")} name="meta_total" type="number" inputMode="numeric" min={0} step={1} value={v.meta_total}
+                onChange={(e) => cambiar("meta_total", e.target.value)}
+              />
             </Campo>
             <Campo etiqueta="Máximo de intentos" ayuda="Llamadas por contacto antes de darlo por agotado" error={errores.max_intentos}>
-              <Entrada type="number" inputMode="numeric" min={1} max={50} step={1} value={v.max_intentos} onChange={(e) => cambiar("max_intentos", e.target.value)} />
+              <Entrada
+                id={idCampo("max_intentos")} name="max_intentos" type="number" inputMode="numeric" min={1} max={50} step={1} value={v.max_intentos}
+                onChange={(e) => cambiar("max_intentos", e.target.value)}
+              />
             </Campo>
             <Campo etiqueta="Días entre intentos" ayuda="Espera antes de volver a llamar" error={errores.dias_entre_intentos}>
-              <Entrada type="number" inputMode="numeric" min={0} max={60} step={1} value={v.dias_entre_intentos} onChange={(e) => cambiar("dias_entre_intentos", e.target.value)} />
+              <Entrada
+                id={idCampo("dias_entre_intentos")} name="dias_entre_intentos" type="number" inputMode="numeric" min={0} max={60} step={1}
+                value={v.dias_entre_intentos} onChange={(e) => cambiar("dias_entre_intentos", e.target.value)}
+              />
             </Campo>
           </div>
         </Tarjeta>
 
         <Tarjeta titulo="Guion de llamada">
           <Campo etiqueta="Guion" ayuda="El asesor lo ve durante la llamada. Nunca pida ni anote números de tarjeta.">
-            <AreaTexto value={v.guion} onChange={(e) => cambiar("guion", e.target.value)} rows={12} className="min-h-64" />
+            <AreaTexto id={idCampo("guion")} name="guion" value={v.guion} onChange={(e) => cambiar("guion", e.target.value)} rows={12} className="min-h-64" />
           </Campo>
           <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:gap-8">
             <Casilla etiqueta="Usa cupones" checked={v.usa_cupones} onChange={(e) => cambiar("usa_cupones", e.target.checked)} />
@@ -338,7 +393,11 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
             </div>
           }
         >
-          <p className="mb-3 text-sm text-slate-600">Lo que el asesor puede elegir al registrar una llamada de esta campaña.</p>
+          <p
+            id={idCampo("resultados")} tabIndex={-1} className="mb-3 rounded text-sm text-slate-600 outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+          >
+            Lo que el asesor puede elegir al registrar una llamada de esta campaña.
+          </p>
           {listaResultados.length === 0 ? (
             <Aviso tipo="alerta">No hay resultados activos. Créelos en Configuración antes de guardar la campaña.</Aviso>
           ) : (
@@ -359,11 +418,13 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
               ))}
             </div>
           )}
-          {errores.resultados && <p className="mt-3 text-sm font-medium text-red-600">{errores.resultados}</p>}
+          {errores.resultados && <p role="alert" className="mt-3 text-sm font-medium text-red-700">{errores.resultados}</p>}
         </Tarjeta>
 
         <Tarjeta titulo="Campos extra (opcional)" accion={<Boton variante="secundario" tamano="sm" onClick={agregarExtra}>Agregar campo</Boton>}>
-          <p className="mb-3 text-sm text-slate-600">
+          <p
+            id={idCampo("campos_extra")} tabIndex={-1} className="mb-3 rounded text-sm text-slate-600 outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+          >
             Datos propios de esta campaña que vienen en la base, por ejemplo «código de cupón» o «monto pendiente».
             Nunca agregue campos para números de tarjeta.
           </p>
@@ -407,7 +468,7 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
           {!esNueva && extras.some((c) => c.clave) && (
             <p className="mt-3 text-xs text-slate-500">Quitar un campo no borra los datos que ya se cargaron; solo deja de mostrarse.</p>
           )}
-          {errores.campos_extra && <p className="mt-3 text-sm font-medium text-red-600">{errores.campos_extra}</p>}
+          {errores.campos_extra && <p role="alert" className="mt-3 text-sm font-medium text-red-700">{errores.campos_extra}</p>}
         </Tarjeta>
 
         <Tarjeta titulo="Equipo de la campaña (asesores y supervisores)">
@@ -453,7 +514,22 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
         </Tarjeta>
 
         {(hayErrores || errorGuardar) && (
-          <Aviso tipo="error">{errorGuardar ?? "Revise los campos marcados en rojo antes de guardar."}</Aviso>
+          <Aviso tipo="error">
+            {errorGuardar ?? (
+              <>
+                <p className="font-semibold">Revise {conError.length === 1 ? "este campo" : "estos campos"} antes de guardar:</p>
+                <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                  {conError.map((c) => (
+                    <li key={c.campo}>
+                      <button type="button" className="min-h-11 font-semibold underline sm:pointer-fine:min-h-0" onClick={() => irACampo(c.campo)}>
+                        {c.nombre}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </Aviso>
         )}
 
         <div className="flex flex-wrap items-center justify-end gap-3 pb-6">

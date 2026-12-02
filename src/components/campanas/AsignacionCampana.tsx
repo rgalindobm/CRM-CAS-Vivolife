@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { ReasignarAsesor } from "@/components/admin/ReasignarAsesor";
 import type { UsuarioArchivable } from "@/components/admin/tiposArchivado";
-import { Aviso, Boton, Cargando, Casilla, Selector, Tabla, Tarjeta, Td, Th, useAvisar } from "@/components/ui";
+import { Aviso, Boton, Cargando, Casilla, Modal, Selector, Tabla, Tarjeta, Td, Th, useAvisar } from "@/components/ui";
 import { useDatos } from "@/lib/datos";
 import { ESTADOS_ACTIVOS, ROLES, num } from "@/lib/formato";
 import { usePerfil } from "@/lib/perfil";
@@ -40,7 +40,7 @@ export function AsignacionCampana({ campanaId, usuarios, equipo, alCambiar }: {
   alCambiar: () => void;
 }) {
   const avisar = useAvisar();
-  const { esGestor } = usePerfil();
+  const { esGestor, esAdmin } = usePerfil();
   const porId = new Map(usuarios.map((u) => [u.id, u]));
   const miembros = equipo.map((id) => porId.get(id)).filter((u): u is UsuarioArchivable => !!u);
 
@@ -74,14 +74,24 @@ export function AsignacionCampana({ campanaId, usuarios, equipo, alCambiar }: {
   const [repartiendo, setRepartiendo] = useState(false);
   const [errorRepartir, setErrorRepartir] = useState<string | null>(null);
   const [resultado, setResultado] = useState<string | null>(null);
+  const [confirmando, setConfirmando] = useState(false);
 
+  // Solo el administrador agrega personas de fuera del equipo (al repartir quedan en el equipo).
   const candidatos = [
     ...miembros.filter((u) => u.activo && !u.archivado),
-    ...agregados.filter((id) => !equipo.includes(id)).map((id) => porId.get(id)).filter((u): u is UsuarioArchivable => !!u && u.activo && !u.archivado),
+    ...(esAdmin ? agregados : [])
+      .filter((id) => !equipo.includes(id)).map((id) => porId.get(id))
+      .filter((u): u is UsuarioArchivable => !!u && u.activo && !u.archivado),
   ];
-  const disponibles = usuarios.filter((u) => u.activo && !u.archivado && !candidatos.some((c) => c.id === u.id));
+  const disponibles = esAdmin ? usuarios.filter((u) => u.activo && !u.archivado && !candidatos.some((c) => c.id === u.id)) : [];
   const elegidos = candidatos.filter((u) => marcados.has(u.id));
   const porRepartir = datos ? (soloSinAsignar ? datos.sinAsignar.pendientes : datos.todos.pendientes) : null;
+  // Reparto previsto: el servidor reparte por turnos en el orden de la lista, así que los primeros reciben uno más.
+  const reparto = elegidos.map((u, i) => {
+    const n = porRepartir ?? 0;
+    const base = Math.floor(n / elegidos.length);
+    return { usuario: u, casos: base + (i < n % elegidos.length ? 1 : 0) };
+  });
 
   function alternar(id: string) {
     setResultado(null);
@@ -102,9 +112,6 @@ export function AsignacionCampana({ campanaId, usuarios, equipo, alCambiar }: {
 
   async function repartir() {
     if (elegidos.length === 0 || repartiendo) return;
-    if (!soloSinAsignar && !window.confirm(
-      "Se repartirán TODOS los contactos pendientes de la campaña, incluidos los que ya tienen asesor. ¿Desea continuar?",
-    )) return;
     setRepartiendo(true);
     setErrorRepartir(null);
     setResultado(null);
@@ -116,6 +123,7 @@ export function AsignacionCampana({ campanaId, usuarios, equipo, alCambiar }: {
       setErrorRepartir(mensajeError(e));
       return;
     }
+    setConfirmando(false);
     const n = (data as number | null) ?? 0;
     const texto = n === 0
       ? "No había contactos pendientes por repartir."
@@ -156,7 +164,13 @@ export function AsignacionCampana({ campanaId, usuarios, equipo, alCambiar }: {
                 );
               })}
               {datos.asesores.length === 0 && (
-                <tr><Td colSpan={3} className="text-slate-500">La campaña aún no tiene equipo. Se agrega al repartir o asignar.</Td></tr>
+                <tr>
+                  <Td colSpan={3} className="text-slate-600">
+                    {esAdmin
+                      ? "La campaña aún no tiene equipo. Se agrega al repartir o asignar, o desde «Editar»."
+                      : "La campaña aún no tiene equipo. Pida a un administrador que agregue personas."}
+                  </Td>
+                </tr>
               )}
               {datos.fuera.total > 0 && (
                 <tr>
@@ -178,7 +192,7 @@ export function AsignacionCampana({ campanaId, usuarios, equipo, alCambiar }: {
             </tbody>
           </Tabla>
         )}
-        <p className="mt-2 text-xs text-slate-500">Pendientes: casos nuevos, en gestión, en seguimiento o con compromiso.</p>
+        <p className="mt-2 text-xs text-slate-600">Pendientes: casos nuevos, en gestión, en seguimiento o con compromiso.</p>
       </div>
 
       <Tarjeta titulo="Repartir parejo">
@@ -187,7 +201,11 @@ export function AsignacionCampana({ campanaId, usuarios, equipo, alCambiar }: {
         <fieldset className="mt-4">
           <legend className="mb-2 text-sm font-medium text-slate-700">Entre quiénes</legend>
           {candidatos.length === 0 ? (
-            <p className="text-sm text-slate-500">La campaña no tiene equipo activo. Agregue personas con el selector de abajo.</p>
+            <p className="text-sm text-slate-600">
+              {esAdmin
+                ? "La campaña no tiene equipo activo. Agregue personas con el selector de abajo."
+                : "La campaña no tiene equipo activo. Pida a un administrador que agregue personas al equipo."}
+            </p>
           ) : (
             <div className="grid gap-2 sm:grid-cols-2">
               {candidatos.map((u) => (
@@ -237,11 +255,47 @@ export function AsignacionCampana({ campanaId, usuarios, equipo, alCambiar }: {
         <Boton
           tamano="lg" className="mt-4 w-full" cargando={repartiendo}
           disabled={elegidos.length === 0 || porRepartir === 0}
-          onClick={() => void repartir()}
+          onClick={() => { setErrorRepartir(null); setConfirmando(true); }}
         >
           {elegidos.length === 0 ? "Marque al menos una persona" : `Repartir parejo entre ${elegidos.length}`}
         </Boton>
       </Tarjeta>
+
+      {confirmando && porRepartir !== null && (
+        <Modal
+          abierto titulo="Confirmar reparto" onCerrar={() => { if (!repartiendo) setConfirmando(false); }}
+          pie={
+            <>
+              <Boton variante="secundario" disabled={repartiendo} onClick={() => setConfirmando(false)}>Cancelar</Boton>
+              <Boton variante={soloSinAsignar ? "primario" : "peligro"} cargando={repartiendo} onClick={() => void repartir()}>
+                Sí, repartir {num(porRepartir)}
+              </Boton>
+            </>
+          }
+        >
+          <div className="space-y-3 text-sm text-slate-800">
+            <p>
+              Se repartirán <strong>{num(porRepartir)} {porRepartir === 1 ? "contacto pendiente" : "contactos pendientes"}</strong>
+              {soloSinAsignar ? " que no tienen asesor" : ", incluidos los que ya tienen asesor,"} entre{" "}
+              {elegidos.length} {elegidos.length === 1 ? "persona" : "personas"}:
+            </p>
+            <ul className="divide-y divide-slate-100 rounded-lg ring-1 ring-slate-200">
+              {reparto.map((r) => (
+                <li key={r.usuario.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                  <span className="min-w-0">
+                    {r.usuario.nombre} <span className="text-slate-600">· {ROLES[r.usuario.rol] ?? r.usuario.rol}</span>
+                  </span>
+                  <span className="tabular shrink-0 font-semibold">{num(r.casos)} {r.casos === 1 ? "caso" : "casos"}</span>
+                </li>
+              ))}
+            </ul>
+            {!soloSinAsignar && (
+              <Aviso tipo="alerta">Los casos que ya tenían asesor también cambian de persona. El historial de llamadas no cambia.</Aviso>
+            )}
+            {errorRepartir && <Aviso tipo="error">{errorRepartir}</Aviso>}
+          </div>
+        </Modal>
+      )}
 
       {esGestor && (
         <ReasignarAsesor

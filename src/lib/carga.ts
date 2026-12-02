@@ -256,7 +256,12 @@ export function validarBase(filas: Celda[][], mapeo: Mapeo, opciones: OpcionesCa
           if (!datos.telefono) avisos.push("Teléfono no válido");
           break;
         }
-        case "telefono2": datos.telefono2 = limpiarTelefono(v) ?? datos.telefono2 ?? null; break;
+        case "telefono2": {
+          const t2 = limpiarTelefono(v);
+          if (!t2 && String(v).trim() !== "") avisos.push("Teléfono 2 no válido");
+          datos.telefono2 = t2 ?? datos.telefono2 ?? null;
+          break;
+        }
         case "vencimiento": {
           datos.vencimiento = limpiarFecha(v, opciones.formatoFecha);
           if (!datos.vencimiento) avisos.push("Fecha de vencimiento no reconocida");
@@ -312,3 +317,20 @@ export function validarBase(filas: Celda[][], mapeo: Mapeo, opciones: OpcionesCa
 
 /** Tamaño de lote para crm_carga_lote. */
 export const TAMANO_LOTE = 1000;
+
+/** Claves de las filas que se van a enviar, para crm_carga_previa (cuántos casos resolvería una base completa). */
+export function clavesDeFilas(filas: FilaBase[]): { id_suscripcion: string | null; telefono: string | null }[] {
+  return filas.map((f) => ({ id_suscripcion: f.id_suscripcion ?? null, telefono: f.telefono ?? null }));
+}
+
+/**
+ * Mensaje para el usuario cuando un archivo no se puede abrir (Excel dañado, no es un .xlsx, etc.).
+ * El detalle técnico (en inglés, de la librería que lee el archivo) va solo a la consola.
+ */
+export function mensajeArchivoIlegible(e: unknown): string {
+  console.error("No se pudo leer el archivo:", e);
+  const m = e instanceof Error ? e.message : "";
+  // Mensajes propios, ya en español (por ejemplo, el del formato .xls antiguo).
+  if (/\.xls antiguo/.test(m)) return m;
+  return "El archivo no es un Excel válido. Ábralo en Excel y guárdelo de nuevo como .xlsx.";
+}

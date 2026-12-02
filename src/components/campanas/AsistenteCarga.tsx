@@ -3,20 +3,22 @@
 // Carga de una base Excel/CSV a una campaña: archivo → columnas → revisión → carga por lotes → resumen.
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { DragEvent } from "react";
+import type { DragEvent, ReactNode } from "react";
+import type { CampanaArchivable } from "@/components/admin/tiposArchivado";
 import {
-  Aviso, Boton, Cargando, Casilla, Encabezado, Indicador, Insignia, Selector, Tabla, Tarjeta, Td, Th, Vacio, cx, useAvisar,
+  Aviso, Boton, Cargando, Casilla, Encabezado, Indicador, Insignia, Modal, Selector, Tabla, Tarjeta, Td, Th, Vacio, cx, useAvisar,
 } from "@/components/ui";
 import { aplicarPlan, prepararResumen } from "@/lib/asistenteCarga";
 import type { PlanCarga, RespuestaAsistente, ResumenAsistente } from "@/lib/asistenteCarga";
-import { CAMPOS_BASE, PROHIBIDOS, TAMANO_LOTE, detectarMapeo, validarBase } from "@/lib/carga";
+import { CAMPOS_BASE, PROHIBIDOS, TAMANO_LOTE, clavesDeFilas, detectarMapeo, mensajeArchivoIlegible, validarBase } from "@/lib/carga";
 import type { CampoBase, FilaValidada, Mapeo, OpcionesCarga } from "@/lib/carga";
 import { useDatos } from "@/lib/datos";
 import { leerLibro, normalizar } from "@/lib/excel";
 import type { Celda, Hoja } from "@/lib/excel";
 import { ESTADOS_TARJETA, fecha, num, q, telefono } from "@/lib/formato";
+import { usePerfil } from "@/lib/perfil";
 import { mensajeError, supabase } from "@/lib/supabase/client";
-import type { Campana, CampoExtra, FilaBase, ResumenCarga } from "@/lib/tipos";
+import type { CampoExtra, FilaBase, PreviaCarga, ResultadoLoteCarga, ResumenCarga } from "@/lib/tipos";
 import { leerCampana } from "./datos";
 
 type Destino = NonNullable<Mapeo["columnas"][number]>;
@@ -35,6 +37,8 @@ type EstadoIA =
 
 const FILAS_VISTA = 20;
 const MAX_OBSERVACIONES = 100;
+/** Máximo de ID bloqueados que se guardan para mostrar (el servidor devuelve hasta 200 por lote). */
+const MAX_BLOQUEADOS_IDS = 1000;
 const ESPERA_IA_MS = 120_000;
 const SIN_OPCIONES: OpcionesCarga = {};
 const FORMATOS_FECHA: Record<NonNullable<OpcionesCarga["formatoFecha"]>, string> = {
@@ -73,8 +77,13 @@ interface Envio {
   archivo: string;
   baseCompleta: boolean;
   filas: FilaBase[];
+  /** Filas que el navegador descartó (con error y duplicadas): se informan al servidor para el historial. */
+  invalidosPrevios: number;
+  duplicadosPrevios: number;
   /** Lotes ya guardados en el servidor. */
   hechos: number;
+  /** ID de los contactos que están en otra campaña que quien carga no administra (acumulados de cada lote). */
+  bloqueadosIds: string[];
 }
 
 function aDestino(valor: string): Destino | null {
@@ -117,16 +126,49 @@ function LineaEnviado({ enviado }: { enviado: ResumenAsistente }) {
 
 export function AsistenteCarga({ campanaId }: { campanaId: string }) {
   const { datos, cargando, error } = useDatos(() => leerCampana(campanaId), [campanaId]);
+  const { esAdmin } = usePerfil();
 
   if (error) return <><Encabezado titulo="Cargar base" /><Aviso tipo="error">{error}</Aviso></>;
   if (cargando) return <Cargando texto="Cargando campaña…" />;
   if (!datos) {
-    return <><Encabezado titulo="Cargar base" /><Vacio titulo="Campaña no encontrada">Revise el enlace o vuelva a la lista de campañas.</Vacio></>;
+    return (
+      <>
+        <Encabezado titulo="Cargar base" />
+        <Vacio titulo="Campaña no encontrada">
+          {esAdmin
+            ? "Revise el enlace. Si la campaña fue archivada, encienda «Mostrar archivados» y restáurela antes de cargar."
+            : "Revise el enlace o vuelva a la lista de campañas."}
+        </Vacio>
+      </>
+    );
   }
-  return <Asistente key={datos.id} campana={datos} />;
+  const campana: CampanaArchivable = datos;
+  if (campana.archivada) return <CampanaArchivada campana={campana} />;
+  return <Asistente key={campana.id} campana={campana} />;
 }
 
-function Asistente({ campana }: { campana: Campana }) {
+/** El servidor rechaza cargas en campañas archivadas: se avisa antes de pedir el archivo. */
+function CampanaArchivada({ campana }: { campana: CampanaArchivable }) {
+  const router = useRouter();
+  const { esAdmin } = usePerfil();
+  return (
+    <>
+      <Encabezado titulo="Cargar base" descripcion={<>Campaña: <strong>{campana.nombre}</strong></>}>
+        <Boton variante="secundario" onClick={() => router.push(`/campanas/${campana.id}`)}>Volver a la campaña</Boton>
+      </Encabezado>
+      <Aviso tipo="alerta">
+        <p className="font-semibold">Esta campaña está archivada; restáurela antes de cargar una base.</p>
+        <p className="mt-1">
+          {esAdmin
+            ? "Abra la campaña y use «Restaurar campaña». Después podrá cargar la base."
+            : "Pida a un administrador que la restaure."}
+        </p>
+      </Aviso>
+    </>
+  );
+}
+
+function Asistente({ campana }: { campana: CampanaArchivable }) {
   const router = useRouter();
   const avisar = useAvisar();
   const camposExtra: CampoExtra[] = campana.campos_extra;
@@ -149,6 +191,11 @@ function Asistente({ campana }: { campana: Campana }) {
   const [progreso, setProgreso] = useState({ lotes: 0, hechos: 0, filas: 0, total: 0 });
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
   const [resumen, setResumen] = useState<ResumenCarga | null>(null);
+  const [bloqueadosIds, setBloqueadosIds] = useState<string[]>([]);
+  // Base completa: antes de cargar se cuenta cuántos pendientes quedarían resueltos y se pide confirmación.
+  const [previa, setPrevia] = useState<PreviaCarga | null>(null);
+  const [consultandoPrevia, setConsultandoPrevia] = useState(false);
+  const [errorPrevia, setErrorPrevia] = useState<string | null>(null);
   const envio = useRef<Envio | null>(null);
   /** Evita dos envíos a la vez (doble clic): se saltarían o repetirían lotes. */
   const enviando = useRef(false);
@@ -202,7 +249,7 @@ function Asistente({ campana }: { campana: Campana }) {
       setBaseCompleta(false);
       leido = { libro, idx };
     } catch (e) {
-      setErrorArchivo(`No se pudo leer el archivo. Verifique que sea un Excel (.xlsx) o CSV válido. Detalle: ${mensajeError(e)}`);
+      setErrorArchivo(mensajeArchivoIlegible(e));
     } finally {
       setLeyendo(false);
     }
@@ -267,7 +314,10 @@ function Asistente({ campana }: { campana: Campana }) {
       const otra = nuevas.findIndex((c, i) => c === destino && i !== col);
       if (otra >= 0) {
         nuevas[otra] = null;
-        avisar(`«${etiquetaDestino(destino)}» ya no se toma de «${nombreColumna(otra)}»`, "info");
+        avisar(
+          `La columna «${nombreColumna(otra)}» del archivo ya no se carga (ahora «${etiquetaDestino(destino)}» viene de «${nombreColumna(col)}»).`,
+          "info",
+        );
       }
     }
     nuevas[col] = destino;
@@ -286,14 +336,20 @@ function Asistente({ campana }: { campana: Campana }) {
       if (!e.cargaId) {
         const { data, error } = await sb.rpc("crm_carga_iniciar", {
           p_campana: campana.id, p_archivo: e.archivo, p_base_completa: e.baseCompleta,
+          p_invalidos_previos: e.invalidosPrevios, p_duplicados_previos: e.duplicadosPrevios,
         });
         if (error) throw error;
         e.cargaId = data as string;
       }
       while (e.hechos < lotes) {
         const desde = e.hechos * TAMANO_LOTE;
-        const { error } = await sb.rpc("crm_carga_lote", { p_carga: e.cargaId, p_filas: e.filas.slice(desde, desde + TAMANO_LOTE) });
+        const { data: lote, error } = await sb.rpc("crm_carga_lote", { p_carga: e.cargaId, p_filas: e.filas.slice(desde, desde + TAMANO_LOTE) });
         if (error) throw error;
+        const ids = (lote as ResultadoLoteCarga | null)?.bloqueados_ids ?? [];
+        for (const id of ids) {
+          if (e.bloqueadosIds.length >= MAX_BLOQUEADOS_IDS) break;
+          if (typeof id === "string" && !e.bloqueadosIds.includes(id)) e.bloqueadosIds.push(id);
+        }
         e.hechos += 1;
         setProgreso({ lotes, hechos: e.hechos, filas: Math.min(e.hechos * TAMANO_LOTE, e.filas.length), total: e.filas.length });
       }
@@ -301,6 +357,7 @@ function Asistente({ campana }: { campana: Campana }) {
       if (error) throw error;
       envio.current = null;
       setResumen(data as ResumenCarga);
+      setBloqueadosIds(e.bloqueadosIds);
       setFase("listo");
     } catch (err) {
       // El envío queda guardado: «Reintentar» sigue desde el lote que falló.
@@ -311,14 +368,36 @@ function Asistente({ campana }: { campana: Campana }) {
     }
   }
 
-  function iniciar() {
-    if (fase !== "preparar" || envio.current || !validacion || !archivo) return;
-    const aEnviar = validacion.filas.filter((f) => f.errores.length === 0 && !f.duplicada).map((f) => f.datos);
+  /** Filas válidas y no duplicadas: lo único que se envía al servidor. */
+  function filasAEnviar(): FilaBase[] {
+    return validacion ? validacion.filas.filter((f) => f.errores.length === 0 && !f.duplicada).map((f) => f.datos) : [];
+  }
+
+  async function iniciar() {
+    if (fase !== "preparar" || envio.current || !validacion || !archivo || consultandoPrevia) return;
+    const aEnviar = filasAEnviar();
     if (aEnviar.length === 0) return;
-    if (baseCompleta && !window.confirm(
-      "Marcó esta base como COMPLETA. Los casos pendientes de la campaña que no vienen en este archivo se marcarán como resueltos. ¿Desea continuar?",
-    )) return;
-    envio.current = { cargaId: null, archivo: archivo.name, baseCompleta, filas: aEnviar, hechos: 0 };
+    if (!baseCompleta) return comenzar(aEnviar);
+    // Base completa: primero se cuenta cuántos pendientes se resolverían, y se confirma con ese número.
+    setConsultandoPrevia(true);
+    setErrorPrevia(null);
+    const { data, error } = await supabase().rpc("crm_carga_previa", { p_campana: campana.id, p_claves: clavesDeFilas(aEnviar) });
+    setConsultandoPrevia(false);
+    if (error) {
+      setErrorPrevia(`No se pudo calcular cuántos casos quedarían resueltos: ${mensajeError(error)}`);
+      return;
+    }
+    const p = (data ?? {}) as Partial<PreviaCarga>;
+    setPrevia({ pendientes: Number(p.pendientes) || 0, se_resolverian: Number(p.se_resolverian) || 0 });
+  }
+
+  function comenzar(aEnviar: FilaBase[]) {
+    if (fase !== "preparar" || envio.current || !validacion || !archivo || aEnviar.length === 0) return;
+    setPrevia(null);
+    envio.current = {
+      cargaId: null, archivo: archivo.name, baseCompleta, filas: aEnviar, hechos: 0,
+      invalidosPrevios: validacion.conError, duplicadosPrevios: validacion.duplicadas, bloqueadosIds: [],
+    };
     setProgreso({ lotes: Math.ceil(aEnviar.length / TAMANO_LOTE), hechos: 0, filas: 0, total: aEnviar.length });
     void enviar();
   }
@@ -335,6 +414,9 @@ function Asistente({ campana }: { campana: Campana }) {
     setErrorArchivo(null);
     setErrorCarga(null);
     setResumen(null);
+    setBloqueadosIds([]);
+    setPrevia(null);
+    setErrorPrevia(null);
     setProgreso({ lotes: 0, hechos: 0, filas: 0, total: 0 });
     setFase("preparar");
   }
@@ -349,24 +431,69 @@ function Asistente({ campana }: { campana: Campana }) {
 
   // ---------------------------------------------------------------- Paso 6: resumen
   if (fase === "listo" && resumen) {
+    const entraron = resumen.nuevos + resumen.actualizados + resumen.reactivados;
+    const bloqueados = resumen.bloqueados ?? 0;
+    const resueltos = resumen.resueltos ?? 0;
     return (
       <>
         {encabezado}
-        <Tarjeta titulo="Base cargada">
-          <Aviso tipo="exito">
-            Se procesaron {num(resumen.filas)} filas de <strong>{archivo?.name}</strong>. El historial de llamadas no se modificó.
-          </Aviso>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <Indicador etiqueta="Nuevos" valor={num(resumen.nuevos)} detalle="Contactos que entran a la campaña" tono="verde" />
+        <Tarjeta titulo={entraron > 0 ? "Base cargada" : "No se cargó ningún contacto"}>
+          {entraron > 0 ? (
+            <Aviso tipo="exito">
+              Se procesaron {num(resumen.filas)} filas de <strong>{archivo?.name}</strong>: {num(entraron)}{" "}
+              {entraron === 1 ? "contacto entró o se actualizó" : "contactos entraron o se actualizaron"} en la campaña.
+              El historial de llamadas no se modificó.
+            </Aviso>
+          ) : (
+            <Aviso tipo="alerta">
+              <p className="font-semibold">Ninguna fila de {archivo?.name ?? "el archivo"} entró a la campaña.</p>
+              <p className="mt-1">Revise abajo por qué se dejaron fuera, corrija el archivo y vuelva a cargarlo.</p>
+            </Aviso>
+          )}
+
+          {bloqueados > 0 && (
+            <Aviso tipo="alerta" className="mt-3">
+              <p className="font-semibold">
+                {num(bloqueados)} {bloqueados === 1 ? "contacto no se cargó porque ya está" : "contactos no se cargaron porque ya están"} en
+                otra campaña que usted no administra.
+              </p>
+              <p className="mt-1">Pida a un administrador que cargue estos contactos.</p>
+              {bloqueadosIds.length > 0 && (
+                <>
+                  <p className="mt-2 text-xs font-medium">
+                    {bloqueadosIds.length < bloqueados
+                      ? `ID de suscripción o teléfono (primeros ${num(bloqueadosIds.length)} de ${num(bloqueados)}):`
+                      : "ID de suscripción o teléfono:"}
+                  </p>
+                  <ul className="mt-1 flex max-h-48 flex-wrap gap-x-3 gap-y-1 overflow-y-auto rounded-md bg-white/70 p-2 font-mono text-xs text-slate-800 ring-1 ring-inset ring-amber-200">
+                    {bloqueadosIds.map((id) => <li key={id} className="break-all">{id}</li>)}
+                  </ul>
+                </>
+              )}
+            </Aviso>
+          )}
+
+          <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Indicador etiqueta="Filas del archivo" valor={num(resumen.filas)} detalle="Filas con datos debajo de los encabezados" />
+            <Indicador etiqueta="Nuevos" valor={num(resumen.nuevos)} detalle="Contactos que entran a la campaña" tono={resumen.nuevos > 0 ? "verde" : undefined} />
             <Indicador etiqueta="Actualizados" valor={num(resumen.actualizados)} detalle="Ya estaban; se actualizaron sus datos" />
             <Indicador etiqueta="Reactivados" valor={num(resumen.reactivados)} detalle="Estaban resueltos y volvieron a venir pendientes" />
             <Indicador etiqueta="Duplicados" valor={num(resumen.duplicados)} detalle="Repetidos; no se cargaron dos veces" tono={resumen.duplicados > 0 ? "ambar" : undefined} />
-            <Indicador etiqueta="Inválidos" valor={num(resumen.invalidos)} detalle="Sin nombre, o sin ID ni teléfono" tono={resumen.invalidos > 0 ? "rojo" : undefined} />
-            <Indicador etiqueta="Resueltos" valor={num(resumen.resueltos ?? 0)} detalle="Ya no vienen en la base completa" />
+            <Indicador etiqueta="Con error" valor={num(resumen.invalidos)} detalle="Sin nombre, o sin ID ni teléfono" tono={resumen.invalidos > 0 ? "rojo" : undefined} />
+            <Indicador
+              etiqueta="Bloqueados" valor={num(bloqueados)} detalle="En otra campaña que usted no administra"
+              tono={bloqueados > 0 ? "ambar" : undefined}
+            />
+            <Indicador
+              etiqueta="Resueltos" valor={num(resueltos)}
+              detalle={baseCompleta ? "Ya no vienen en la base completa" : "Solo con «base completa»"}
+            />
           </div>
           <div className="mt-5 flex flex-wrap gap-3">
-            <Boton tamano="lg" onClick={() => router.push(`/campanas/${campana.id}#asignacion`)}>Ir a asignación</Boton>
-            <Boton tamano="lg" variante="secundario" onClick={reiniciar}>Cargar otra base</Boton>
+            {entraron > 0 && (
+              <Boton tamano="lg" onClick={() => router.push(`/campanas/${campana.id}#asignacion`)}>Ir a asignación</Boton>
+            )}
+            <Boton tamano="lg" variante={entraron > 0 ? "secundario" : "primario"} onClick={reiniciar}>Cargar otra base</Boton>
           </div>
         </Tarjeta>
       </>
@@ -425,8 +552,10 @@ function Asistente({ campana }: { campana: Campana }) {
   const tieneClave = columnas.includes("id_suscripcion") || columnas.includes("telefono");
   const mapeoCompleto = tieneNombre && tieneClave;
   const sinFilas = !!validacion && validacion.filas.length === 0;
+  // «Teléfono 2» también se muestra cuando sale de una celda con dos teléfonos.
+  const telefonosJuntos = opciones.telefonosEnUnaCelda !== undefined && columnas[opciones.telefonosEnUnaCelda] === "telefono";
   const destinosVista: Destino[] = [
-    ...CAMPOS_BASE.map((c) => c.campo).filter((c) => columnas.includes(c)),
+    ...CAMPOS_BASE.map((c) => c.campo).filter((c) => columnas.includes(c) || (c === "telefono2" && telefonosJuntos)),
     ...camposExtra.map((x): Destino => `extra:${x.clave}`).filter((d) => columnas.includes(d)),
   ];
   const observaciones = validacion?.filas.filter((f) => f.errores.length > 0 || f.avisos.length > 0) ?? [];
@@ -463,6 +592,47 @@ function Asistente({ campana }: { campana: Campana }) {
       if (v !== null) return textoCelda(v);
     }
     return "";
+  }
+
+  /** Ejemplo y selector de destino de una columna del archivo (se usan en la tabla y en las tarjetas del celular). */
+  function columnaVista(titulo: string, i: number): { ejemplo: string; control: ReactNode } {
+    const sensible = sensibles.has(i) || PROHIBIDOS.test(normalizar(titulo));
+    const sugerencia = aplicado?.sugerencias[i] ?? null;
+    // El motivo y la insignia de la IA solo se muestran mientras el destino sigue siendo el que ella sugirió.
+    const comoIA = !!aplicado && (columnas[i] ?? null) === (aplicado.mapeo.columnas[i] ?? null);
+    const seUneAlNombre = !!compuestoActivo && compuestoActivo.indexOf(i) > 0 && !columnas[i];
+    return {
+      ejemplo: sensible ? "•••" : ejemplo(i) || "—",
+      control: (
+        <>
+          {sensible ? (
+            <Insignia tono="rojo">Dato sensible: no se carga</Insignia>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <Selector
+                aria-label={`Campo para la columna ${nombreColumna(i)}`} className="w-full md:w-auto md:min-w-52"
+                value={columnas[i] ?? ""} onChange={(e) => cambiarColumna(i, e.target.value)}
+              >
+                <option value="">No cargar</option>
+                {CAMPOS_BASE.map((c) => <option key={c.campo} value={c.campo}>{c.etiqueta}</option>)}
+                {camposExtra.map((x) => <option key={x.clave} value={`extra:${x.clave}`}>Extra: {x.etiqueta}</option>)}
+              </Selector>
+              {sugerencia && comoIA && <Insignia tono="azul">Sugerido por IA</Insignia>}
+            </div>
+          )}
+          {seUneAlNombre && <p className="mt-1 text-xs font-medium text-slate-700">Se une a «Nombre»</p>}
+          {sugerencia?.motivo && comoIA && <p className="mt-1 max-w-md text-xs text-slate-600">{sugerencia.motivo}</p>}
+        </>
+      ),
+    };
+  }
+
+  /** Revisión de una fila: insignia según su estado. */
+  function insigniaFila(f: FilaValidada) {
+    return f.errores.length > 0 ? <Insignia tono="rojo">Error</Insignia>
+      : f.duplicada ? <Insignia tono="ambar">Duplicada</Insignia>
+        : f.avisos.length > 0 ? <Insignia tono="ambar">Aviso</Insignia>
+          : <Insignia tono="verde">Correcta</Insignia>;
   }
 
   return (
@@ -592,7 +762,20 @@ function Asistente({ campana }: { campana: Campana }) {
                 {(ia.fase === "no_disponible" || ia.fase === "omitido") && ia.enviado && <LineaEnviado enviado={ia.enviado} />}
               </div>
             )}
-            <Tabla>
+            {/* Celular: una tarjeta por columna. Pantallas anchas: tabla. */}
+            <ul className="space-y-3 md:hidden">
+              {mapeoVisible.encabezados.map((titulo, i) => {
+                const c = columnaVista(titulo, i);
+                return (
+                  <li key={i} className="rounded-lg bg-white p-3 ring-1 ring-slate-200">
+                    <p className="font-medium text-slate-900">{nombreColumna(i)}</p>
+                    <p className="mt-0.5 truncate text-sm text-slate-600">Ejemplo: {c.ejemplo}</p>
+                    <div className="mt-2">{c.control}</div>
+                  </li>
+                );
+              })}
+            </ul>
+            <Tabla className="hidden md:block">
               <thead>
                 <tr>
                   <Th>Columna del archivo</Th>
@@ -602,33 +785,12 @@ function Asistente({ campana }: { campana: Campana }) {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {mapeoVisible.encabezados.map((titulo, i) => {
-                  const sensible = sensibles.has(i) || PROHIBIDOS.test(normalizar(titulo));
-                  const sugerencia = aplicado?.sugerencias[i] ?? null;
-                  const comoIA = !!aplicado && (columnas[i] ?? null) === (aplicado.mapeo.columnas[i] ?? null);
-                  const seUneAlNombre = !!compuestoActivo && compuestoActivo.indexOf(i) > 0 && !columnas[i];
+                  const c = columnaVista(titulo, i);
                   return (
                     <tr key={i}>
                       <Td className="font-medium">{nombreColumna(i)}</Td>
-                      <Td className="max-w-56 truncate text-slate-500">{sensible ? "•••" : ejemplo(i) || "—"}</Td>
-                      <Td>
-                        {sensible ? (
-                          <Insignia tono="rojo">Dato sensible: no se carga</Insignia>
-                        ) : (
-                          <div className="flex flex-wrap items-center gap-2">
-                            <Selector
-                              aria-label={`Campo para la columna ${nombreColumna(i)}`} className="min-w-52"
-                              value={columnas[i] ?? ""} onChange={(e) => cambiarColumna(i, e.target.value)}
-                            >
-                              <option value="">No cargar</option>
-                              {CAMPOS_BASE.map((c) => <option key={c.campo} value={c.campo}>{c.etiqueta}</option>)}
-                              {camposExtra.map((x) => <option key={x.clave} value={`extra:${x.clave}`}>Extra: {x.etiqueta}</option>)}
-                            </Selector>
-                            {sugerencia && comoIA && <Insignia tono="azul">Sugerido por IA</Insignia>}
-                          </div>
-                        )}
-                        {seUneAlNombre && <p className="mt-1 text-xs font-medium text-slate-700">Se une a «Nombre»</p>}
-                        {sugerencia?.motivo && <p className="mt-1 max-w-md text-xs text-slate-500">{sugerencia.motivo}</p>}
-                      </Td>
+                      <Td className="max-w-56 truncate text-slate-600">{c.ejemplo}</Td>
+                      <Td>{c.control}</Td>
                     </tr>
                   );
                 })}
@@ -652,7 +814,7 @@ function Asistente({ campana }: { campana: Campana }) {
 
         {mapeoVisible && validacion && !sinFilas && mapeoCompleto && (
           <Tarjeta titulo="3. Revisión">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <Indicador etiqueta="Filas válidas" valor={num(validacion.validas)} detalle="Se cargan" tono="verde" />
               <Indicador etiqueta="Con error" valor={num(validacion.conError)} detalle="No se cargan" tono={validacion.conError > 0 ? "rojo" : undefined} />
               <Indicador etiqueta="Duplicadas en el archivo" valor={num(validacion.duplicadas)} detalle="No se cargan" tono={validacion.duplicadas > 0 ? "ambar" : undefined} />
@@ -662,7 +824,29 @@ function Asistente({ campana }: { campana: Campana }) {
             <h3 className="mb-2 mt-5 text-sm font-semibold text-slate-900">
               Así se cargarán los datos (primeras {Math.min(FILAS_VISTA, validacion.filas.length)} filas)
             </h3>
-            <Tabla>
+            {/* Celular: una tarjeta por fila con «campo: valor». Pantallas anchas: tabla. */}
+            <ul className="space-y-3 md:hidden">
+              {validacion.filas.slice(0, FILAS_VISTA).map((f) => (
+                <li
+                  key={f.fila}
+                  className={cx("rounded-lg p-3 ring-1 ring-slate-200", f.errores.length > 0 || f.duplicada ? "bg-slate-50" : "bg-white")}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="tabular text-sm font-semibold text-slate-900">Fila {f.fila}</span>
+                    {insigniaFila(f)}
+                  </div>
+                  <dl className="mt-2 space-y-1 text-sm">
+                    {destinosVista.map((d) => (
+                      <div key={d} className="flex gap-2">
+                        <dt className="w-32 shrink-0 text-slate-600">{etiquetaDestino(d)}</dt>
+                        <dd className="min-w-0 break-words text-slate-900">{valorLimpio(f, d) || <span className="text-slate-500">—</span>}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </li>
+              ))}
+            </ul>
+            <Tabla className="hidden md:block">
               <thead>
                 <tr>
                   <Th>Fila</Th>
@@ -672,15 +856,10 @@ function Asistente({ campana }: { campana: Campana }) {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {validacion.filas.slice(0, FILAS_VISTA).map((f) => (
-                  <tr key={f.fila} className={f.errores.length > 0 || f.duplicada ? "bg-slate-50 text-slate-500" : undefined}>
+                  <tr key={f.fila} className={f.errores.length > 0 || f.duplicada ? "bg-slate-50 text-slate-600" : undefined}>
                     <Td className="tabular">{f.fila}</Td>
-                    {destinosVista.map((d) => <Td key={d} className="max-w-56 truncate">{valorLimpio(f, d) || <span className="text-slate-400">—</span>}</Td>)}
-                    <Td>
-                      {f.errores.length > 0 ? <Insignia tono="rojo">Error</Insignia>
-                        : f.duplicada ? <Insignia tono="ambar">Duplicada</Insignia>
-                          : f.avisos.length > 0 ? <Insignia tono="ambar">Aviso</Insignia>
-                            : <Insignia tono="verde">Correcta</Insignia>}
-                    </Td>
+                    {destinosVista.map((d) => <Td key={d} className="max-w-56 truncate">{valorLimpio(f, d) || <span className="text-slate-500">—</span>}</Td>)}
+                    <Td>{insigniaFila(f)}</Td>
                   </tr>
                 ))}
               </tbody>
@@ -719,14 +898,58 @@ function Asistente({ campana }: { campana: Campana }) {
             <p className="mt-2 text-sm text-slate-600">
               Cargar una base nunca borra el historial: los contactos que ya existen solo se actualizan y conservan sus llamadas.
             </p>
+            {(validacion.conError > 0 || validacion.duplicadas > 0) && validacion.validas > 0 && (
+              <p className="mt-2 text-sm text-slate-600">
+                No se cargan {num(validacion.conError + validacion.duplicadas)} filas (con error o duplicadas); quedarán anotadas en el historial de cargas.
+              </p>
+            )}
+            {errorPrevia && <Aviso tipo="error" className="mt-4">{errorPrevia}</Aviso>}
             {validacion.validas === 0 ? (
               <Aviso tipo="error" className="mt-4">No hay filas válidas para cargar. Corrija el archivo o las columnas.</Aviso>
             ) : (
-              <Boton tamano="lg" variante="exito" className="mt-4" onClick={iniciar}>
+              <Boton tamano="lg" variante="exito" className="mt-4 w-full sm:w-auto" cargando={consultandoPrevia} onClick={() => void iniciar()}>
                 Cargar {num(validacion.validas)} {validacion.validas === 1 ? "contacto" : "contactos"}
               </Boton>
             )}
           </Tarjeta>
+        )}
+
+        {previa && validacion && (
+          <Modal
+            abierto titulo="Cargar como base completa" onCerrar={() => setPrevia(null)}
+            pie={
+              <>
+                <Boton variante="secundario" onClick={() => setPrevia(null)}>Cancelar</Boton>
+                {previa.se_resolverian > 0 ? (
+                  <Boton variante="peligro" onClick={() => comenzar(filasAEnviar())}>
+                    Sí, marcar {num(previa.se_resolverian)} como {previa.se_resolverian === 1 ? "resuelto" : "resueltos"}
+                  </Boton>
+                ) : (
+                  <Boton variante="exito" onClick={() => comenzar(filasAEnviar())}>
+                    Cargar {num(validacion.validas)} {validacion.validas === 1 ? "contacto" : "contactos"}
+                  </Boton>
+                )}
+              </>
+            }
+          >
+            {previa.se_resolverian > 0 ? (
+              <p className="text-sm text-slate-800">
+                Se marcarán como resueltos <strong>{num(previa.se_resolverian)}</strong>{" "}
+                {previa.se_resolverian === 1 ? "caso pendiente que no viene" : "casos pendientes que no vienen"} en este archivo
+                (de {num(previa.pendientes)}).
+              </p>
+            ) : (
+              <p className="text-sm text-slate-800">
+                {previa.pendientes === 0
+                  ? "La campaña no tiene casos pendientes: ninguno se marcará como resuelto."
+                  : `Los ${num(previa.pendientes)} casos pendientes vienen en este archivo: ninguno se marcará como resuelto.`}
+              </p>
+            )}
+            <p className="mt-2 text-sm text-slate-600">
+              No se borra nada: los casos resueltos conservan su historial de llamadas y vuelven a quedar pendientes si llegan en una
+              base futura.
+            </p>
+          </Modal>
         )}
       </div>
     </>

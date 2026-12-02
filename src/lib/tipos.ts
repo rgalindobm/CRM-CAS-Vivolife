@@ -215,6 +215,8 @@ export interface Carga {
   duplicados: number;
   invalidos: number;
   resueltos: number;
+  /** Contactos que están en una campaña que quien cargó no administra (migración 15). */
+  bloqueados?: number;
   iniciado_en: string;
   finalizado_en: string | null;
 }
@@ -227,6 +229,26 @@ export interface ResumenCarga {
   duplicados: number;
   invalidos: number;
   resueltos?: number;
+  /** Contactos que están en una campaña que quien carga no administra: no se cargaron. */
+  bloqueados?: number;
+}
+
+/** Respuesta de crm_carga_lote. */
+export interface ResultadoLoteCarga {
+  nuevos: number;
+  actualizados: number;
+  reactivados: number;
+  duplicados: number;
+  invalidos: number;
+  bloqueados?: number;
+  /** ID de suscripción (o teléfono) de los bloqueados de este lote; máximo 200. */
+  bloqueados_ids?: string[];
+}
+
+/** Respuesta de crm_carga_previa: casos pendientes y cuántos se resolverían con una base completa. */
+export interface PreviaCarga {
+  pendientes: number;
+  se_resolverian: number;
 }
 
 export interface Auditoria {
@@ -290,9 +312,15 @@ export interface DashboardPeriodo {
   casos_gestionados: number;
   casos_contactados: number;
   gestiones_sin_contacto: number;
+  /** Casos distintos con al menos una gestión «Compromiso» en el rango. */
   compromisos_generados: number;
+  /** Número de gestiones «Compromiso» (puede ser mayor que los casos). */
+  gestiones_compromiso?: number;
   monto_comprometido: number;
+  /** Casos distintos con al menos una gestión «Pagó o renovó» en el rango. */
   recuperaciones: number;
+  /** Número de gestiones «Pagó o renovó» (puede ser mayor que los casos). */
+  gestiones_exito?: number;
   metodos_actualizados: number;
   monto_recuperado: number;
   no_interesados: number;

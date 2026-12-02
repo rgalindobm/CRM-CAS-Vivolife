@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { archivarCampana } from "@/components/admin/ArchivarCampana";
+import { AvisoRestaurada, archivarCampana, mensajeRestaurada } from "@/components/admin/ArchivarCampana";
 import type { CampanaArchivable } from "@/components/admin/tiposArchivado";
 import { InterruptorArchivados, useVerArchivados } from "@/components/admin/verArchivados";
 import { ordenarCampanas, rangoFechas } from "@/components/campanas/datos";
@@ -37,7 +37,7 @@ function Numero({ etiqueta, valor }: { etiqueta: string; valor: string }) {
 }
 
 function TarjetaCampana({ campana, esAsesor, mia, misCargando, alRestaurar }: {
-  campana: Campana; esAsesor: boolean; mia: MiCampana | undefined; misCargando: boolean; alRestaurar?: () => void;
+  campana: Campana; esAsesor: boolean; mia: MiCampana | undefined; misCargando: boolean; alRestaurar?: (c: Campana) => void;
 }) {
   const { perfil, esAdmin } = usePerfil();
   const avisar = useAvisar();
@@ -62,9 +62,9 @@ function TarjetaCampana({ campana, esAsesor, mia, misCargando, alRestaurar }: {
     const e = await archivarCampana(campana.id, false);
     setRestaurando(false);
     if (e) return avisar(e, "error");
-    avisar(`«${campana.nombre}» se restauró`, "exito");
+    avisar(`«${campana.nombre}»: ${mensajeRestaurada(campana.estado)}`, "exito");
     void recargarMisCampanas(perfil.id);
-    alRestaurar?.();
+    alRestaurar?.(campana);
   }
 
   return (
@@ -85,7 +85,7 @@ function TarjetaCampana({ campana, esAsesor, mia, misCargando, alRestaurar }: {
           {mia?.en_equipo && !esAsesor && <Insignia tono="morado">En mi equipo</Insignia>}
         </div>
         <h2 className="mt-2 text-lg font-semibold leading-snug text-slate-900">{campana.nombre}</h2>
-        <p className="mt-1 text-sm text-slate-500">{rangoFechas(campana.fecha_inicio, campana.fecha_fin)}</p>
+        <p className="mt-1 text-sm text-slate-600">{rangoFechas(campana.fecha_inicio, campana.fecha_fin)}</p>
         {verPendientes && (
           <p className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-1.5 text-sm font-semibold text-blue-800 ring-1 ring-inset ring-blue-200">
             Mis pendientes: <span className="tabular">{misPendientes}</span>
@@ -109,7 +109,7 @@ function TarjetaCampana({ campana, esAsesor, mia, misCargando, alRestaurar }: {
 }
 
 function Rejilla({ campanas, esAsesor, mis, misCargando, alRestaurar }: {
-  campanas: Campana[]; esAsesor: boolean; mis: MiCampana[] | undefined; misCargando: boolean; alRestaurar?: () => void;
+  campanas: Campana[]; esAsesor: boolean; mis: MiCampana[] | undefined; misCargando: boolean; alRestaurar?: (c: Campana) => void;
 }) {
   const porId = new Map((mis ?? []).map((c) => [c.id, c]));
   return (
@@ -183,6 +183,12 @@ function VistaAdmin({ campanas, mis, misCargando, misError, alRestaurar }: {
   const [elegida, setElegida] = useState<Vista | null>(null);
   const [texto, setTexto] = useState("");
   const [filtroEstado, setFiltroEstado] = useState<FiltroEstado>("sin_cerradas");
+  const [restaurada, setRestaurada] = useState<Campana | null>(null);
+
+  function alRestaurarCampana(c: Campana) {
+    setRestaurada(c);
+    alRestaurar();
+  }
 
   if (misCargando && !misError) return <Cargando texto="Cargando campañas…" />;
 
@@ -190,16 +196,15 @@ function VistaAdmin({ campanas, mis, misCargando, misError, alRestaurar }: {
   // Por defecto: "Mis campañas" si está en algún equipo; si no, "Todas".
   const vista: Vista = elegida ?? (mias.size > 0 ? "mias" : "todas");
   const buscado = plano(texto);
-  // Las archivadas solo llegan con «Mostrar archivados»; entonces se ven siempre (la búsqueda sí las filtra).
-  const pasaFiltros = (c: Campana) =>
-    (c.archivada ||
-      filtroEstado === "todas" ||
-      (filtroEstado === "sin_cerradas" ? c.estado !== "cerrada" : c.estado === filtroEstado)) &&
-    (!buscado || plano(c.nombre).includes(buscado));
-  const filtradas = campanas.filter(pasaFiltros);
+  // Las archivadas solo llegan con «Mostrar archivados» y se muestran aparte, debajo de la lista
+  // (casi todas quedan «cerradas» al archivarse: el filtro de estado las escondería). La búsqueda sí las filtra.
+  const pasaBusqueda = (c: Campana) => !buscado || plano(c.nombre).includes(buscado);
+  const pasaEstado = (c: Campana) =>
+    filtroEstado === "todas" || (filtroEstado === "sin_cerradas" ? c.estado !== "cerrada" : c.estado === filtroEstado);
+  const filtradas = campanas.filter((c) => !c.archivada && pasaEstado(c) && pasaBusqueda(c));
   const propias = filtradas.filter((c) => mias.has(c.id));
-  const archivadas = filtradas.filter((c) => c.archivada);
-  const lista = vista === "mias" ? [...propias, ...archivadas.filter((c) => !mias.has(c.id))] : filtradas;
+  const archivadas = campanas.filter((c) => c.archivada && pasaBusqueda(c));
+  const lista = vista === "mias" ? propias : filtradas;
   const hayFiltros = buscado !== "" || filtroEstado !== "sin_cerradas";
 
   function limpiar() {
@@ -233,24 +238,38 @@ function VistaAdmin({ campanas, mis, misCargando, misError, alRestaurar }: {
       </div>
       {verArchivados && (
         <Aviso tipo="alerta" className="mb-4">
-          Está viendo también las campañas archivadas ({archivadas.length}). Use «Restaurar» para devolverlas a la lista.
+          Las campañas archivadas ({archivadas.length}) se muestran aparte, al final de la página. Use «Restaurar» para devolverlas a la lista.
         </Aviso>
       )}
+      {restaurada && <AvisoRestaurada campana={restaurada} onCerrar={() => setRestaurada(null)} />}
 
       {misError && vista === "mias" && <Aviso tipo="error" className="mb-4">No se pudieron cargar sus campañas: {misError}</Aviso>}
 
       {lista.length === 0 ? (
-        vista === "mias" && !hayFiltros ? (
+        vista === "mias" && !hayFiltros && mias.size === 0 ? (
           <Vacio titulo="No está en el equipo de ninguna campaña">
             Como administrador ve todas en la pestaña «Todas». Agréguese al equipo de una campaña si también va a trabajarla.
           </Vacio>
         ) : (
           <Vacio titulo="Ninguna campaña coincide">
-            {hayFiltros ? "Cambie la búsqueda o el filtro de estado." : "No hay campañas para mostrar."}
+            {hayFiltros
+              ? "Cambie la búsqueda o el filtro de estado."
+              : "No hay campañas abiertas. Elija «Todas, incluso cerradas» en Estado para ver las cerradas."}
           </Vacio>
         )
       ) : (
-        <Rejilla campanas={lista} esAsesor={false} mis={mis} misCargando={misCargando} alRestaurar={alRestaurar} />
+        <Rejilla campanas={lista} esAsesor={false} mis={mis} misCargando={misCargando} />
+      )}
+
+      {verArchivados && (
+        <section className="mt-8" aria-labelledby="titulo-archivadas">
+          <h2 id="titulo-archivadas" className="mb-3 text-base font-semibold text-slate-900">Archivadas ({archivadas.length})</h2>
+          {archivadas.length === 0 ? (
+            <p className="text-sm text-slate-600">{buscado ? "Ninguna campaña archivada coincide con la búsqueda." : "No hay campañas archivadas."}</p>
+          ) : (
+            <Rejilla campanas={archivadas} esAsesor={false} mis={mis} misCargando={misCargando} alRestaurar={alRestaurarCampana} />
+          )}
+        </section>
       )}
     </>
   );

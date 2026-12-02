@@ -2,9 +2,9 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
-import { BotonArchivarCampana } from "@/components/admin/ArchivarCampana";
+import { AvisoRestaurada, BotonArchivarCampana } from "@/components/admin/ArchivarCampana";
 import type { CampanaArchivable } from "@/components/admin/tiposArchivado";
-import { useVerArchivados } from "@/components/admin/verArchivados";
+import { InterruptorArchivados, useVerArchivados } from "@/components/admin/verArchivados";
 import { AsignacionCampana } from "@/components/campanas/AsignacionCampana";
 import { CargasCampana } from "@/components/campanas/CargasCampana";
 import { ContactosCampana } from "@/components/campanas/ContactosCampana";
@@ -38,6 +38,8 @@ export default function PaginaCampana() {
   const verArchivados = useVerArchivados();
   const hash = useSyncExternalStore(suscribirHash, leerHash, sinHash);
   const [elegida, setElegida] = useState<Pestana | null>(null);
+  /** Tras restaurar, el aviso con el estado en que quedó y el enlace a Editar. */
+  const [restaurada, setRestaurada] = useState<string | null>(null);
 
   const { datos, cargando, error, recargar } = useDatos(async () => {
     const campana = await leerCampana(id);
@@ -71,11 +73,28 @@ export default function PaginaCampana() {
   }
   if (cargando && !deEstaCampana) return <Cargando texto="Cargando campaña…" />;
   if (!datos) {
+    // El administrador ve todas las campañas: si no la encuentra, lo más probable es que esté archivada.
+    if (esAdmin && !verArchivados) {
+      return (
+        <>
+          <Encabezado titulo="Campaña no encontrada" />
+          <Vacio titulo="No se encontró la campaña">
+            <p>Si fue archivada, encienda «Mostrar archivados» para verla o restaurarla.</p>
+            <div className="mt-3 flex flex-col items-center gap-3">
+              <InterruptorArchivados />
+              <Boton variante="secundario" onClick={() => router.push("/campanas")}>Ir a Campañas</Boton>
+            </div>
+          </Vacio>
+        </>
+      );
+    }
     return (
       <>
         <Encabezado titulo="Campaña no encontrada" />
-        <Vacio titulo="Esta campaña no existe o no está asignada a usted">
-          <Boton variante="secundario" className="mt-3" onClick={() => router.push("/campanas")}>Ir a Mis campañas</Boton>
+        <Vacio titulo={esAdmin ? "Esta campaña no existe" : "Esta campaña no existe o no está asignada a usted"}>
+          <Boton variante="secundario" className="mt-3" onClick={() => router.push("/campanas")}>
+            {esAdmin ? "Ir a Campañas" : "Ir a Mis campañas"}
+          </Boton>
         </Vacio>
       </>
     );
@@ -111,7 +130,7 @@ export default function PaginaCampana() {
           </span>
         }
       >
-        {gestiona && <Boton onClick={() => router.push(`/campanas/${campana.id}/cargar`)}>Cargar base</Boton>}
+        {gestiona && !campana.archivada && <Boton onClick={() => router.push(`/campanas/${campana.id}/cargar`)}>Cargar base</Boton>}
         {gestiona && <Boton variante="secundario" onClick={() => router.push(`/reportes?campana=${campana.id}`)}>Reporte</Boton>}
         {esAdmin && <Boton variante="secundario" onClick={() => router.push(`/campanas/${campana.id}/editar`)}>Editar</Boton>}
         {esAdmin && (
@@ -119,6 +138,7 @@ export default function PaginaCampana() {
             campana={campana}
             onHecho={(archivada) => {
               void recargarMisCampanas(perfil.id);
+              setRestaurada(archivada ? null : campana.id);
               // Sin «Mostrar archivados» la campaña archivada ya no se ve: se vuelve a la lista.
               if (archivada && !verArchivados) router.push("/campanas");
               else recargar();
@@ -128,18 +148,23 @@ export default function PaginaCampana() {
       </Encabezado>
 
       {error && <Aviso tipo="error" className="mb-4">{error}</Aviso>}
+      {restaurada === campana.id && !campana.archivada && (
+        <AvisoRestaurada campana={campana} onCerrar={() => setRestaurada(null)} />
+      )}
 
       <Pestanas opciones={opciones} valor={pestana} onCambio={setElegida} className="mb-5" />
 
       {/* Sin permiso de gestión, el tablero y los contactos se muestran como los ve un asesor (solo lo suyo). */}
       <ProveedorPerfil perfil={gestiona || perfil.rol === "asesor" ? perfil : { ...perfil, rol: "asesor" }}>
         {pestana === "dashboard" && <DashboardCampana campanaId={campana.id} />}
-        {pestana === "contactos" && <ContactosCampana campanaId={campana.id} usuarios={usuarios} alCambiar={recargar} />}
+        {pestana === "contactos" && (
+          <ContactosCampana campanaId={campana.id} usuarios={usuarios} equipo={equipo.map((u) => u.id)} alCambiar={recargar} />
+        )}
       </ProveedorPerfil>
       {pestana === "asignacion" && (
         <AsignacionCampana campanaId={campana.id} usuarios={usuarios} equipo={equipo.map((u) => u.id)} alCambiar={recargar} />
       )}
-      {pestana === "cargas" && <CargasCampana campanaId={campana.id} usuarios={usuarios} />}
+      {pestana === "cargas" && <CargasCampana campanaId={campana.id} usuarios={usuarios} archivada={Boolean(campana.archivada)} />}
       {pestana === "cupones" && <CuponesCampana campanaId={campana.id} />}
       {pestana === "refuerzos" && <RefuerzosCampana campanaId={campana.id} />}
       {pestana === "guion" && <GuionCampana campana={campana} equipo={equipo} />}

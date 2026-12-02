@@ -146,7 +146,7 @@ export function RefuerzosCampana({ campanaId }: { campanaId: string }) {
                     <Td>
                       <Insignia tono={f.origen === "excel" ? "azul" : "gris"}>{f.origen === "excel" ? "Excel" : "A mano"}</Insignia>
                     </Td>
-                    <Td className="max-w-xs text-slate-600">{f.nota ?? <span className="text-slate-400">—</span>}</Td>
+                    <Td className="max-w-xs text-slate-600">{f.nota ?? <span className="text-slate-500">—</span>}</Td>
                     {esGestor && (
                       <Td className="text-right">
                         <Boton variante="fantasma" tamano="sm" className="text-red-700 hover:bg-red-50" onClick={() => setAEliminar({ refuerzo: f, nombre })}>
