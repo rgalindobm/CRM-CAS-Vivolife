@@ -77,6 +77,13 @@ Deno.serve(async (req: Request) => {
   }
 
   // 3. Asegura la cuenta de acceso y genera el enlace de un solo uso.
+  // Si ya hay una cuenta SIN confirmar con ese correo (alguien pudo registrarla de antemano con su propia
+  // contraseña), se borra y se crea limpia: solo vale una cuenta creada por el administrador.
+  const existente = await admin.rpc("crm_cuenta_sin_confirmar", { p_email: destino.email });
+  if (existente.data) {
+    const borrada = await admin.auth.admin.deleteUser(existente.data as string);
+    if (borrada.error) return responder({ error: "No se pudo preparar la cuenta de acceso" }, 500);
+  }
   const creado = await admin.auth.admin.createUser({ email: destino.email, email_confirm: true });
   if (creado.error && !/already|registered|exists/i.test(creado.error.message)) {
     return responder({ error: "No se pudo preparar la cuenta de acceso" }, 500);

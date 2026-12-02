@@ -13,7 +13,7 @@ CRM web del contact center (CAS) de Blue Medical para las campañas de Vivolife.
 | `NEXT_PUBLIC_SUPABASE_URL` | `https://gcgxarlzzcemjpjqopyk.supabase.co` |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | publishable key del proyecto (`sb_publishable_…`) |
 
-Están en `.env.example`. En Vercel van en Settings → Environment Variables. No se usa `service_role`; si algún día hiciera falta, va solo en Vercel/Supabase, nunca en el repositorio.
+Están en `.env.example`. En Vercel van en Settings → Environment Variables. La app web (navegador) no usa ninguna llave secreta. Las funciones de Supabase usan `service_role`, que la pone Supabase dentro de la función y nunca sale de ahí: no va en el repositorio, ni en Vercel, ni en el navegador.
 
 ## Correr en local
 
@@ -78,6 +78,12 @@ Producción se despliega desde la rama `main`.
 Se hace cumplir en la base de datos (RLS y funciones, migración `crm_09`), no solo en pantalla. Los casos nunca se editan directo: solo por las funciones del CRM. Prueba automática: `scripts/prueba-permisos.mjs` (39 reglas).
 
 **Para que un supervisor o asesor vea una campaña, el administrador debe agregarlo al equipo** (Campañas → Editar → Equipo).
+
+## Pruebas de seguridad
+
+`scripts/prueba-seguridad.mjs` prueba contra el proyecto real, con usuarios y contactos de PRUEBA (secciones `sin-sesion`, `asesor`, `importacion`, `registro`). Cubre: sin sesión no se lee ni se escribe nada; un asesor no ve ni toca casos de otro; no exporta, no importa, no ve usuarios ni cambia roles; cupones y reportes acotados; las cargas no resuelven ni pisan casos de otras campañas; el dominio `@mibluemedical.com` se hace cumplir en el servidor; no hay llaves secretas en el repositorio ni en el navegador; todas las tablas tienen RLS. Limpieza: `scripts/prueba-seguridad-limpiar.sql`.
+
+**Configuración pendiente en el panel de Supabase** (no se puede hacer desde el código): Authentication → Sign In / Providers → desactivar **"Allow new users to sign up"**. Las cuentas las crea la función `crm-generar-acceso`; con el registro público abierto cualquiera puede crear cuentas sin confirmar con un correo @mibluemedical.com (no pueden ver datos, pero ensucian la lista de usuarios de Auth). Mientras tanto, la migración 13 borra cualquier contraseña puesta de antemano cuando la cuenta se confirma.
 
 ## Reasignar, archivar y datos de prueba
 
