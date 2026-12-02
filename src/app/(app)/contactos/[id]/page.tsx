@@ -15,7 +15,7 @@ import { UltimaGestion } from "@/components/asesor/UltimaGestion";
 import { useBloqueo } from "@/components/asesor/useBloqueo";
 import { ESTADOS_FINALES, datosDe, esUuid, hora } from "@/components/asesor/util";
 import type { ResultadoLlamada } from "@/components/asesor/util";
-import { Aviso, Boton, Cargando, Encabezado, Insignia, Tarjeta, Vacio, useAvisar } from "@/components/ui";
+import { Aviso, Boton, Cargando, Encabezado, Insignia, Modal, Tarjeta, Vacio, useAvisar } from "@/components/ui";
 import { useDatos } from "@/lib/datos";
 import { ESTADOS_ACTIVOS, ESTADOS_CAMPANA, ESTADOS_CASO, TIPOS_CAMPANA, fecha, fechaHora, hoyGT } from "@/lib/formato";
 import { usePerfil } from "@/lib/perfil";
@@ -99,18 +99,23 @@ export default function PaginaFicha() {
 }
 
 function Ficha({ id }: { id: string }) {
-  const { esGestor, esAdmin } = usePerfil();
+  const { perfil, esGestor, esAdmin } = usePerfil();
   const avisar = useAvisar();
   const { datos, cargando, error, recargar } = useDatos(() => cargarFicha(id), [id]);
   const caso = datos?.caso ?? null;
   const activo = !!caso && ESTADOS_ACTIVOS.includes(caso.estado);
-  const { bloqueo, liberar, reintentar } = useBloqueo(id, activo);
+  // Supervisor o administrador que no es el asesor asignado: abre la ficha en modo lectura y
+  // toma el bloqueo solo al empezar a registrar (al elegir un resultado), para no frenar al asesor.
+  const lectura = esGestor && !!caso && caso.asesor_id !== perfil.id;
+  const { bloqueo, liberar, reintentar, solicitar } = useBloqueo(id, activo, !lectura);
 
   const [version, setVersion] = useState(0);
   const [guardada, setGuardada] = useState<Categoria | null>(null);
   const [codigoCupon, setCodigoCupon] = useState<string | null>(null);
   const [asignando, setAsignando] = useState(false);
+  const [errorCupon, setErrorCupon] = useState<string | null>(null);
   const [accion, setAccion] = useState<"reabrir" | "quitar" | null>(null);
+  const [confirmar, setConfirmar] = useState<"reabrir" | "quitar" | null>(null);
 
   if (datos === undefined) {
     if (!error) return <Cargando texto="Abriendo ficha…" />;
@@ -125,7 +130,7 @@ function Ficha({ id }: { id: string }) {
     return (
       <Vacio titulo="Contacto no encontrado o no asignado a usted">
         <p>Es posible que lo hayan reasignado a otro asesor.</p>
-        <div className="mt-4 flex justify-center gap-2">
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
           <EnlaceBoton href="/">Volver a mi cola</EnlaceBoton>
           <EnlaceBoton href="/contactos" variante="secundario">Ver contactos</EnlaceBoton>
         </div>
@@ -141,6 +146,7 @@ function Ficha({ id }: { id: string }) {
   const intento = caso.intentos + 1;
   const codigo = cupon?.codigo ?? codigoCupon;
   const usaCupones = !!campana?.usa_cupones;
+  const puedeAsignarCupon = caso.estado === "recuperado" && bloqueo.fase !== "ajeno";
   // Última gestión de este contacto en ESTA campaña (las gestiones vienen de la más reciente a la más antigua).
   const ultimaGestion = datos.gestiones.find((g) => g.campana_contacto_id === caso.id) ?? null;
 
@@ -153,11 +159,14 @@ function Ficha({ id }: { id: string }) {
   }
 
   async function asignarCupon() {
+    setErrorCupon(null);
     setAsignando(true);
     const { data, error: e } = await supabase().rpc("crm_asignar_cupon", { p_caso: id });
     setAsignando(false);
     if (e) {
-      avisar(mensajeError(e), "error");
+      const m = mensajeError(e);
+      setErrorCupon(m);
+      avisar(m, "error");
       return;
     }
     const r = data as { codigo: string; estado: EstadoCupon; nuevo: boolean };
@@ -167,7 +176,7 @@ function Ficha({ id }: { id: string }) {
   }
 
   async function reabrir() {
-    if (!window.confirm("¿Reabrir este caso? Volverá a la cola para llamarlo de nuevo.")) return;
+    setConfirmar(null);
     setAccion("reabrir");
     const { error: e } = await supabase().rpc("crm_reabrir_caso", { p_caso: id });
     setAccion(null);
@@ -182,7 +191,7 @@ function Ficha({ id }: { id: string }) {
 
   async function quitarNoContactar() {
     if (!caso) return;
-    if (!window.confirm("¿Quitar la marca «No contactar»? El contacto volverá a las colas de sus campañas.")) return;
+    setConfirmar(null);
     setAccion("quitar");
     const { error: e } = await supabase().rpc("crm_quitar_no_contactar", { p_contacto: caso.contacto_id });
     setAccion(null);
@@ -207,12 +216,12 @@ function Ficha({ id }: { id: string }) {
         }
       >
         {esGestor && esFinal && !noContactar && (
-          <Boton variante="secundario" className="min-h-11" onClick={reabrir} cargando={accion === "reabrir"} disabled={accion !== null}>
+          <Boton variante="secundario" className="min-h-11" onClick={() => setConfirmar("reabrir")} cargando={accion === "reabrir"} disabled={accion !== null}>
             Reabrir caso
           </Boton>
         )}
         {esAdmin && noContactar && (
-          <Boton variante="peligro" className="min-h-11" onClick={quitarNoContactar} cargando={accion === "quitar"} disabled={accion !== null}>
+          <Boton variante="peligro" className="min-h-11" onClick={() => setConfirmar("quitar")} cargando={accion === "quitar"} disabled={accion !== null}>
             Quitar No contactar
           </Boton>
         )}
@@ -231,17 +240,23 @@ function Ficha({ id }: { id: string }) {
         </Aviso>
       )}
 
-      <UltimaGestion gestion={ultimaGestion} nombres={datos.nombres} />
+      {/*
+        Celular y tablet (una columna): datos con el teléfono, registro de la llamada, última gestión y el resto.
+        Así «Registrar llamada» se ve sin desplazarse. Pantallas anchas: registro a la derecha, siempre a la vista.
+      */}
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_26rem] lg:grid-rows-[auto_auto_1fr] xl:grid-cols-[minmax(0,1fr)_29rem]">
+        {/* Izquierda, arriba: última gestión */}
+        <div className="order-3 min-w-0 lg:order-none lg:col-start-1 lg:row-start-1">
+          <UltimaGestion gestion={ultimaGestion} nombres={datos.nombres} />
+        </div>
 
-      {/* Celular: una sola columna en este orden (datos, registro de llamada, cupón, guion, historial). */}
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_26rem] lg:grid-rows-[auto_1fr] xl:grid-cols-[minmax(0,1fr)_29rem]">
-        {/* Izquierda, arriba: datos del contacto */}
-        <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+        {/* Izquierda: datos del contacto (en celular, primero: el teléfono) */}
+        <div className="order-1 min-w-0 lg:order-none lg:col-start-1 lg:row-start-2">
           <DatosContacto caso={caso} campana={campana} hoy={datos.hoy} mostrarAsesor={esGestor} onCambio={recargar} />
         </div>
 
         {/* Derecha: registro de la llamada, siempre a la vista */}
-        <div className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <div className="order-2 min-w-0 lg:order-none lg:col-start-2 lg:row-span-3 lg:row-start-1">
           <div className="lg:sticky lg:top-4 lg:-m-1 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:p-1">
             <Tarjeta
               titulo="Registrar llamada"
@@ -258,16 +273,30 @@ function Ficha({ id }: { id: string }) {
                     {!guardada && " Registre otra gestión solo si hubo una nueva llamada."}
                   </Aviso>
                 )}
+                {lectura && activo && !guardada && !noContactar && bloqueo.fase === "ninguno" && (
+                  <Aviso tipo="info">
+                    {caso.asesor_id
+                      ? <>Está revisando un contacto de <strong>{caso.asesor ?? "otro asesor"}</strong>. Mientras solo mire la ficha, el asesor puede seguir gestionándolo.</>
+                      : <>Está revisando un contacto sin asignar.</>}
+                    {" "}El contacto se bloqueará para usted solo cuando elija un resultado.
+                  </Aviso>
+                )}
                 {bloqueadoPorOtro && bloqueo.fase === "ajeno" && (
                   <Aviso tipo="alerta">
                     <p>
                       Lo está gestionando <strong>{bloqueo.tomadoPor ?? "otro usuario"}</strong>
                       {bloqueo.hasta ? ` hasta las ${hora(bloqueo.hasta)}` : ""}. No puede registrar la llamada por ahora.
+                      {" "}Si esa persona ya cerró la ficha, pulse «Reintentar».
                     </p>
                     <Boton variante="secundario" tamano="sm" className="mt-2" onClick={reintentar}>Reintentar</Boton>
                   </Aviso>
                 )}
-                {activo && bloqueo.fase === "error" && <Aviso tipo="error">{bloqueo.mensaje}</Aviso>}
+                {activo && bloqueo.fase === "error" && (
+                  <Aviso tipo="error">
+                    <p>{bloqueo.mensaje}</p>
+                    <Boton variante="secundario" tamano="sm" className="mt-2" onClick={reintentar}>Reintentar</Boton>
+                  </Aviso>
+                )}
 
                 {guardada ? (
                   <div role="status" className="rounded-lg bg-emerald-50 p-4 ring-1 ring-inset ring-emerald-200">
@@ -287,9 +316,13 @@ function Ficha({ id }: { id: string }) {
                       ) : (
                         <div className="mt-3">
                           <p className="text-sm text-emerald-900">El cliente pagó o renovó: entréguele su cupón.</p>
-                          <Boton variante="exito" tamano="lg" className="mt-2 w-full" onClick={asignarCupon} cargando={asignando} disabled={cargando}>
+                          <Boton
+                            variante="exito" tamano="lg" className="mt-2 w-full" onClick={asignarCupon} cargando={asignando}
+                            disabled={cargando || !puedeAsignarCupon}
+                          >
                             Asignar cupón
                           </Boton>
+                          {errorCupon && <Aviso tipo="error" className="mt-2">{errorCupon}</Aviso>}
                         </div>
                       )
                     )}
@@ -310,6 +343,7 @@ function Ficha({ id }: { id: string }) {
                     resultados={datos.resultados}
                     motivos={datos.motivos}
                     deshabilitado={bloqueadoPorOtro}
+                    onEmpezar={solicitar}
                     onGuardada={alGuardar}
                   />
                 )}
@@ -319,21 +353,24 @@ function Ficha({ id }: { id: string }) {
         </div>
 
         {/* Izquierda, abajo: cupón, refuerzos, guion (colapsable), otras campañas e historial */}
-        <div className="min-w-0 space-y-5 lg:col-start-1 lg:row-start-2">
+        <div className="order-4 min-w-0 space-y-5 lg:order-none lg:col-start-1 lg:row-start-3">
           {usaCupones && (
-            <CuponCaso cupon={cupon} codigoNuevo={codigoCupon} asignando={asignando} puedeAsignar={!cargando} onAsignar={asignarCupon} />
+            <CuponCaso
+              cupon={cupon} codigoNuevo={codigoCupon} estadoCaso={caso.estado} bloqueadoPorOtro={bloqueo.fase === "ajeno"}
+              asignando={asignando} cargando={cargando} error={errorCupon} onAsignar={asignarCupon}
+            />
           )}
 
           {campana?.usa_refuerzo_whatsapp && (
             <Tarjeta titulo="Refuerzos de WhatsApp">
               {refuerzos.length === 0 ? (
-                <p className="text-sm text-slate-500">Vivolife todavía no le ha enviado WhatsApp en esta campaña.</p>
+                <p className="text-sm text-slate-600">Vivolife todavía no le ha enviado WhatsApp en esta campaña.</p>
               ) : (
                 <ul className="space-y-1.5 text-sm text-slate-800">
                   {refuerzos.map((r) => (
                     <li key={r.id}>
                       Vivolife envió WhatsApp el <strong className="tabular">{fecha(r.fecha_envio)}</strong>
-                      {r.nota && <span className="text-slate-500"> — {r.nota}</span>}
+                      {r.nota && <span className="text-slate-600"> — {r.nota}</span>}
                     </li>
                   ))}
                 </ul>
@@ -348,9 +385,9 @@ function Ficha({ id }: { id: string }) {
               <ul className="divide-y divide-slate-100">
                 {otros.map((o) => (
                   <li key={o.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 first:pt-0 last:pb-0">
-                    <Link href={`/contactos/${o.id}`} className="font-semibold text-blue-700 hover:underline">{o.campana}</Link>
+                    <Link href={`/contactos/${o.id}`} className="inline-flex min-h-11 items-center font-semibold text-blue-700 hover:underline">{o.campana}</Link>
                     <Insignia tono={ESTADOS_CASO[o.estado].tono}>{ESTADOS_CASO[o.estado].etiqueta}</Insignia>
-                    <span className="tabular text-xs text-slate-500">
+                    <span className="tabular text-xs text-slate-600">
                       Intentos {o.intentos}/{o.max_intentos}
                       {o.ultimo_resultado && ` · ${o.ultimo_resultado}`}
                       {o.asesor && ` · ${o.asesor}`}
@@ -364,6 +401,39 @@ function Ficha({ id }: { id: string }) {
           <HistorialGestiones gestiones={datos.gestiones} nombres={datos.nombres} casoId={caso.id} />
         </div>
       </div>
+
+      <Modal
+        abierto={confirmar === "reabrir"}
+        titulo="¿Reabrir este caso?"
+        onCerrar={() => setConfirmar(null)}
+        pie={
+          <>
+            <Boton variante="secundario" className="min-h-11" onClick={() => setConfirmar(null)}>Cancelar</Boton>
+            <Boton className="min-h-11" onClick={reabrir}>Sí, reabrir</Boton>
+          </>
+        }
+      >
+        <p className="text-sm text-slate-800">
+          <strong>{caso.nombre}</strong> pasará de «{estado.etiqueta}» a la cola de {caso.asesor ?? "su asesor"} para llamarlo de nuevo.
+        </p>
+      </Modal>
+
+      <Modal
+        abierto={confirmar === "quitar"}
+        titulo="¿Quitar «No contactar»?"
+        onCerrar={() => setConfirmar(null)}
+        pie={
+          <>
+            <Boton variante="secundario" className="min-h-11" onClick={() => setConfirmar(null)}>Cancelar</Boton>
+            <Boton variante="peligro" className="min-h-11" onClick={quitarNoContactar}>Sí, quitar la marca</Boton>
+          </>
+        }
+      >
+        <p className="text-sm text-slate-800">
+          <strong>{caso.nombre}</strong> volverá a las colas de todas sus campañas y los asesores podrán llamarlo otra vez.
+          Hágalo solo si el cliente lo pidió.
+        </p>
+      </Modal>
     </>
   );
 }

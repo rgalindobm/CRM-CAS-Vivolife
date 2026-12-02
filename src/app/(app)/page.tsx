@@ -91,17 +91,30 @@ interface Siguiente {
 type FilaSiguiente = Pick<Caso, "id" | "nombre" | "campana" | "proximo_contacto_en" | "compromiso_fecha">;
 
 /**
+ * Orden de la cola, igual que el servidor (`crm_tomar_siguiente`): dentro de cada grupo, próximo contacto,
+ * luego vencimiento del contacto y luego ID de suscripción (el `id` solo desempata).
+ * `vencimiento` e `id_suscripcion` son columnas de la vista `crm_v_casos`, así que PostgREST ordena en el servidor
+ * y la paginación respeta el orden.
+ */
+function ordenCola<T extends { order: (columna: string, o?: { ascending?: boolean; nullsFirst?: boolean }) => T }>(
+  consulta: T, primero: "proximo_contacto_en" | "compromiso_fecha",
+): T {
+  return consulta
+    .order(primero, { ascending: true, nullsFirst: primero === "proximo_contacto_en" })
+    .order("vencimiento", { ascending: true, nullsFirst: false })
+    .order("id_suscripcion", { ascending: true, nullsFirst: false })
+    .order("id");
+}
+
+/**
  * El primero de la cola: vencidos (el más atrasado), luego compromisos vencidos o de hoy, luego nuevos.
  * Son tres consultas de una sola fila, en paralelo.
  */
 async function primeroDeCola(filtro: Filtro, ahora: string, hoy: string): Promise<Siguiente | null> {
   const [vencido, compromiso, nuevo] = await Promise.all([
-    consultaCola("vencidos", filtro, ahora, hoy, "primero")
-      .order("proximo_contacto_en", { ascending: true, nullsFirst: true }).order("id").limit(1),
-    consultaCola("compromisos_vencidos", filtro, ahora, hoy, "primero")
-      .order("compromiso_fecha", { ascending: true }).order("id").limit(1),
-    consultaCola("nuevos", filtro, ahora, hoy, "primero")
-      .order("creado_en", { ascending: true }).order("id").limit(1),
+    ordenCola(consultaCola("vencidos", filtro, ahora, hoy, "primero"), "proximo_contacto_en").limit(1),
+    ordenCola(consultaCola("compromisos_vencidos", filtro, ahora, hoy, "primero"), "compromiso_fecha").limit(1),
+    ordenCola(consultaCola("nuevos", filtro, ahora, hoy, "primero"), "proximo_contacto_en").limit(1),
   ]);
   for (const r of [vencido, compromiso, nuevo]) if (r.error) throw r.error;
   const v = (vencido.data as FilaSiguiente[] | null)?.[0];
@@ -188,11 +201,8 @@ export default function Inicio() {
     const hoy = hoyGT();
     const desde = (pagina - 1) * POR_PAGINA;
     const consulta = consultaCola(pestana, { asesorId: perfil.id, campana }, ahora, hoy, "filas");
-    const ordenada =
-      pestana === "compromisos" ? consulta.order("compromiso_fecha", { ascending: true, nullsFirst: false })
-      : pestana === "nuevos" ? consulta.order("creado_en", { ascending: true })
-      : consulta.order("proximo_contacto_en", { ascending: true, nullsFirst: true });
-    const { data, count, error } = await ordenada.order("id").range(desde, desde + POR_PAGINA - 1);
+    const ordenada = ordenCola(consulta, pestana === "compromisos" ? "compromiso_fecha" : "proximo_contacto_en");
+    const { data, count, error } = await ordenada.range(desde, desde + POR_PAGINA - 1);
     if (error) throw error;
     return { filas: (data ?? []) as unknown as Caso[], total: count ?? 0, ahora, hoy };
   }, [perfil.id, campana, pestana, pagina, resumenListo]);
@@ -247,7 +257,7 @@ export default function Inicio() {
         </>
       );
     }
-    if (pestana === "nuevos") return <span className="text-slate-500">Sin llamar</span>;
+    if (pestana === "nuevos") return <span className="text-slate-600">Sin llamar</span>;
     const atraso = pestana === "vencidos" ? haceCuanto(c.proximo_contacto_en, ahora) : "";
     return (
       <>
@@ -379,8 +389,8 @@ export default function Inicio() {
         )}
         {lista.datos && filas.length > 0 && (
           <div aria-busy={lista.cargando}>
-            {/* Celular: tarjetas */}
-            <ul className={cx("space-y-3 transition-opacity md:hidden", lista.cargando && "opacity-60")}>
+            {/* Celular y tablet (y laptops angostas, con el menú lateral): tarjetas con «Gestionar» a la vista */}
+            <ul className={cx("grid gap-3 transition-opacity md:grid-cols-2 xl:hidden", lista.cargando && "opacity-60")}>
               {filas.map((c) => (
                 <TarjetaCaso
                   key={c.id} caso={c}
@@ -391,7 +401,7 @@ export default function Inicio() {
             </ul>
 
             {/* Pantallas anchas: tabla */}
-            <Tabla className={cx("hidden transition-opacity md:block", lista.cargando && "opacity-60")}>
+            <Tabla className={cx("hidden transition-opacity xl:block", lista.cargando && "opacity-60")}>
               <thead>
                 <tr>
                   <Th>Contacto</Th>
@@ -417,7 +427,7 @@ export default function Inicio() {
                         <Link href={`/contactos/${c.id}`} className="font-semibold text-slate-900 hover:text-blue-700 hover:underline">
                           {c.nombre}
                         </Link>
-                        {c.id_suscripcion && <p className="text-xs text-slate-500">ID {c.id_suscripcion}</p>}
+                        {c.id_suscripcion && <p className="text-xs text-slate-600">ID {c.id_suscripcion}</p>}
                       </Td>
                       <Td className="tabular whitespace-nowrap font-medium">{telefono(c.telefono)}</Td>
                       <Td>{c.campana}</Td>
@@ -435,7 +445,7 @@ export default function Inicio() {
                             )}
                           </>
                         ) : pestana === "nuevos" ? (
-                          <span className="text-slate-500">Sin llamar</span>
+                          <span className="text-slate-600">Sin llamar</span>
                         ) : (
                           <>
                             <span className="tabular">{c.proximo_contacto_en ? fechaHora(c.proximo_contacto_en) : "Ahora"}</span>

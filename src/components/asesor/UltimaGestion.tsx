@@ -13,7 +13,7 @@ function irAlHistorial() {
 export function UltimaGestion({ gestion, nombres }: { gestion: Gestion | null; nombres: Nombres }) {
   if (!gestion) {
     return (
-      <div className="mb-4 rounded-xl border-l-4 border-l-blue-500 bg-white px-4 py-3 text-sm font-semibold text-slate-800 shadow-sm ring-1 ring-slate-200">
+      <div className="rounded-xl border-l-4 border-l-blue-500 bg-white px-4 py-3 text-sm font-semibold text-slate-800 shadow-sm ring-1 ring-slate-200">
         Primera llamada a este contacto
       </div>
     );
@@ -22,10 +22,10 @@ export function UltimaGestion({ gestion, nombres }: { gestion: Gestion | null; n
   return (
     <section
       aria-label="Última gestión"
-      className="mb-4 rounded-xl border-l-4 border-l-blue-500 bg-white px-4 py-3 shadow-sm ring-1 ring-slate-200"
+      className="rounded-xl border-l-4 border-l-blue-500 bg-white px-4 py-3 shadow-sm ring-1 ring-slate-200"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Última gestión</span>
+        <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">Última gestión</span>
         <span className="tabular text-sm font-semibold text-slate-900">{fechaHora(gestion.fecha_hora)}</span>
         <span className="text-sm text-slate-600">{nombres.usuarios[gestion.asesor_id] ?? "Usuario"}</span>
         <Insignia tono={categoria?.tono ?? "gris"}>{nombres.resultados[gestion.resultado_id] ?? categoria?.etiqueta ?? "Resultado"}</Insignia>

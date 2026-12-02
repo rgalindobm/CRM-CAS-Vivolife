@@ -10,8 +10,9 @@ const VARIANTES = {
   fantasma: "text-slate-700 hover:bg-slate-100 focus-visible:outline-slate-400",
 };
 const TAMANOS = {
-  sm: "px-3 py-1.5 text-sm",
-  md: "px-4 py-2.5 text-sm",
+  // Igual que `Boton`: al menos 44 px de alto en pantallas táctiles.
+  sm: "min-h-11 px-3 py-1.5 text-sm sm:pointer-fine:min-h-9",
+  md: "min-h-11 px-4 py-2.5 text-sm sm:pointer-fine:min-h-10",
   lg: "px-5 py-3.5 text-base",
 };
 

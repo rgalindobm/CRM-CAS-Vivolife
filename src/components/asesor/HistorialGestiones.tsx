@@ -19,7 +19,7 @@ export function HistorialGestiones({ gestiones, nombres, casoId }: {
     <div id="historial" className="scroll-mt-4">
       <Tarjeta titulo={`Historial de gestiones (${gestiones.length})`}>
         {gestiones.length === 0 ? (
-          <p className="text-sm text-slate-500">Todavía no hay llamadas registradas para este contacto.</p>
+          <p className="text-sm text-slate-600">Todavía no hay llamadas registradas para este contacto.</p>
         ) : (
           <ol className="space-y-3">
             {gestiones.map((g) => {
@@ -34,9 +34,9 @@ export function HistorialGestiones({ gestiones, nombres, casoId }: {
                     <span className="tabular text-sm font-semibold text-slate-900">{fechaHora(g.fecha_hora)}</span>
                     <Insignia tono={categoria?.tono ?? "gris"}>{nombres.resultados[g.resultado_id] ?? categoria?.etiqueta ?? "Resultado"}</Insignia>
                     {g.motivo_id && <Insignia>Motivo: {nombres.motivos[g.motivo_id] ?? "—"}</Insignia>}
-                    <span className="ml-auto text-xs text-slate-500">Intento {g.intento_numero}</span>
+                    <span className="ml-auto text-xs text-slate-600">Intento {g.intento_numero}</span>
                   </div>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-slate-600">
                     {nombres.usuarios[g.asesor_id] ?? "Usuario"} · {nombres.campanas[g.campana_id] ?? "Campaña"}
                     {deOtraCampana && " (otra campaña)"}
                   </p>

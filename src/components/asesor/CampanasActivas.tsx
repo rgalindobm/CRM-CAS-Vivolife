@@ -15,7 +15,7 @@ type CampanaBreve = Pick<Campana, "id" | "nombre" | "tipo">;
 function Dato({ etiqueta, valor, tono }: { etiqueta: string; valor: number; tono?: "ambar" }) {
   return (
     <div>
-      <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{etiqueta}</dt>
+      <dt className="text-xs font-medium uppercase tracking-wide text-slate-600">{etiqueta}</dt>
       <dd className={tono === "ambar" && valor > 0 ? "tabular text-xl font-bold text-amber-700" : "tabular text-xl font-bold text-slate-900"}>
         {num(valor)}
       </dd>

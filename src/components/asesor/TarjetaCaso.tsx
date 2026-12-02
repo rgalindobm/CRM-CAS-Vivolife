@@ -45,7 +45,7 @@ export function TarjetaCaso({ caso, detalle, mostrarAsesor, seleccion, resaltar,
           >
             {caso.nombre}
           </Link>
-          {caso.id_suscripcion && <p className="text-xs text-slate-500">ID {caso.id_suscripcion}</p>}
+          {caso.id_suscripcion && <p className="text-xs text-slate-600">ID {caso.id_suscripcion}</p>}
         </div>
         <Insignia tono={estado?.tono}>{estado?.etiqueta ?? caso.estado}</Insignia>
       </div>

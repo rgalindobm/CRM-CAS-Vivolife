@@ -36,7 +36,7 @@ export function SelectorCampana({ campanas, valor, onCambio }: {
   const total = campanas.reduce((s, c) => s + c.pendientes, 0);
   return (
     <section aria-label="Campaña de trabajo" className="mb-4">
-      <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">Trabajar en</p>
+      <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-600">Trabajar en</p>
       <div className="flex flex-wrap gap-2">
         <Chip activo={valor === null} onClick={() => onCambio(null)} cuenta={total}>Todas mis campañas</Chip>
         {campanas.map((c) => (

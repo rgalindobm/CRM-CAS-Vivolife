@@ -1,15 +1,28 @@
 "use client";
 
-import { Boton, Insignia, Tarjeta, useAvisar } from "@/components/ui";
+import { Aviso, Boton, Insignia, Tarjeta, useAvisar } from "@/components/ui";
 import { ESTADOS_CUPON, fecha } from "@/lib/formato";
-import type { Cupon } from "@/lib/tipos";
+import type { Cupon, EstadoCaso } from "@/lib/tipos";
 
-/** Cupón del caso: muestra el código en grande o permite asignar uno. */
-export function CuponCaso({ cupon, codigoNuevo, asignando, puedeAsignar, onAsignar }: {
-  cupon: Cupon | null; codigoNuevo: string | null; asignando: boolean; puedeAsignar: boolean; onAsignar: () => void;
+/**
+ * Cupón del caso: muestra el código en grande o permite asignar uno.
+ * Solo se asigna cuando el caso quedó en «Pagó / renovó» y nadie más lo está gestionando.
+ */
+export function CuponCaso({ cupon, codigoNuevo, estadoCaso, bloqueadoPorOtro, asignando, cargando, error, onAsignar }: {
+  cupon: Cupon | null;
+  codigoNuevo: string | null;
+  estadoCaso: EstadoCaso;
+  bloqueadoPorOtro: boolean;
+  asignando: boolean;
+  /** La ficha se está actualizando. */
+  cargando: boolean;
+  /** Error del servidor al asignar, en español. */
+  error: string | null;
+  onAsignar: () => void;
 }) {
   const avisar = useAvisar();
   const codigo = cupon?.codigo ?? codigoNuevo;
+  const puedeAsignar = estadoCaso === "recuperado" && !bloqueadoPorOtro;
 
   async function copiar() {
     if (!codigo) return;
@@ -17,7 +30,7 @@ export function CuponCaso({ cupon, codigoNuevo, asignando, puedeAsignar, onAsign
       await navigator.clipboard.writeText(codigo);
       avisar("Código copiado", "exito");
     } catch {
-      avisar("No se pudo copiar", "error");
+      avisar("No se pudo copiar. Seleccione el código y cópielo a mano.", "error");
     }
   }
 
@@ -39,13 +52,20 @@ export function CuponCaso({ cupon, codigoNuevo, asignando, puedeAsignar, onAsign
             </p>
           )}
         </div>
-      ) : (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-slate-600">
-            Este contacto todavía no tiene cupón. Asígnelo cuando el cliente pague o renueve.
-          </p>
-          <Boton variante="exito" className="min-h-11" onClick={onAsignar} cargando={asignando} disabled={!puedeAsignar}>Asignar cupón</Boton>
+      ) : puedeAsignar ? (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-slate-700">El cliente pagó o renovó: asígnele su cupón y entrégueselo.</p>
+            <Boton variante="exito" className="min-h-11" onClick={onAsignar} cargando={asignando} disabled={cargando}>Asignar cupón</Boton>
+          </div>
+          {error && <Aviso tipo="error">{error}</Aviso>}
         </div>
+      ) : (
+        <p className="text-sm text-slate-600">
+          {bloqueadoPorOtro
+            ? "Otra persona está gestionando este contacto. Podrá asignar el cupón cuando lo suelte."
+            : "Este contacto todavía no tiene cupón. Se asigna cuando el caso queda en «Pagó / renovó»: registre primero la gestión «Pagó o renovó»."}
+        </p>
       )}
     </Tarjeta>
   );

@@ -11,7 +11,7 @@ import type { Campana, CampoExtra, Caso } from "@/lib/tipos";
 function Dato({ etiqueta, children, className }: { etiqueta: string; children: ReactNode; className?: string }) {
   return (
     <div className={className}>
-      <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{etiqueta}</dt>
+      <dt className="text-xs font-medium uppercase tracking-wide text-slate-600">{etiqueta}</dt>
       <dd className="mt-0.5 break-words text-sm font-medium text-slate-900">{children}</dd>
     </div>
   );
@@ -119,7 +119,7 @@ function CorregirDatos({ caso, onCerrar, onGuardado }: { caso: Caso; onCerrar: (
           <Entrada type="email" value={correo} onChange={(e) => setCorreo(e.target.value)} placeholder="Opcional" />
         </Campo>
         {error && <Aviso tipo="error">{error}</Aviso>}
-        <p className="text-xs text-slate-500">El cambio aplica al contacto en todas sus campañas y queda en el historial de cambios.</p>
+        <p className="text-xs text-slate-600">El cambio aplica al contacto en todas sus campañas y queda en el historial de cambios.</p>
       </div>
     </Modal>
   );
@@ -129,6 +129,8 @@ export function DatosContacto({ caso, campana, hoy, mostrarAsesor, onCambio }: {
   caso: Caso; campana: Campana | null; hoy: string; mostrarAsesor: boolean; onCambio: () => void;
 }) {
   const [corrigiendo, setCorrigiendo] = useState(false);
+  // En celular y tablet los datos secundarios van plegados para que «Registrar llamada» quede a la vista.
+  const [masDatos, setMasDatos] = useState(false);
   const campos = Array.isArray(campana?.campos_extra) ? campana.campos_extra : [];
   const extra = caso.datos_extra ?? {};
   const definidos = campos.filter((c) => extra[c.clave] !== undefined && extra[c.clave] !== null && extra[c.clave] !== "");
@@ -154,7 +156,25 @@ export function DatosContacto({ caso, campana, hoy, mostrarAsesor, onCambio }: {
         {caso.telefono2 && <Telefono numero={caso.telefono2} etiqueta="Teléfono 2" />}
       </div>
 
-      <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3">
+      <button
+        type="button" aria-expanded={masDatos} aria-controls="mas-datos-contacto" onClick={() => setMasDatos((v) => !v)}
+        className="mt-3 flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-1 text-left text-sm font-semibold text-blue-700 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 lg:hidden"
+      >
+        <span>
+          {masDatos ? "Ocultar datos del contacto" : "Más datos del contacto"}
+          {!masDatos && (
+            <span className="ml-1 font-normal text-slate-600">
+              · {q(caso.monto_pendiente)}{caso.vencimiento ? ` · vence ${fecha(caso.vencimiento)}` : ""}
+            </span>
+          )}
+        </span>
+        <span aria-hidden className={cx("transition-transform", masDatos && "rotate-180")}>▾</span>
+      </button>
+
+      <dl
+        id="mas-datos-contacto"
+        className={cx("mt-3 grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3 lg:mt-5 lg:grid", masDatos ? "grid" : "hidden")}
+      >
         <Dato etiqueta="Monto pendiente">
           <span className="tabular text-lg font-bold">{q(caso.monto_pendiente)}</span>
         </Dato>
@@ -174,12 +194,12 @@ export function DatosContacto({ caso, campana, hoy, mostrarAsesor, onCambio }: {
           ) : "—"}
         </Dato>
         <Dato etiqueta="Correo" className="col-span-2 sm:col-span-2">
-          {caso.correo ? <a href={`mailto:${caso.correo}`} className="text-blue-700 hover:underline">{caso.correo}</a> : "—"}
+          {caso.correo ? <a href={`mailto:${caso.correo}`} className="inline-flex min-h-11 items-center break-all text-blue-700 hover:underline">{caso.correo}</a> : "—"}
         </Dato>
         {caso.ultimo_resultado && (
           <Dato etiqueta="Último resultado">
             {caso.ultimo_resultado}
-            {caso.ultima_gestion_en && <span className="block text-xs font-normal text-slate-500">{fechaHora(caso.ultima_gestion_en)}</span>}
+            {caso.ultima_gestion_en && <span className="block text-xs font-normal text-slate-600">{fechaHora(caso.ultima_gestion_en)}</span>}
           </Dato>
         )}
         {caso.proximo_contacto_en && (

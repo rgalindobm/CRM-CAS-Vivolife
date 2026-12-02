@@ -8,6 +8,10 @@ import { supabase } from "@/lib/supabase/client";
 
 type Fase = "revisando" | "confirmar" | "entrando" | "error";
 
+const VENCIDO =
+  "Este enlace de acceso no es válido o ya se usó (cada enlace sirve una sola vez y vence pronto). "
+  + "Pida uno nuevo a su supervisor, o entre con su código de acceso.";
+
 export default function Confirmar() {
   const [fase, setFase] = useState<Fase>("revisando");
   const [error, setError] = useState("");
@@ -19,7 +23,7 @@ export default function Confirmar() {
     const hash = new URLSearchParams(url.hash.replace(/^#/, ""));
     const descripcion = url.searchParams.get("error_description") ?? hash.get("error_description");
     if (descripcion) {
-      setError("El enlace no es válido o ya venció. Pida uno nuevo.");
+      setError(VENCIDO);
       return setFase("error");
     }
     const th = url.searchParams.get("token_hash");
@@ -38,7 +42,7 @@ export default function Confirmar() {
       }
       if (data.session) window.location.replace("/");
       else {
-        setError("No se pudo iniciar sesión con este enlace. Ábralo en el mismo navegador donde lo pidió, o pida uno nuevo.");
+        setError("No se pudo iniciar sesión con este enlace. Ábralo en el mismo navegador donde lo pidió, o pida uno nuevo a su supervisor.");
         setFase("error");
       }
     })();
@@ -48,10 +52,16 @@ export default function Confirmar() {
   async function entrar() {
     if (!tokenHash) return;
     setFase("entrando");
+    setError("");
     const tipo = (new URL(window.location.href).searchParams.get("type") ?? "email") as "email" | "magiclink" | "signup";
     const { error } = await supabase().auth.verifyOtp({ token_hash: tokenHash, type: tipo });
     if (error) {
-      setError("El enlace no es válido o ya venció. Pida uno nuevo.");
+      if (/fetch|network/i.test(error.message)) {
+        // Sin conexión: el enlace sigue sirviendo, se puede volver a intentar.
+        setError("Sin conexión. Revise su internet y pulse «Entrar» de nuevo.");
+        return setFase("confirmar");
+      }
+      setError(VENCIDO);
       return setFase("error");
     }
     window.location.replace("/");
@@ -64,7 +74,8 @@ export default function Confirmar() {
         {fase === "revisando" && <Cargando texto="Verificando enlace…" />}
         {(fase === "confirmar" || fase === "entrando") && (
           <>
-            <p className="mt-3 text-sm text-slate-600">Confirme para entrar al CRM.</p>
+            <p className="mt-3 text-sm text-slate-600">Pulse «Entrar» para abrir el CRM con este enlace.</p>
+            {error && <Aviso tipo="error" className="mt-4 text-left">{error}</Aviso>}
             <Boton tamano="lg" className="mt-5 w-full" cargando={fase === "entrando"} onClick={entrar}>Entrar</Boton>
           </>
         )}

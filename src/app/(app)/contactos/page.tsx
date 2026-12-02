@@ -134,8 +134,8 @@ export default function PaginaContactos() {
         <div aria-busy={lista.cargando}>
           <ResumenLista total={total} pagina={pagina} porPagina={POR_PAGINA} cargando={lista.cargando} />
 
-          {/* Celular: tarjetas */}
-          <ul className={cx("space-y-3 transition-opacity md:hidden", lista.cargando && "opacity-60")}>
+          {/* Celular, tablet y laptops angostas (con el menú lateral): tarjetas; así no se ocultan columnas */}
+          <ul className={cx("grid gap-3 transition-opacity md:grid-cols-2 xl:hidden", lista.cargando && "opacity-60")}>
             {filas.map((c) => (
               <TarjetaCaso
                 key={c.id} caso={c} mostrarAsesor={esGestor}
@@ -145,7 +145,7 @@ export default function PaginaContactos() {
           </ul>
 
           {/* Pantallas anchas: tabla con toda la fila clicable */}
-          <Tabla className={cx("hidden transition-opacity md:block", lista.cargando && "opacity-60")}>
+          <Tabla className={cx("hidden transition-opacity xl:block", lista.cargando && "opacity-60")}>
             <thead>
               <tr>
                 <Th>Nombre</Th>
@@ -175,14 +175,14 @@ export default function PaginaContactos() {
                   <Td className="tabular whitespace-nowrap">{c.id_suscripcion ?? "—"}</Td>
                   <Td className="tabular whitespace-nowrap">
                     {telefono(c.telefono)}
-                    {c.telefono2 && <span className="block text-xs text-slate-500">{telefono(c.telefono2)}</span>}
+                    {c.telefono2 && <span className="block text-xs text-slate-600">{telefono(c.telefono2)}</span>}
                   </Td>
                   <Td>{c.campana}</Td>
                   <Td><Insignia tono={ESTADOS_CASO[c.estado]?.tono}>{ESTADOS_CASO[c.estado]?.etiqueta ?? c.estado}</Insignia></Td>
                   <Td className="tabular whitespace-nowrap">{c.intentos}/{c.max_intentos}</Td>
                   <Td>{c.ultimo_resultado ?? "—"}</Td>
                   <Td className="tabular whitespace-nowrap">{fechaHora(c.proximo_contacto_en)}</Td>
-                  {esGestor && <Td>{c.asesor ?? <span className="text-slate-400">Sin asignar</span>}</Td>}
+                  {esGestor && <Td>{c.asesor ?? <span className="font-medium text-amber-700">Sin asignar</span>}</Td>}
                 </tr>
               ))}
             </tbody>

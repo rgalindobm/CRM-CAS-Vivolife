@@ -12,7 +12,7 @@ export function ResumenLista({ total, pagina, porPagina, cargando }: {
     <p className="mb-2 text-sm font-medium text-slate-700" aria-live="polite">
       {num(total)} {total === 1 ? "contacto" : "contactos"}
       {paginas > 1 && <> · página {num(pagina)} de {num(paginas)}</>}
-      {cargando && <span className="ml-2 font-normal text-slate-500">Actualizando…</span>}
+      {cargando && <span className="ml-2 font-normal text-slate-600">Actualizando…</span>}
     </p>
   );
 }
