@@ -332,8 +332,8 @@ export function DashboardCampana({ campanaId }: { campanaId: string }) {
                     )}
                   </p>
                   <p className="mt-1 text-xs text-slate-600">
-                    Es una estimación lineal, no un dato real: supone que se mantiene el ritmo de los {num(meta.dias_transcurridos)} días
-                    transcurridos de {num(meta.dias_totales)} que dura la campaña.
+                    Es una estimación lineal, no un dato real: supone que se mantiene el ritmo {meta.dias_transcurridos === 1 ? "del primer día" : `de los ${num(meta.dias_transcurridos)} días transcurridos`}
+                    de {num(meta.dias_totales)} que dura la campaña.
                   </p>
                 </div>
               )}

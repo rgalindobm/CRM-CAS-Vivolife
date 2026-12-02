@@ -27,7 +27,7 @@ export function PiePagina({ pagina, porPagina, total, onCambio }: {
       className={[
         "[&>div]:flex-col [&>div]:items-stretch [&>div]:gap-2 [&>div>div]:w-full",
         "[&_button]:min-h-11 [&_button]:flex-1",
-        "sm:[&>div]:flex-row sm:[&>div]:items-center sm:[&>div>div]:w-auto sm:[&_button]:flex-none sm:[&_button]:min-h-0",
+        "sm:[&>div]:flex-row sm:[&>div]:items-center sm:[&>div>div]:w-auto sm:[&_button]:flex-none sm:pointer-fine:[&_button]:min-h-9",
       ].join(" ")}
     >
       <Paginacion

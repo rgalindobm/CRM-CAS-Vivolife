@@ -259,6 +259,16 @@ export function Pestanas<T extends string>({ opciones, valor, onCambio, classNam
 }
 
 // ---------------------------------------------------------------- Modal
+// Último elemento enfocado FUERA de un diálogo: a él vuelve el foco al cerrar el modal
+// (aunque un campo del modal tome el foco solo con autoFocus antes de que el modal lo guarde).
+let ultimoFocoFuera: HTMLElement | null = null;
+if (typeof document !== "undefined") {
+  document.addEventListener("focusin", (e) => {
+    const el = e.target as HTMLElement | null;
+    if (el && !el.closest?.('[role="dialog"]')) ultimoFocoFuera = el;
+  }, true);
+}
+
 export function Modal({ abierto, titulo, onCerrar, children, pie, ancho = "max-w-lg" }: {
   abierto: boolean; titulo: ReactNode; onCerrar: () => void; children: ReactNode; pie?: ReactNode; ancho?: string;
 }) {
@@ -270,13 +280,15 @@ export function Modal({ abierto, titulo, onCerrar, children, pie, ancho = "max-w
   useEffect(() => {
     if (!abierto) return;
     // Guarda el foco anterior, lo pasa al diálogo y lo mantiene dentro mientras está abierto.
-    const previo = document.activeElement as HTMLElement | null;
+    const activo = document.activeElement as HTMLElement | null;
+    const previo = activo && !caja.current?.contains(activo) && activo !== document.body ? activo : ultimoFocoFuera;
     const enfocables = () => Array.from(
       caja.current?.querySelectorAll<HTMLElement>(
         'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
       ) ?? [],
     ).filter((el) => el.offsetParent !== null || el === document.activeElement);
-    const inicial = caja.current?.querySelector<HTMLElement>("[autofocus], [data-autofocus]")
+    const yaDentro = activo && caja.current?.contains(activo) ? activo : null;
+    const inicial = yaDentro ?? caja.current?.querySelector<HTMLElement>("[autofocus], [data-autofocus]")
       ?? enfocables().find((el) => el.getAttribute("aria-label") !== "Cerrar")
       ?? caja.current;
     inicial?.focus();

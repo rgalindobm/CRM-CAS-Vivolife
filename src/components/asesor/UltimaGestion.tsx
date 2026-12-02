@@ -33,7 +33,7 @@ export function UltimaGestion({ gestion, nombres }: { gestion: Gestion | null; n
       <p className="mt-1.5 line-clamp-2 break-words text-sm text-slate-800">{gestion.comentario}</p>
       <button
         type="button" onClick={irAlHistorial}
-        className="mt-0.5 inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:min-h-8"
+        className="mt-0.5 inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:pointer-fine:min-h-8"
       >
         Ver historial
       </button>

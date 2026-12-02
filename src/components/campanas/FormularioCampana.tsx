@@ -442,7 +442,7 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
                         value={c.etiqueta} maxLength={60} onChange={(e) => cambiarExtra(c.uid, { etiqueta: e.target.value })}
                       />
                       {clave && (
-                        <p className="mt-1 text-xs text-slate-500">
+                        <p className="mt-1 text-xs text-slate-600">
                           Clave: <code className="rounded bg-slate-100 px-1">{clave}</code>
                           {c.clave && " (no cambia aunque edite la etiqueta)"}
                         </p>

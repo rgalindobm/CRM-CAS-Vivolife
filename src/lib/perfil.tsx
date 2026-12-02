@@ -43,6 +43,11 @@ export function useEstadoPerfil(): Estado {
       if (!sesion.session) return setEstado({ fase: "sin_sesion" });
       const { data, error } = await sb.rpc("crm_mi_perfil");
       if (!vivo) return;
+      if (error && /Sesión cerrada/i.test(error.message)) {
+        // La sesión se cerró en otro dispositivo o la revocó un administrador.
+        await sb.auth.signOut({ scope: "local" });
+        return setEstado({ fase: "sin_sesion" });
+      }
       if (error) {
         const texto = mensajeError(error);
         return setEstado({
@@ -103,8 +108,22 @@ export function ProveedorPerfil({ perfil, children }: { perfil: Perfil; children
  * en todos los dispositivos de la cuenta (la base de datos deja de responderles al instante).
  */
 export async function cerrarSesion(todos = false) {
+  const sb = supabase();
   try {
-    await supabase().auth.signOut({ scope: todos ? "global" : "local" });
+    const { data } = await sb.auth.getSession();
+    const token = data.session?.access_token;
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const llave = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    // Se cierra primero en el servidor y se espera la respuesta: así el token deja de servir
+    // aunque alguien lo haya copiado. Luego se borra la sesión de este navegador.
+    if (token && url && llave) {
+      await fetch(`${url}/auth/v1/logout?scope=${todos ? "global" : "local"}`, {
+        method: "POST",
+        keepalive: true,
+        headers: { apikey: llave, Authorization: `Bearer ${token}` },
+      }).catch(() => undefined);
+    }
+    await sb.auth.signOut({ scope: "local" });
   } finally {
     window.location.href = "/login";
   }

@@ -71,7 +71,7 @@ export function CargasCampana({ campanaId, usuarios, archivada = false }: {
       {datos && datos.filas.length > 0 && (
         <>
           {/* Celular, tablet y pantallas medianas: una tarjeta por carga. Pantalla ancha: tabla completa. */}
-          <ul className={cx("space-y-3 md:grid md:grid-cols-2 md:gap-3 md:space-y-0 xl:hidden", cargando && "opacity-60")}>
+          <ul className={cx("space-y-3 md:grid md:grid-cols-2 md:gap-3 md:space-y-0 2xl:hidden", cargando && "opacity-60")}>
             {datos.filas.map((c) => (
               <li key={c.id} className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -86,7 +86,7 @@ export function CargasCampana({ campanaId, usuarios, archivada = false }: {
               </li>
             ))}
           </ul>
-          <Tabla className={cx("hidden xl:block", cargando && "opacity-60")}>
+          <Tabla className={cx("hidden 2xl:block", cargando && "opacity-60")}>
             <thead>
               <tr>
                 <Th>Fecha</Th>

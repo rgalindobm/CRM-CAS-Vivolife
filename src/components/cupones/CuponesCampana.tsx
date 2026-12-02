@@ -180,7 +180,7 @@ export function CuponesCampana({ campanaId }: { campanaId: string }) {
     return (
       <>
         {c.campana_contacto_id ? (
-          <Link href={`/contactos/${c.campana_contacto_id}`} className="font-medium text-blue-700 hover:underline">
+          <Link href={`/contactos/${c.campana_contacto_id}`} className="inline-flex min-h-11 items-center font-medium text-blue-700 hover:underline lg:pointer-fine:min-h-0">
             {nombre ?? "Ver contacto"}
           </Link>
         ) : (

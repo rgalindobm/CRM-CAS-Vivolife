@@ -677,9 +677,9 @@ function Asistente({ campana }: { campana: CampanaArchivable }) {
 
           <p className="mt-3 text-sm text-slate-600">
             ¿No tiene el formato?{" "}
-            <a href="/plantillas/plantilla-base.xlsx" download className="inline-block py-2 font-semibold text-blue-700 hover:underline">Descargar plantilla</a>
+            <a href="/plantillas/plantilla-base.xlsx" download className="inline-flex min-h-11 items-center font-semibold text-blue-700 hover:underline">Descargar plantilla</a>
             {" · "}
-            <a href="/plantillas/ejemplo-base.xlsx" download className="inline-block py-2 font-semibold text-blue-700 hover:underline">Descargar ejemplo</a>
+            <a href="/plantillas/ejemplo-base.xlsx" download className="inline-flex min-h-11 items-center font-semibold text-blue-700 hover:underline">Descargar ejemplo</a>
           </p>
 
           {hojas && hojas.length > 1 && (
