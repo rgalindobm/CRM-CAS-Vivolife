@@ -39,10 +39,10 @@ export default function LayoutApp({ children }: { children: ReactNode }) {
         <div className="max-w-md rounded-xl bg-white p-8 text-center shadow-sm ring-1 ring-slate-200">
           <h1 className="text-lg font-semibold text-slate-900">Sin acceso al CRM CAS</h1>
           <p className="mt-2 text-sm text-slate-600">
-            El correo <strong>{estado.email}</strong> todavía no está registrado como usuario.
-            Pida al administrador que lo agregue en la pantalla Usuarios.
+            El correo <strong>{estado.email}</strong> no tiene acceso al CRM: no está registrado o su
+            usuario fue desactivado. Pida al administrador que lo revise en la pantalla Usuarios.
           </p>
-          <Boton variante="secundario" className="mt-5" onClick={cerrarSesion}>Cerrar sesión</Boton>
+          <Boton variante="secundario" className="mt-5" onClick={() => void cerrarSesion()}>Cerrar sesión</Boton>
         </div>
       </Centro>
     );
@@ -55,10 +55,16 @@ export default function LayoutApp({ children }: { children: ReactNode }) {
   return (
     <ProveedorPerfil perfil={perfil}>
       <ProveedorAvisos>
+        <a
+          href="#contenido"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-lg focus:bg-white focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-blue-700 focus:shadow-lg focus:outline focus:outline-2 focus:outline-blue-600"
+        >
+          Saltar al contenido
+        </a>
         {franja && <FranjaArchivados />}
         <div className="min-h-screen lg:flex">
           <MenuLateral franja={franja} />
-          <main className="min-w-0 flex-1 p-4 sm:p-6 lg:ml-56">
+          <main id="contenido" tabIndex={-1} className="min-w-0 flex-1 p-4 outline-none sm:p-6 lg:ml-56">
             <div className="mx-auto max-w-7xl">{children}</div>
           </main>
         </div>

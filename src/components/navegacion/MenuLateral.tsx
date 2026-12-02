@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { BotonCodigoFijo } from "@/components/admin/CodigoFijo";
 import { InterruptorArchivados } from "@/components/admin/verArchivados";
-import { cx } from "@/components/ui";
+import { Boton, Modal, cx } from "@/components/ui";
 import { useMisCampanas } from "@/lib/campanas";
 import { ROLES, num } from "@/lib/formato";
 import { cerrarSesion, usePerfil } from "@/lib/perfil";
@@ -33,7 +33,7 @@ function MisCampanasMenu({ ruta, alElegir }: { ruta: string; alElegir: () => voi
 
   if (error && !campanas) {
     return (
-      <p className="mb-2 ml-3 border-l border-slate-700 py-1 pl-3 text-xs text-slate-400">
+      <p className="mb-2 ml-3 border-l border-slate-700 py-1 pl-3 text-xs text-slate-300">
         No se pudieron cargar sus campañas.{" "}
         <button type="button" onClick={() => void recargar()} className="font-medium text-slate-200 underline-offset-2 hover:underline">
           Reintentar
@@ -49,7 +49,7 @@ function MisCampanasMenu({ ruta, alElegir }: { ruta: string; alElegir: () => voi
     // El administrador ve todas las campañas aunque no esté en ningún equipo.
     if (esAdmin) return null;
     return (
-      <p className="mb-2 ml-3 border-l border-slate-700 py-1 pl-3 text-xs text-slate-400">
+      <p className="mb-2 ml-3 border-l border-slate-700 py-1 pl-3 text-xs text-slate-300">
         {campanas.length === 0 ? "Sin campañas asignadas" : "Sin campañas activas"}
       </p>
     );
@@ -66,13 +66,13 @@ function MisCampanasMenu({ ruta, alElegir }: { ruta: string; alElegir: () => voi
               href={`/campanas/${c.id}`} onClick={alElegir} aria-current={actual ? "page" : undefined}
               title={c.nombre}
               className={cx(
-                "flex min-h-11 items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] lg:min-h-0",
+                "flex min-h-11 items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white lg:pointer-fine:min-h-8",
                 actual ? "bg-blue-600 font-semibold text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white",
               )}
             >
               <span className="min-w-0 flex-1 truncate">
                 {c.nombre}
-                {c.estado === "pausada" && <span className={actual ? "text-blue-100" : "text-slate-500"}> · pausada</span>}
+                {c.estado === "pausada" && <span className={actual ? "text-blue-100" : "text-slate-400"}> · pausada</span>}
               </span>
               {esAsesor && c.pendientes > 0 && (
                 <span
@@ -94,7 +94,7 @@ function MisCampanasMenu({ ruta, alElegir }: { ruta: string; alElegir: () => voi
         <li>
           <Link
             href="/campanas" onClick={alElegir}
-            className="flex min-h-11 items-center rounded-md px-2.5 py-1.5 text-[13px] font-medium text-blue-300 hover:bg-slate-800 hover:text-white lg:min-h-0"
+            className="flex min-h-11 items-center rounded-md px-2.5 py-1.5 text-[13px] font-medium text-blue-300 hover:bg-slate-800 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white lg:pointer-fine:min-h-8"
           >
             Ver todas ({num(visibles.length)})
           </Link>
@@ -113,6 +113,12 @@ export function MenuLateral({ franja = false }: { franja?: boolean }) {
   const abierto = abiertoEn === ruta;
   const enlaces = MENU.filter((m) => m.roles.includes(perfil.rol));
   const cerrar = () => setAbiertoEn(null);
+  const [salir, setSalir] = useState(false);
+  const [saliendo, setSaliendo] = useState<"aqui" | "todos" | null>(null);
+  const confirmarSalida = (todos: boolean) => {
+    setSaliendo(todos ? "todos" : "aqui");
+    void cerrarSesion(todos);
+  };
 
   // En una campaña concreta se resalta la campaña en la lista; «Campañas» queda marcado más suave.
   const enUnaCampana = /^\/campanas\/(?!nueva(?:\/|$))[^/]+/.test(ruta);
@@ -126,7 +132,7 @@ export function MenuLateral({ franja = false }: { franja?: boolean }) {
       )}
     >
       <div className="flex items-center justify-between px-5 py-2 lg:py-4">
-        <Link href="/" onClick={cerrar} className="flex min-h-11 items-center text-lg font-bold tracking-tight">CRM CAS</Link>
+        <Link href="/" onClick={cerrar} className="flex min-h-11 items-center rounded text-lg font-bold tracking-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">CRM CAS</Link>
         <button
           type="button" className="min-h-11 min-w-11 rounded-md px-4 text-sm font-medium ring-1 ring-slate-600 lg:hidden"
           onClick={() => setAbiertoEn(abierto ? null : ruta)} aria-expanded={abierto} aria-controls="menu-principal"
@@ -150,7 +156,7 @@ export function MenuLateral({ franja = false }: { franja?: boolean }) {
               <Link
                 href={m.href} onClick={cerrar} aria-current={marcado && !suave ? "page" : undefined}
                 className={cx(
-                  "mb-1 flex min-h-11 items-center rounded-lg px-3 py-2.5 text-sm font-medium",
+                  "mb-1 flex min-h-11 items-center rounded-lg px-3 py-2.5 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-white",
                   marcado && !suave && "bg-blue-600 text-white",
                   suave && "bg-slate-800 text-white",
                   !marcado && "text-slate-300 hover:bg-slate-800 hover:text-white",
@@ -162,11 +168,14 @@ export function MenuLateral({ franja = false }: { franja?: boolean }) {
             </div>
           );
         })}
-        <div className="mt-4 border-t border-slate-700 px-3 pt-4 text-xs text-slate-400">
+        <div className="mt-4 border-t border-slate-700 px-3 pt-4 text-xs text-slate-300">
           <p className="truncate font-medium text-slate-200">{perfil.nombre}</p>
           <p className="truncate">{perfil.email}</p>
           <p className="mt-0.5">{ROLES[perfil.rol]}</p>
-          <button type="button" onClick={cerrarSesion} className="mt-1 min-h-11 text-sm font-medium text-slate-200 underline-offset-2 hover:underline">
+          <button
+            type="button" onClick={() => setSalir(true)}
+            className="mt-1 min-h-11 rounded text-sm font-medium text-slate-200 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+          >
             Cerrar sesión
           </button>
           {perfil.rol === "admin" && (
@@ -177,6 +186,29 @@ export function MenuLateral({ franja = false }: { franja?: boolean }) {
           )}
         </div>
       </nav>
+      <Modal
+        abierto={salir} titulo="¿Cerrar sesión?" onCerrar={() => setSalir(false)}
+        pie={
+          <>
+            <Boton variante="secundario" onClick={() => setSalir(false)} disabled={saliendo !== null}>Cancelar</Boton>
+            <Boton variante="secundario" onClick={() => confirmarSalida(true)} cargando={saliendo === "todos"} disabled={saliendo !== null}>
+              En todos mis dispositivos
+            </Boton>
+            <Boton onClick={() => confirmarSalida(false)} cargando={saliendo === "aqui"} disabled={saliendo !== null}>
+              Cerrar aquí
+            </Boton>
+          </>
+        }
+      >
+        <div className="text-sm text-slate-700">
+          <p>«Cerrar aquí» cierra la sesión solo en este equipo.</p>
+          <p className="mt-2">
+            «En todos mis dispositivos» cierra también la sesión en su celular u otras computadoras
+            (úselo si perdió un equipo o entró en uno compartido). Para volver a entrar necesitará un código nuevo
+            {perfil.rol === "admin" ? " o su código fijo" : ""}.
+          </p>
+        </div>
+      </Modal>
     </aside>
   );
 }
