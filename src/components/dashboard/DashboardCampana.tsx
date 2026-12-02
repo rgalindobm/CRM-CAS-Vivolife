@@ -169,7 +169,7 @@ export function DashboardCampana({ campanaId }: { campanaId: string }) {
       )}
       <p className="mt-3 text-xs text-slate-600">
         Los números de la base son la foto actual y no cambian con las fechas. La actividad (gestiones, compromisos y
-        recuperaciones) corresponde al rango elegido: <strong className="font-semibold text-slate-700">{textoRango(desde, hasta)}</strong>.
+        recuperaciones) corresponde al rango elegido{rangoInvalido ? " (corrija las fechas)" : <>: <strong className="font-semibold text-slate-700">{textoRango(desde, hasta)}</strong></>}.
         {!esGestor && " Usted ve solo su propia actividad y sus contactos asignados."}
       </p>
     </div>

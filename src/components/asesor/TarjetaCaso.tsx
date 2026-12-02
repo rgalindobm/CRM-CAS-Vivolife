@@ -30,7 +30,7 @@ export function TarjetaCaso({ caso, detalle, mostrarAsesor, seleccion, resaltar,
     >
       <div className="flex items-start gap-3">
         {seleccion && (
-          <label className="relative z-10 -m-2 flex shrink-0 cursor-pointer items-center p-2">
+          <label className="relative z-10 -m-2.5 flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center p-2.5">
             <input
               type="checkbox" aria-label={`Seleccionar a ${caso.nombre}`}
               className="h-6 w-6 rounded border-slate-300 text-blue-600 focus:ring-blue-600"

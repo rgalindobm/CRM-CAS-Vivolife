@@ -135,7 +135,7 @@ export function RefuerzosCampana({ campanaId }: { campanaId: string }) {
                   <tr key={f.id}>
                     <Td>
                       {caso ? (
-                        <Link href={`/contactos/${caso}`} className="font-medium text-blue-700 hover:underline">{nombre}</Link>
+                        <Link href={`/contactos/${caso}`} className="inline-flex min-h-11 items-center font-medium text-blue-700 hover:underline lg:pointer-fine:min-h-0">{nombre}</Link>
                       ) : (
                         <span className="font-medium">{nombre}</span>
                       )}

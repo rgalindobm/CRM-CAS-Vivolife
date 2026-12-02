@@ -447,7 +447,11 @@ function Asistente({ campana }: { campana: CampanaArchivable }) {
           ) : (
             <Aviso tipo="alerta">
               <p className="font-semibold">Ninguna fila de {archivo?.name ?? "el archivo"} entró a la campaña.</p>
-              <p className="mt-1">Revise abajo por qué se dejaron fuera, corrija el archivo y vuelva a cargarlo.</p>
+              <p className="mt-1">
+                {bloqueados > 0
+                  ? `Los contactos que ya están en una campaña que usted no administra no se corrigen en el archivo: pida a un administrador que los cargue.${(resumen.invalidos ?? 0) > 0 ? " Las filas con error sí debe corregirlas en el archivo." : ""}`
+                  : "Revise abajo por qué se dejaron fuera, corrija el archivo y vuelva a cargarlo."}
+              </p>
             </Aviso>
           )}
 

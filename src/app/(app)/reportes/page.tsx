@@ -114,7 +114,7 @@ function ReporteDiario({ campanas, mias, campanaInicial }: {
                 {dia === hoy ? "Hoy" : "Día"} · {fecha(dia)}
               </h3>
               <Rejilla>
-                <Indicador etiqueta="Gestiones del día" valor={num(d.periodo.gestiones)} detalle={`${num(d.periodo.casos_gestionados)} clientes llamados`} />
+                <Indicador etiqueta="Gestiones del día" valor={num(d.periodo.gestiones)} detalle={`${num(d.periodo.casos_gestionados)} ${d.periodo.casos_gestionados === 1 ? "cliente llamado" : "clientes llamados"}`} />
                 <Indicador
                   etiqueta="Clientes contactados" valor={num(d.periodo.casos_contactados)}
                   detalle={`${pct(d.periodo.casos_contactados, d.periodo.casos_gestionados)} de los llamados`}

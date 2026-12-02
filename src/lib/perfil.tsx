@@ -86,12 +86,14 @@ export function useEstadoPerfil(): Estado {
 
     cargar();
     document.addEventListener("visibilitychange", revisar);
+    const reloj = setInterval(() => void revisar(), 2 * 60_000);
     const { data: sub } = sb.auth.onAuthStateChange((evento) => {
       if (evento === "SIGNED_OUT") setEstado({ fase: "sin_sesion" });
     });
     return () => {
       vivo = false;
       document.removeEventListener("visibilitychange", revisar);
+      clearInterval(reloj);
       sub.subscription.unsubscribe();
     };
   }, []);
