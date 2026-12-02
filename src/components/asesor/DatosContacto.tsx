@@ -135,7 +135,9 @@ export function DatosContacto({ caso, campana, hoy, mostrarAsesor, onCambio }: {
   const extra = caso.datos_extra ?? {};
   const definidos = campos.filter((c) => extra[c.clave] !== undefined && extra[c.clave] !== null && extra[c.clave] !== "");
   const sueltos = Object.keys(extra).filter(
-    (k) => !campos.some((c) => c.clave === k) && extra[k] !== null && extra[k] !== "",
+    (k) => !campos.some((c) => c.clave === k) && extra[k] !== null && extra[k] !== ""
+      // La señal y el segmento ya se muestran arriba, en «Motivo del contacto».
+      && !(caso.origen === "senal" && (k === "Señal" || k === "Segmento")),
   );
   const vencida = !!caso.vencimiento && caso.vencimiento < hoy;
   const estado = ESTADOS_CASO[caso.estado];
@@ -145,6 +147,18 @@ export function DatosContacto({ caso, campana, hoy, mostrarAsesor, onCambio }: {
       titulo="Datos del contacto"
       accion={<Boton variante="secundario" className="min-h-11" onClick={() => setCorrigiendo(true)}>Corregir datos</Boton>}
     >
+      {caso.origen === "senal" && (caso.segmento || caso.senal_tipo) && (
+        <div className="mb-3 rounded-lg bg-violet-50 px-4 py-3 ring-1 ring-inset ring-violet-200">
+          <p className="text-xs font-medium uppercase tracking-wide text-violet-800">Motivo del contacto · {caso.producto}</p>
+          <p className="mt-0.5 break-words text-base font-semibold text-violet-950">
+            {caso.segmento ?? caso.senal_tipo}
+          </p>
+          {caso.segmento && caso.senal_tipo && (
+            <p className="text-xs text-violet-800">Señal: {caso.senal_tipo.replace(/_/g, " ")}</p>
+          )}
+        </div>
+      )}
+
       <div className="grid gap-3 sm:grid-cols-2">
         {caso.telefono
           ? <Telefono numero={caso.telefono} etiqueta="Teléfono" />

@@ -1,6 +1,6 @@
 # CRM CAS
 
-CRM web del contact center (CAS) de Blue Medical para las campañas de Vivolife. Los asesores registran cada llamada a mano; no hay integración con la central telefónica.
+CRM web del contact center (CAS) de Blue Medical. Nació para las campañas de Vivolife y ahora es **multiproducto** (Vivolife, Bluemeds, Servicios clínicos): cada campaña pertenece a un producto. Los contactos llegan por Excel o por **señales** que envía Fabric (ver [docs/senales.md](docs/senales.md)). Los asesores registran cada llamada a mano; no hay integración con la central telefónica.
 
 - Español, moneda Q, zona horaria America/Guatemala.
 - Next.js (App Router) + Tailwind + Supabase (Postgres, Auth, RLS).
@@ -39,6 +39,7 @@ Las migraciones están en `supabase/migrations/` y se aplican en orden. Todo usa
 | `crm_08` … `crm_14` | Código fijo, alcance por campaña, reasignar/archivar, correcciones de seguridad, preregistro |
 | `crm_15_correcciones_qa` | Correcciones de la prueba de QA: cupón solo con pago, compromiso con monto, dashboard por cliente, búsqueda sin tildes, bloqueo de 5 min, supervisor limitado a su equipo, nadie cambia su propio rol, resumen completo de cargas, nombres en el historial |
 | `crm_16_sesion_cerrada` | Una sesión cerrada o revocada pierde el acceso y el rol al instante |
+| `crm_17_productos_senales` | Productos, hash de DPI, fuentes con llave, reglas (señal → campaña), bitácora de señales, prioridad en la cola |
 
 ### Reglas que hace cumplir la base de datos
 
@@ -56,6 +57,8 @@ Las migraciones están en `supabase/migrations/` y se aplican en orden. Todo usa
 12. El supervisor solo asigna, reparte o reasigna a personas del equipo de la campaña y solo ve a esas personas.
 13. Nadie puede cambiar su propio rol, desactivarse ni archivarse.
 14. Cerrar sesión (aquí o en todos los dispositivos) o archivar a alguien corta su acceso a los datos al instante, aunque su token no haya vencido.
+15. Las señales solo entran por el servidor con la llave de una fuente activa; la misma señal no se procesa dos veces; una señal nunca duplica un caso abierto ni crea casos para alguien marcado "No contactar".
+16. El DPI no se guarda: solo su hash. Las señales descartan campos de documento de identidad y cualquier cosa que parezca tarjeta.
 
 ## Despliegue en Vercel
 
@@ -156,10 +159,13 @@ src/app/(app)/                        Pantallas (todas son componentes de client
   page.tsx                            Inicio / cola del día
   contactos/                          Lista y ficha + registro de llamada
   campanas/                           Lista, vista, crear/editar, cargar base
+  senales/                            Señales recibidas, reglas, fuentes y productos
   cupones/ reportes/ historial/ usuarios/ configuracion/
 src/components/                       Interfaz compartida y componentes por área
 src/lib/                              Cliente Supabase, tipos, formatos, Excel, validación de cargas
 supabase/migrations/                  Esquema, seguridad y reglas
+supabase/functions/crm-senales/       Entrada de señales (servidor a servidor, con llave de fuente)
+docs/                                 Análisis, guía de señales y notebook de Fabric
 public/plantillas/                    Plantilla y Excel de ejemplo para cargar bases
 scripts/generar-plantillas.mjs        Regenera los Excel de ejemplo (datos ficticios)
 ```

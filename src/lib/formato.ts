@@ -1,5 +1,5 @@
 // Formatos y etiquetas en español. Moneda Q, zona horaria America/Guatemala (UTC-6, sin horario de verano).
-import type { Categoria, EstadoCampana, EstadoCaso, EstadoCupon, EstadoTarjeta, Rol, TipoCampana } from "./tipos";
+import type { Categoria, EstadoCampana, EstadoCaso, EstadoCupon, EstadoSenal, EstadoTarjeta, Rol, TipoCampana } from "./tipos";
 
 export const ZONA = "America/Guatemala";
 const DESFASE = "-06:00";
@@ -133,6 +133,8 @@ export const TIPOS_CAMPANA: Record<TipoCampana, string> = {
   renovacion: "Renovación",
   mora: "Mora",
   metodo_pago: "Método de pago",
+  retencion: "Retención",
+  venta: "Venta",
   otra: "Otra",
 };
 
@@ -183,6 +185,9 @@ export const ACCIONES: Record<string, string> = {
   desarchivar_campana: "Restauró campaña",
   archivar_usuario: "Archivó usuario",
   desarchivar_usuario: "Restauró usuario",
+  generar_llave: "Generó llave de fuente",
+  recibir_senales: "Recibió señales",
+  reprocesar_senales: "Reprocesó señales",
 };
 
 export const ENTIDADES: Record<string, string> = {
@@ -194,4 +199,19 @@ export const ENTIDADES: Record<string, string> = {
   crm_campana_contactos: "Contacto en campaña",
   crm_cupones: "Cupón",
   crm_refuerzos_whatsapp: "Refuerzo de WhatsApp",
+  crm_productos: "Producto",
+  crm_fuentes: "Fuente de señales",
+  crm_reglas: "Regla de señales",
+  crm_senales: "Señal",
+};
+
+export const ESTADOS_SENAL: Record<EstadoSenal, { etiqueta: string; tono: Tono; ayuda: string }> = {
+  nueva: { etiqueta: "Recibida", tono: "gris", ayuda: "Recibida, todavía sin procesar." },
+  caso_creado: { etiqueta: "Caso creado", tono: "verde", ayuda: "Se creó un caso nuevo en la cola de la campaña." },
+  caso_actualizado: { etiqueta: "Caso ya abierto", tono: "azul", ayuda: "La persona ya tenía un caso abierto; se actualizó con la señal." },
+  caso_reabierto: { etiqueta: "Caso reabierto", tono: "verde", ayuda: "El caso anterior estaba cerrado y volvió a la cola." },
+  sin_regla: { etiqueta: "Sin regla", tono: "ambar", ayuda: "No hay una regla activa para esta señal. Cree la regla y pulse «Reprocesar»." },
+  no_contactar: { etiqueta: "No contactar", tono: "rojo", ayuda: "La persona pidió que no la contacten. No se creó caso." },
+  descartada: { etiqueta: "Descartada", tono: "gris", ayuda: "La persona ya tuvo un caso en la campaña y la regla no lo reabre todavía." },
+  invalida: { etiqueta: "Inválida", tono: "rojo", ayuda: "Faltaba el nombre o un teléfono válido." },
 };

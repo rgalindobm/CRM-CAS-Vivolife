@@ -1,0 +1,284 @@
+"use client";
+
+// Reglas: «cuando llegue la señal X del producto Y, crear el caso en la campaña Z».
+// La campaña es la cola del equipo. Las crea el administrador; el supervisor ve las de sus campañas.
+import Link from "next/link";
+import { useState } from "react";
+import type { FormEvent } from "react";
+import {
+  Aviso, Boton, Campo, Cargando, Casilla, Entrada, Insignia, Modal, Selector, Tabla, Tarjeta, Td, Th, Vacio, useAvisar,
+} from "@/components/ui";
+import { useDatos } from "@/lib/datos";
+import { usePerfil } from "@/lib/perfil";
+import { mensajeError, supabase } from "@/lib/supabase/client";
+import type { AsignacionRegla, Campana, Producto, Regla } from "@/lib/tipos";
+import { nombreSenal } from "./BitacoraSenales";
+
+type CampanaLista = Pick<Campana, "id" | "nombre" | "estado" | "producto_id">;
+
+interface Borrador {
+  id: string | null;
+  nombre: string;
+  producto_id: string;
+  senal_tipo: string;
+  segmento: string;
+  campana_id: string;
+  prioridad: string;
+  asignacion: AsignacionRegla;
+  reabrir: boolean;
+  dias_reapertura: string;
+  activa: boolean;
+}
+
+const TIPO_VALIDO = /^[a-z0-9][a-z0-9_]{1,59}$/;
+
+/** «Cancelación reciente» → «cancelacion_reciente» (así la debe enviar la fuente). */
+function claveSenal(texto: string): string {
+  return texto
+    .normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60);
+}
+
+export function ReglasSenales() {
+  const { esAdmin } = usePerfil();
+  const avisar = useAvisar();
+  const [borrador, setBorrador] = useState<Borrador | null>(null);
+  const [errorForm, setErrorForm] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const [cambiando, setCambiando] = useState<string | null>(null);
+
+  const { datos, cargando, error, recargar } = useDatos(async () => {
+    const sb = supabase();
+    const [reglas, productos, campanas, tipos] = await Promise.all([
+      sb.from("crm_reglas").select("*").order("prioridad").order("nombre"),
+      sb.from("crm_productos").select("id, clave, nombre, activo").order("nombre"),
+      sb.from("crm_campanas").select("id, nombre, estado, producto_id").order("nombre"),
+      sb.rpc("crm_senales_resumen", { p_dias: 90 }),
+    ]);
+    if (reglas.error) throw reglas.error;
+    if (productos.error) throw productos.error;
+    if (campanas.error) throw campanas.error;
+    if (tipos.error) throw tipos.error;
+    return {
+      reglas: reglas.data as Regla[],
+      productos: productos.data as Producto[],
+      campanas: campanas.data as CampanaLista[],
+      // Señales que ya llegaron alguna vez: se sugieren al escribir el tipo.
+      vistas: (tipos.data ?? []) as { producto_id: string; tipo: string }[],
+    };
+  }, []);
+
+  if (error) return <Aviso tipo="error">{error}</Aviso>;
+  if (!datos || cargando) return <Cargando />;
+
+  const { reglas, productos, campanas, vistas } = datos;
+  const producto = (id: string) => productos.find((p) => p.id === id);
+  const campana = (id: string) => campanas.find((c) => c.id === id);
+
+  function abrirNueva() {
+    const activos = productos.filter((p) => p.activo);
+    setErrorForm(null);
+    setBorrador({
+      id: null, nombre: "", producto_id: activos.length === 1 ? activos[0].id : "", senal_tipo: "", segmento: "",
+      campana_id: "", prioridad: "100", asignacion: "cola", reabrir: true, dias_reapertura: "30", activa: true,
+    });
+  }
+
+  function abrirEditar(r: Regla) {
+    setErrorForm(null);
+    setBorrador({
+      id: r.id, nombre: r.nombre, producto_id: r.producto_id, senal_tipo: r.senal_tipo, segmento: r.segmento ?? "",
+      campana_id: r.campana_id, prioridad: String(r.prioridad), asignacion: r.asignacion,
+      reabrir: r.dias_reapertura !== null, dias_reapertura: String(r.dias_reapertura ?? 30), activa: r.activa,
+    });
+  }
+
+  async function guardar(ev: FormEvent) {
+    ev.preventDefault();
+    if (!borrador || guardando) return;
+    const b = borrador;
+    const tipo = claveSenal(b.senal_tipo);
+    const prioridad = Number(b.prioridad);
+    const dias = Number(b.dias_reapertura);
+    if (!b.nombre.trim()) return setErrorForm("Escriba un nombre para la regla.");
+    if (!b.producto_id) return setErrorForm("Elija el producto.");
+    if (!TIPO_VALIDO.test(tipo)) return setErrorForm("Escriba el tipo de señal (por ejemplo: cancelacion_reciente).");
+    if (!b.campana_id) return setErrorForm("Elija la campaña donde caerán los casos.");
+    if (!Number.isInteger(prioridad) || prioridad < 1 || prioridad > 999) return setErrorForm("La prioridad va de 1 a 999.");
+    if (b.reabrir && (!Number.isInteger(dias) || dias < 0 || dias > 3650)) return setErrorForm("Los días para reabrir van de 0 a 3650.");
+
+    setGuardando(true);
+    const { error } = await supabase().rpc("crm_guardar_regla", {
+      p: {
+        ...(b.id ? { id: b.id } : {}),
+        nombre: b.nombre.trim(), senal_tipo: tipo, segmento: b.segmento.trim() || null, campana_id: b.campana_id,
+        prioridad, asignacion: b.asignacion, dias_reapertura: b.reabrir ? dias : null, activa: b.activa,
+      },
+    });
+    setGuardando(false);
+    if (error) {
+      return setErrorForm(
+        /crm_reglas_unica_idx|duplicate key/i.test(error.message)
+          ? "Ya existe una regla para esa señal, segmento y campaña."
+          : mensajeError(error),
+      );
+    }
+    avisar("Regla guardada", "exito");
+    setBorrador(null);
+    recargar();
+  }
+
+  async function cambiarActiva(r: Regla) {
+    setCambiando(r.id);
+    const { error } = await supabase().rpc("crm_guardar_regla", {
+      p: {
+        id: r.id, nombre: r.nombre, senal_tipo: r.senal_tipo, segmento: r.segmento, campana_id: r.campana_id,
+        prioridad: r.prioridad, asignacion: r.asignacion, dias_reapertura: r.dias_reapertura, activa: !r.activa,
+      },
+    });
+    setCambiando(null);
+    if (error) return avisar(mensajeError(error), "error");
+    avisar(r.activa ? `«${r.nombre}» quedó pausada` : `«${r.nombre}» quedó activa`, "exito");
+    recargar();
+  }
+
+  const campanasDelProducto = borrador ? campanas.filter((c) => c.producto_id === borrador.producto_id && c.estado !== "cerrada") : [];
+  const sugeridas = borrador ? [...new Set(vistas.filter((v) => v.producto_id === borrador.producto_id).map((v) => v.tipo))].sort() : [];
+
+  return (
+    <>
+      <Aviso className="mb-4">
+        <p>
+          Una regla dice: <strong>«cuando llegue esta señal de este producto, crear el caso en esta campaña»</strong>. El
+          equipo de la campaña es quien lo atiende. Si la persona ya tiene un caso abierto en la campaña, no se duplica.
+        </p>
+        <p className="mt-1">
+          Si una señal trae un segmento con regla propia (por ejemplo «Mes 6 lípidos»), gana esa regla; si no, la regla
+          general de la señal. Una persona marcada «No contactar» nunca entra.
+        </p>
+      </Aviso>
+
+      <Tarjeta
+        titulo="Reglas"
+        accion={esAdmin ? <Boton tamano="sm" onClick={abrirNueva}>Agregar regla</Boton> : undefined}
+      >
+        {reglas.length === 0 ? (
+          <Vacio titulo="Todavía no hay reglas">
+            {esAdmin
+              ? "Sin reglas, las señales llegan pero no caen en ninguna campaña."
+              : "El administrador crea las reglas. Aquí verá las de sus campañas."}
+          </Vacio>
+        ) : (
+          <Tabla>
+            <thead>
+              <tr><Th>Regla</Th><Th>Cuando llegue</Th><Th>Cae en</Th><Th>Prioridad</Th><Th>Estado</Th>{esAdmin && <Th />}</tr>
+            </thead>
+            <tbody>
+              {reglas.map((r) => {
+                const c = campana(r.campana_id);
+                return (
+                  <tr key={r.id}>
+                    <Td><span className="font-medium text-slate-900">{r.nombre}</span></Td>
+                    <Td>
+                      <span className="font-medium text-slate-900">{nombreSenal(r.senal_tipo)}</span>
+                      <span className="block text-xs text-slate-600">
+                        {producto(r.producto_id)?.nombre ?? "—"} · {r.segmento ? `solo «${r.segmento}»` : "cualquier segmento"}
+                      </span>
+                    </Td>
+                    <Td>
+                      {c ? <Link href={`/campanas/${c.id}`} className="font-medium text-blue-700 hover:underline">{c.nombre}</Link> : "—"}
+                      <span className="block text-xs text-slate-600">
+                        {r.asignacion === "reparto" ? "Se reparte entre los asesores" : "Queda en la cola del equipo"}
+                        {r.dias_reapertura !== null ? ` · reabre tras ${r.dias_reapertura} días` : " · no reabre"}
+                      </span>
+                      {c && c.estado !== "activa" && c.estado !== "pausada" && (
+                        <Insignia tono="ambar" className="mt-1">La campaña no está activa: las señales quedan sin regla</Insignia>
+                      )}
+                    </Td>
+                    <Td className="tabular">{r.prioridad}</Td>
+                    <Td><Insignia tono={r.activa ? "verde" : "gris"}>{r.activa ? "Activa" : "Pausada"}</Insignia></Td>
+                    {esAdmin && (
+                      <Td className="whitespace-nowrap text-right">
+                        <Boton variante="secundario" tamano="sm" onClick={() => abrirEditar(r)}>Editar</Boton>{" "}
+                        <Boton variante="fantasma" tamano="sm" cargando={cambiando === r.id} onClick={() => cambiarActiva(r)}>
+                          {r.activa ? "Pausar" : "Activar"}
+                        </Boton>
+                      </Td>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </Tabla>
+        )}
+      </Tarjeta>
+
+      <Modal
+        abierto={borrador !== null} titulo={borrador?.id ? "Editar regla" : "Nueva regla"} onCerrar={() => setBorrador(null)}
+        pie={
+          <>
+            <Boton variante="secundario" disabled={guardando} onClick={() => setBorrador(null)}>Cancelar</Boton>
+            <Boton type="submit" form="form-regla" cargando={guardando}>Guardar regla</Boton>
+          </>
+        }
+      >
+        {borrador && (
+          <form id="form-regla" onSubmit={guardar} noValidate className="space-y-4">
+            {errorForm && <Aviso tipo="error">{errorForm}</Aviso>}
+            <Campo etiqueta="Nombre" obligatorio>
+              <Entrada value={borrador.nombre} maxLength={120} autoFocus onChange={(e) => setBorrador({ ...borrador, nombre: e.target.value })} />
+            </Campo>
+            <Campo etiqueta="Producto" obligatorio>
+              <Selector value={borrador.producto_id} onChange={(e) => setBorrador({ ...borrador, producto_id: e.target.value, campana_id: "" })}>
+                <option value="">Seleccione…</option>
+                {productos.filter((p) => p.activo || p.id === borrador.producto_id).map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+              </Selector>
+            </Campo>
+            <Campo
+              etiqueta="Tipo de señal" obligatorio
+              ayuda={`Tal como la envía la fuente. Se guarda como: ${claveSenal(borrador.senal_tipo) || "…"}`}
+            >
+              <Entrada
+                value={borrador.senal_tipo} list="senales-vistas" maxLength={60} placeholder="cancelacion_reciente"
+                onChange={(e) => setBorrador({ ...borrador, senal_tipo: e.target.value })}
+              />
+            </Campo>
+            <datalist id="senales-vistas">{sugeridas.map((t) => <option key={t} value={t} />)}</datalist>
+            <Campo etiqueta="Segmento" ayuda="Opcional. Si lo deja vacío, la regla aplica a cualquier segmento de esa señal.">
+              <Entrada value={borrador.segmento} maxLength={120} placeholder="Mes 6 lípidos" onChange={(e) => setBorrador({ ...borrador, segmento: e.target.value })} />
+            </Campo>
+            <Campo
+              etiqueta="Campaña donde caen los casos" obligatorio
+              ayuda={borrador.producto_id && campanasDelProducto.length === 0 ? "Este producto no tiene campañas abiertas. Cree una primero en Campañas." : "El equipo de esta campaña atiende los casos."}
+            >
+              <Selector value={borrador.campana_id} disabled={!borrador.producto_id} onChange={(e) => setBorrador({ ...borrador, campana_id: e.target.value })}>
+                <option value="">Seleccione…</option>
+                {campanasDelProducto.map((c) => <option key={c.id} value={c.id}>{c.nombre}{c.estado !== "activa" ? ` (${c.estado})` : ""}</option>)}
+              </Selector>
+            </Campo>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Campo etiqueta="Prioridad" ayuda="1 se atiende primero; 999 al final.">
+                <Entrada type="number" min={1} max={999} value={borrador.prioridad} onChange={(e) => setBorrador({ ...borrador, prioridad: e.target.value })} />
+              </Campo>
+              <Campo etiqueta="Quién lo atiende">
+                <Selector value={borrador.asignacion} onChange={(e) => setBorrador({ ...borrador, asignacion: e.target.value as AsignacionRegla })}>
+                  <option value="cola">Queda en la cola del equipo</option>
+                  <option value="reparto">Se reparte entre los asesores</option>
+                </Selector>
+              </Campo>
+            </div>
+            <Casilla
+              etiqueta="Si la persona ya tuvo un caso cerrado en esta campaña, volver a abrirlo"
+              checked={borrador.reabrir} onChange={(e) => setBorrador({ ...borrador, reabrir: e.target.checked })}
+            />
+            {borrador.reabrir && (
+              <Campo etiqueta="Solo si pasaron al menos (días)" ayuda="Cuenta desde la última llamada registrada.">
+                <Entrada type="number" min={0} max={3650} value={borrador.dias_reapertura} onChange={(e) => setBorrador({ ...borrador, dias_reapertura: e.target.value })} />
+              </Campo>
+            )}
+          </form>
+        )}
+      </Modal>
+    </>
+  );
+}

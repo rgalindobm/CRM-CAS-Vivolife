@@ -12,11 +12,12 @@ import { useDatos } from "@/lib/datos";
 import { CATEGORIAS, ESTADOS_CAMPANA, TIPOS_CAMPANA } from "@/lib/formato";
 import { usePerfil } from "@/lib/perfil";
 import { mensajeError, supabase } from "@/lib/supabase/client";
-import type { Campana, CampoExtra, EstadoCampana, Resultado, TipoCampana, Usuario } from "@/lib/tipos";
+import type { Campana, CampoExtra, EstadoCampana, Producto, Resultado, TipoCampana, Usuario } from "@/lib/tipos";
 import { CLAVE_BLOQUEADA, TIPOS_CAMPO_EXTRA, claveDeEtiqueta, leerCampana } from "./datos";
 
 interface DatosFormulario {
   campana: Campana | null;
+  productos: Producto[];
   resultados: Resultado[];
   usuarios: Usuario[];
   resultadosCampana: string[];
@@ -33,6 +34,7 @@ interface CampoEditable {
 
 interface Valores {
   nombre: string;
+  producto_id: string;
   tipo: TipoCampana | "";
   descripcion: string;
   fecha_inicio: string;
@@ -58,6 +60,7 @@ type Errores = Partial<Record<CampoConError, string>>;
  */
 const CAMPOS_VALIDADOS: { campo: CampoConError; nombre: string }[] = [
   { campo: "nombre", nombre: "Nombre" },
+  { campo: "producto_id", nombre: "Producto" },
   { campo: "tipo", nombre: "Tipo" },
   { campo: "fecha_fin", nombre: "Fecha de fin" },
   { campo: "meta_diaria", nombre: "Meta diaria" },
@@ -88,13 +91,19 @@ function entero(texto: string): number | null {
 export function FormularioCampana({ campanaId }: { campanaId?: string }) {
   const { datos, cargando, error } = useDatos<DatosFormulario | "no_existe">(async () => {
     const sb = supabase();
-    const [resultados, usuarios] = await Promise.all([
+    const [resultados, usuarios, productos] = await Promise.all([
       sb.from("crm_resultados").select("*").order("orden").order("nombre"),
       sb.from("crm_usuarios").select("*").order("nombre"),
+      sb.from("crm_productos").select("id, clave, nombre, activo").order("nombre"),
     ]);
     if (resultados.error) throw resultados.error;
     if (usuarios.error) throw usuarios.error;
-    const base = { resultados: resultados.data as Resultado[], usuarios: usuarios.data as Usuario[] };
+    if (productos.error) throw productos.error;
+    const base = {
+      resultados: resultados.data as Resultado[],
+      usuarios: usuarios.data as Usuario[],
+      productos: productos.data as Producto[],
+    };
     if (!campanaId) return { ...base, campana: null, resultadosCampana: [], equipoCampana: [] };
 
     const campana = await leerCampana(campanaId);
@@ -132,6 +141,8 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
 
   const [v, setV] = useState<Valores>(() => ({
     nombre: campana?.nombre ?? "",
+    // Con un solo producto activo no hay nada que elegir.
+    producto_id: campana?.producto_id ?? (datos.productos.filter((p) => p.activo).length === 1 ? datos.productos.filter((p) => p.activo)[0].id : ""),
     tipo: campana?.tipo ?? "",
     descripcion: campana?.descripcion ?? "",
     fecha_inicio: campana?.fecha_inicio ?? "",
@@ -217,6 +228,7 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
     const e: Errores = {};
     const nombre = v.nombre.trim();
     if (!nombre) e.nombre = "Escriba el nombre de la campaña";
+    if (!v.producto_id) e.producto_id = "Elija el producto de la campaña";
     if (!v.tipo) e.tipo = "Elija el tipo de campaña";
     if (v.fecha_inicio && v.fecha_fin && v.fecha_fin < v.fecha_inicio) {
       e.fecha_fin = "La fecha de fin no puede ser anterior a la de inicio";
@@ -248,6 +260,7 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
       p: {
         ...(campana ? { id: campana.id } : {}),
         nombre,
+        producto_id: v.producto_id,
         tipo: v.tipo,
         descripcion: v.descripcion.trim() || null,
         fecha_inicio: v.fecha_inicio || null,
@@ -310,6 +323,15 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
           <div className="grid gap-4 sm:grid-cols-2">
             <Campo etiqueta="Nombre" obligatorio error={errores.nombre} className="sm:col-span-2">
               <Entrada id={idCampo("nombre")} name="nombre" value={v.nombre} onChange={(e) => cambiar("nombre", e.target.value)} maxLength={120} autoFocus={esNueva} />
+            </Campo>
+            <Campo
+              etiqueta="Producto" obligatorio error={errores.producto_id} className="sm:col-span-2"
+              ayuda="Las señales y las bases de este producto caen en esta campaña."
+            >
+              <Selector id={idCampo("producto_id")} name="producto_id" value={v.producto_id} onChange={(e) => cambiar("producto_id", e.target.value)}>
+                <option value="">Seleccione…</option>
+                {datos.productos.filter((p) => p.activo || p.id === campana?.producto_id).map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+              </Selector>
             </Campo>
             <Campo etiqueta="Tipo" obligatorio error={errores.tipo}>
               <Selector id={idCampo("tipo")} name="tipo" value={v.tipo} onChange={(e) => cambiar("tipo", e.target.value as TipoCampana | "")}>

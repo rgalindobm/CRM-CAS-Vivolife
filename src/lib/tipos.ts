@@ -16,7 +16,7 @@ export interface Usuario extends Perfil {
   creado_en: string;
 }
 
-export type TipoCampana = "renovacion" | "mora" | "metodo_pago" | "otra";
+export type TipoCampana = "renovacion" | "mora" | "metodo_pago" | "retencion" | "venta" | "otra";
 export type EstadoCampana = "borrador" | "activa" | "pausada" | "cerrada";
 
 export interface CampoExtra {
@@ -27,6 +27,7 @@ export interface CampoExtra {
 
 export interface Campana {
   id: string;
+  producto_id: string;
   nombre: string;
   tipo: TipoCampana;
   descripcion: string | null;
@@ -138,6 +139,14 @@ export interface Caso {
   monto_recuperado: number;
   datos_extra: Record<string, string | number | boolean>;
   tomado_por: string | null;
+  producto_id: string;
+  producto: string;
+  /** De dónde salió el caso: una base cargada o una señal recibida de una fuente. */
+  origen: OrigenCaso;
+  senal_tipo: string | null;
+  segmento: string | null;
+  prioridad: number;
+  ultima_senal_en: string | null;
   tomado_hasta: string | null;
   creado_en: string;
 }
@@ -410,4 +419,83 @@ export interface Exportacion {
   hasta: string | null;
   filas: Record<string, unknown>[];
   resumen: Dashboard | null;
+}
+
+// ---------------------------------------------------------------- productos, fuentes, reglas y señales
+
+export type OrigenCaso = "carga" | "senal";
+
+export interface Producto {
+  id: string;
+  clave: string;
+  nombre: string;
+  activo: boolean;
+}
+
+/** Sistema que envía señales al CRM (por ejemplo un notebook de Fabric). */
+export interface Fuente {
+  id: string;
+  producto_id: string;
+  nombre: string;
+  tipo: "fabric" | "api" | "otro";
+  activa: boolean;
+  /** Últimos 4 caracteres de la llave vigente (la llave completa no se guarda). */
+  llave_pista: string | null;
+  llave_generada_en: string | null;
+  ultimo_uso_en: string | null;
+  creado_en: string;
+}
+
+export type AsignacionRegla = "cola" | "reparto";
+
+/** «Señal X del producto → caso en la campaña Z». */
+export interface Regla {
+  id: string;
+  producto_id: string;
+  nombre: string;
+  senal_tipo: string;
+  segmento: string | null;
+  campana_id: string;
+  prioridad: number;
+  asignacion: AsignacionRegla;
+  dias_reapertura: number | null;
+  activa: boolean;
+  creado_en: string;
+}
+
+export type EstadoSenal =
+  | "nueva"
+  | "caso_creado"
+  | "caso_actualizado"
+  | "caso_reabierto"
+  | "sin_regla"
+  | "no_contactar"
+  | "descartada"
+  | "invalida";
+
+export interface Senal {
+  id: string;
+  fuente_id: string;
+  producto_id: string;
+  tipo: string;
+  nombre: string | null;
+  telefono: string | null;
+  segmento: string | null;
+  datos: Record<string, string | number | boolean>;
+  ocurrida_en: string | null;
+  recibida_en: string;
+  estado: EstadoSenal;
+  detalle: string | null;
+  regla_id: string | null;
+  campana_id: string | null;
+  caso_id: string | null;
+}
+
+/** Fila de `crm_senales_resumen()`. */
+export interface ResumenSenal {
+  producto_id: string;
+  tipo: string;
+  estado: EstadoSenal;
+  total: number;
+  ultima: string;
 }
