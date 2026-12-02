@@ -58,8 +58,10 @@ export function mensajeError(e: unknown): string {
   if (typeof e === "string") return e;
   const m = (e as { message?: string }).message;
   if (!m) return "Ocurrió un error";
+  // Los mensajes propios del CRM (en español) se muestran tal cual, aunque vengan con código de permiso.
   if (/row-level security|permission denied/i.test(m)) return "No tiene permiso para esta acción";
   if (/duplicate key/i.test(m)) return "Ya existe un registro con esos datos";
-  if (/Failed to fetch|NetworkError/i.test(m)) return "Sin conexión. Intente de nuevo";
+  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return "Sin conexión con el CRM. Revise su internet e intente de nuevo";
+  if (/JWT expired|session.*not.*found/i.test(m)) return "Su sesión venció. Vuelva a entrar";
   return m;
 }

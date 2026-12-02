@@ -42,6 +42,80 @@ export function BarraAvance({ etiqueta, valor, total, textoValor, textoTotal, no
   );
 }
 
+// ---------------------------------------------------------------- tabla que se apila en pantallas angostas
+export interface ColumnaDatos<T> {
+  titulo: string;
+  valor: (fila: T) => ReactNode;
+  /** Números: alineados a la derecha en la tabla. */
+  numero?: boolean;
+}
+
+/** Desde qué ancho se muestra la tabla; por debajo, cada fila es una tarjeta «etiqueta: valor». */
+type Corte = "sm" | "md" | "lg" | "xl";
+const CORTES: Record<Corte, { tabla: string; lista: string }> = {
+  sm: { tabla: "hidden sm:block", lista: "sm:hidden" },
+  md: { tabla: "hidden md:block", lista: "md:hidden" },
+  lg: { tabla: "hidden lg:block", lista: "lg:hidden" },
+  xl: { tabla: "hidden xl:block", lista: "xl:hidden" },
+};
+
+/**
+ * Tabla de datos legible en celular: la primera columna es el título de cada tarjeta y el resto
+ * se muestra como pares «etiqueta: valor». Desde `corte` se ve como tabla normal.
+ */
+export function TablaDatos<T>({ columnas, filas, clave, corte = "md", sinSombra = false, etiqueta }: {
+  columnas: ColumnaDatos<T>[];
+  filas: T[];
+  clave: (fila: T) => string;
+  corte?: Corte;
+  sinSombra?: boolean;
+  /** Nombre accesible de la tabla. */
+  etiqueta?: string;
+}) {
+  const [primera, ...resto] = columnas;
+  const c = CORTES[corte];
+  return (
+    <>
+      <div className={c.tabla}>
+        <Tabla className={sinSombra ? "shadow-none" : undefined}>
+          {etiqueta && <caption className="sr-only">{etiqueta}</caption>}
+          <thead>
+            <tr>
+              {columnas.map((col) => <Th key={col.titulo} className={col.numero ? "text-right" : undefined}>{col.titulo}</Th>)}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {filas.map((f) => (
+              <tr key={clave(f)}>
+                {columnas.map((col, i) => (
+                  <Td key={col.titulo} className={cx(i === 0 && "font-medium", col.numero && "tabular whitespace-nowrap text-right")}>
+                    {col.valor(f)}
+                  </Td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </Tabla>
+      </div>
+      <ul className={cx(c.lista, "grid gap-2 md:grid-cols-2")} aria-label={etiqueta}>
+        {filas.map((f) => (
+          <li key={clave(f)} className="min-w-0 rounded-lg bg-white px-4 py-3 ring-1 ring-slate-200">
+            <p className="font-semibold text-slate-900">{primera.valor(f)}</p>
+            <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2">
+              {resto.map((col) => (
+                <div key={col.titulo} className="min-w-0">
+                  <dt className="text-xs text-slate-600">{col.titulo}</dt>
+                  <dd className={cx("text-sm font-medium text-slate-900", col.numero && "tabular")}>{col.valor(f)}</dd>
+                </div>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 export function Rejilla({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={cx("grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6", className)}>{children}</div>;
 }
@@ -66,21 +140,19 @@ export function BloqueCupones({ cupones }: { cupones: NonNullable<Dashboard["cup
 }
 
 // ---------------------------------------------------------------- mora y refuerzo de WhatsApp
-function FilaRefuerzo({ nombre, g }: { nombre: string; g: DashboardGrupoRefuerzo }) {
-  return (
-    <tr>
-      <Td className="font-medium">{nombre}</Td>
-      <Td className="tabular text-right">{num(g.casos)}</Td>
-      <Td className="tabular text-right">
-        {num(g.contactados)} <span className="text-slate-500">({pct(g.contactados, g.casos)})</span>
-      </Td>
-      <Td className="tabular text-right">
-        {num(g.recuperados)} <span className="text-slate-500">({pct(g.recuperados, g.casos)})</span>
-      </Td>
-      <Td className="tabular text-right">{q(g.monto_recuperado)}</Td>
-    </tr>
-  );
-}
+const COLUMNAS_REFUERZO: ColumnaDatos<{ nombre: string; g: DashboardGrupoRefuerzo }>[] = [
+  { titulo: "Grupo", valor: (f) => f.nombre },
+  { titulo: "Casos", valor: (f) => num(f.g.casos), numero: true },
+  {
+    titulo: "Contactados", numero: true,
+    valor: (f) => <>{num(f.g.contactados)} <span className="font-normal text-slate-600">({pct(f.g.contactados, f.g.casos)})</span></>,
+  },
+  {
+    titulo: "Recuperados", numero: true,
+    valor: (f) => <>{num(f.g.recuperados)} <span className="font-normal text-slate-600">({pct(f.g.recuperados, f.g.casos)})</span></>,
+  },
+  { titulo: "Q recuperado", valor: (f) => q(f.g.monto_recuperado), numero: true },
+];
 
 export function BloqueMora({ mora }: { mora: NonNullable<Dashboard["mora"]> }) {
   const enMora = n(mora.monto_en_mora);
@@ -92,21 +164,13 @@ export function BloqueMora({ mora }: { mora: NonNullable<Dashboard["mora"]> }) {
         valor={recuperado} total={enMora} textoValor={q(recuperado)} textoTotal={q(enMora)}
       />
       <h3 className="mb-2 mt-5 text-sm font-semibold text-slate-800">¿Ayuda el refuerzo de WhatsApp?</h3>
-      <Tabla className="shadow-none">
-        <thead>
-          <tr>
-            <Th>Grupo</Th>
-            <Th className="text-right">Casos</Th>
-            <Th className="text-right">Contactados</Th>
-            <Th className="text-right">Recuperados</Th>
-            <Th className="text-right">Q recuperado</Th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
-          <FilaRefuerzo nombre="Con refuerzo de WhatsApp" g={mora.con_refuerzo} />
-          <FilaRefuerzo nombre="Sin refuerzo" g={mora.sin_refuerzo} />
-        </tbody>
-      </Tabla>
+      <TablaDatos
+        sinSombra corte="md" columnas={COLUMNAS_REFUERZO} clave={(f) => f.nombre} etiqueta="Resultados con y sin refuerzo de WhatsApp"
+        filas={[
+          { nombre: "Con refuerzo de WhatsApp", g: mora.con_refuerzo },
+          { nombre: "Sin refuerzo", g: mora.sin_refuerzo },
+        ]}
+      />
       <p className="mt-2 text-xs text-slate-500">
         Los porcentajes son sobre los casos de cada grupo. Un caso cuenta &quot;con refuerzo&quot; si Vivolife le envió al menos un WhatsApp.
       </p>
@@ -130,28 +194,20 @@ export function BloqueTarjetas({ tarjetas }: { tarjetas: NonNullable<Dashboard["
         <Indicador etiqueta="Tarjetas actualizadas" valor={num(t.tarjetas_actualizadas)} tono="verde" detalle="Total de la campaña" />
         <Indicador etiqueta="Cobros recuperados" valor={q(t.cobros_recuperados)} tono="verde" />
       </div>
-      <Tabla className="mt-4 shadow-none">
-        <thead>
-          <tr>
-            <Th>Situación al cargar la base</Th>
-            <Th className="text-right">En la base</Th>
-            <Th className="text-right">Resueltas</Th>
-            <Th className="text-right">%</Th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
-          {filas.map((f) => (
-            <tr key={f.nombre}>
-              <Td className="font-medium">{f.nombre}</Td>
-              <Td className="tabular text-right">{num(f.base)}</Td>
-              <Td className="tabular text-right">
-                {num(f.hechas)} <span className="text-slate-500">{f.verbo}</span>
-              </Td>
-              <Td className="tabular text-right">{pct(f.hechas, f.base)}</Td>
-            </tr>
-          ))}
-        </tbody>
-      </Tabla>
+      <div className="mt-4">
+        <TablaDatos
+          sinSombra corte="sm" clave={(f) => f.nombre} filas={filas} etiqueta="Tarjetas resueltas por situación"
+          columnas={[
+            { titulo: "Situación al cargar la base", valor: (f) => f.nombre },
+            { titulo: "En la base", valor: (f) => num(f.base), numero: true },
+            {
+              titulo: "Resueltas", numero: true,
+              valor: (f) => <>{num(f.hechas)} <span className="font-normal text-slate-600">{f.verbo}</span></>,
+            },
+            { titulo: "%", valor: (f) => pct(f.hechas, f.base), numero: true },
+          ]}
+        />
+      </div>
     </Tarjeta>
   );
 }

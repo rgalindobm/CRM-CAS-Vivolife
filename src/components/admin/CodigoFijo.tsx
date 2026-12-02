@@ -5,7 +5,7 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Aviso, Boton, Campo, Entrada, Modal, useAvisar } from "@/components/ui";
-import { supabase } from "@/lib/supabase/client";
+import { mensajeError, supabase } from "@/lib/supabase/client";
 
 const MINIMO = 10;
 
@@ -41,6 +41,33 @@ export function BotonCodigoFijo() {
   );
 }
 
+/** Campo de código con botón «Mostrar» / «Ocultar» al lado. */
+function CampoCodigo({ etiqueta, ayuda, valor, onCambio, autoFocus }: {
+  etiqueta: string; ayuda?: string; valor: string; onCambio: (v: string) => void; autoFocus?: boolean;
+}) {
+  const [ver, setVer] = useState(false);
+  return (
+    <div>
+      <div className="flex items-end gap-2">
+        <Campo etiqueta={etiqueta} className="min-w-0 flex-1">
+          <Entrada
+            type={ver ? "text" : "password"} autoComplete="new-password" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+            value={valor} onChange={(e) => onCambio(e.target.value)} autoFocus={autoFocus}
+          />
+        </Campo>
+        <Boton
+          variante="secundario" className="w-24 shrink-0" aria-pressed={ver}
+          aria-label={ver ? `Ocultar ${etiqueta.toLowerCase()}` : `Mostrar ${etiqueta.toLowerCase()}`}
+          onClick={() => setVer((v) => !v)}
+        >
+          {ver ? "Ocultar" : "Mostrar"}
+        </Boton>
+      </div>
+      {ayuda && <p className="mt-1 text-xs text-slate-600">{ayuda}</p>}
+    </div>
+  );
+}
+
 function ModalCodigoFijo({ onCerrar }: { onCerrar: () => void }) {
   const avisar = useAvisar();
   const [codigo, setCodigo] = useState("");
@@ -51,11 +78,20 @@ function ModalCodigoFijo({ onCerrar }: { onCerrar: () => void }) {
   async function guardar(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    // La pantalla de inicio recorta los espacios de los extremos: un código así nunca coincidiría.
+    if (!codigo.trim()) return setError("El código no puede ser solo espacios.");
+    if (codigo !== codigo.trim()) return setError("El código no puede empezar ni terminar con espacios.");
     if (codigo.length < MINIMO) return setError(`Use al menos ${MINIMO} caracteres.`);
     if (/^(\d)\1+$/.test(codigo) || /^(0123456789|1234567890)/.test(codigo)) return setError("Ese código es muy fácil de adivinar.");
     if (codigo !== repetir) return setError("Los dos códigos no coinciden.");
     setGuardando(true);
-    const { error } = await supabase().auth.updateUser({ password: codigo });
+    let error: { message: string } | null;
+    try {
+      ({ error } = await supabase().auth.updateUser({ password: codigo }));
+    } catch (e) {
+      setGuardando(false);
+      return setError(mensajeError(e));
+    }
     setGuardando(false);
     if (error) {
       return setError(
@@ -67,7 +103,7 @@ function ModalCodigoFijo({ onCerrar }: { onCerrar: () => void }) {
               ? "Ese código es muy débil o aparece en listas públicas. Elija otro."
               : /reauth/i.test(error.message)
                 ? "Por seguridad, cierre sesión, vuelva a entrar y repita este paso."
-                : error.message,
+                : mensajeError(error),
       );
     }
     avisar("Código fijo guardado", "exito");
@@ -90,14 +126,13 @@ function ModalCodigoFijo({ onCerrar }: { onCerrar: () => void }) {
           <p className="mt-1">{AYUDA}</p>
           <p className="mt-1">Al guardar un código nuevo, este reemplaza al anterior.</p>
         </Aviso>
-        <Campo etiqueta="Nuevo código" ayuda={`Mínimo ${MINIMO} caracteres. Puede combinar letras y números.`}>
-          <Entrada type="password" autoComplete="new-password" value={codigo} onChange={(e) => setCodigo(e.target.value)} autoFocus />
-        </Campo>
-        <Campo etiqueta="Repita el código">
-          <Entrada type="password" autoComplete="new-password" value={repetir} onChange={(e) => setRepetir(e.target.value)} />
-        </Campo>
+        <CampoCodigo
+          etiqueta="Nuevo código" valor={codigo} onCambio={setCodigo} autoFocus
+          ayuda={`Mínimo ${MINIMO} caracteres, sin espacios al inicio ni al final. Puede combinar letras y números.`}
+        />
+        <CampoCodigo etiqueta="Repita el código" valor={repetir} onCambio={setRepetir} />
         {error && <Aviso tipo="error">{error}</Aviso>}
-        <p className="text-xs text-slate-500">No lo comparta. Si alguien más lo conoce, cámbielo aquí. El cambio queda en el historial (sin el código).</p>
+        <p className="text-xs text-slate-600">No lo comparta. Si alguien más lo conoce, cámbielo aquí. El cambio queda en el historial (sin el código).</p>
       </form>
     </Modal>
   );

@@ -10,7 +10,10 @@ import { useDatos } from "@/lib/datos";
 import { CATEGORIAS } from "@/lib/formato";
 import { mensajeError, supabase } from "@/lib/supabase/client";
 import type { Categoria } from "@/lib/tipos";
-import { codigoError } from "./errores";
+import { codigoError, mensajeAdmin } from "./errores";
+
+/** Nombre para comparar: sin mayúsculas ni espacios en los extremos (igual que el índice único del servidor). */
+const claveNombre = (t: string) => t.trim().toLowerCase();
 
 export type TipoCatalogo = "resultados" | "motivos";
 
@@ -45,7 +48,7 @@ const CONFIG: Record<TipoCatalogo, {
     titulo: "Resultados de llamada",
     singular: "resultado",
     nuevo: "Agregar resultado",
-    repetido: "Ya existe un resultado con ese nombre",
+    repetido: "Ya existe un resultado con ese nombre (sin importar mayúsculas). Use otro nombre o edite el existente.",
     vacio: "Todavía no hay resultados de llamada",
     inactivo: "Un resultado inactivo deja de aparecer al registrar llamadas. Las llamadas ya registradas lo conservan.",
   },
@@ -55,7 +58,7 @@ const CONFIG: Record<TipoCatalogo, {
     titulo: "Motivos",
     singular: "motivo",
     nuevo: "Agregar motivo",
-    repetido: "Ya existe un motivo con ese nombre",
+    repetido: "Ya existe un motivo con ese nombre (sin importar mayúsculas). Use otro nombre o edite el existente.",
     vacio: "Todavía no hay motivos",
     inactivo: "Un motivo inactivo deja de aparecer al registrar llamadas. Las llamadas ya registradas lo conservan.",
   },
@@ -94,7 +97,9 @@ export function Catalogo({ tipo }: { tipo: TipoCatalogo }) {
   function abrirNuevo() {
     const mayor = (filas ?? []).reduce((m, f) => Math.max(m, f.orden), 0);
     setBorrador({
-      id: null, nombre: "", categoria: "contactado", requiere_motivo: false, requiere_fecha: false, orden: String(mayor + 10), activo: true,
+      id: null, nombre: "", categoria: "contactado", requiere_motivo: false, requiere_fecha: false,
+      // El orden máximo permitido es 9999.
+      orden: String(Math.min(mayor + 10, 9999)), activo: true,
     });
   }
 
@@ -114,22 +119,25 @@ export function Catalogo({ tipo }: { tipo: TipoCatalogo }) {
     setCambiando(f.id);
     const { error } = await supabase().from(cfg.tabla).update({ activo: !f.activo }).eq("id", f.id);
     setCambiando(null);
-    if (error) return avisar(mensajeError(error), "error");
+    if (error) return avisar(mensajeAdmin(error, mensajeError), "error");
     avisar(f.activo ? `«${f.nombre}» quedó inactivo` : `«${f.nombre}» quedó activo`, "exito");
     recargar();
   }
 
-  function acciones(f: Fila) {
+  function acciones(f: Fila, compactas = false) {
     return (
       <>
-        <Boton variante="secundario" tamano="sm" onClick={() => abrirEditar(f)}>Editar</Boton>
+        <Boton variante="secundario" tamano="sm" className={compactas ? "px-2.5" : undefined} onClick={() => abrirEditar(f)}>Editar</Boton>
         <Boton
-          variante={f.activo ? "fantasma" : "secundario"} tamano="sm" className="min-w-24"
+          variante={f.activo ? "fantasma" : "secundario"} tamano="sm" className={compactas ? "min-w-22 px-2.5" : "min-w-24"}
           cargando={cambiando === f.id} onClick={() => cambiarActivo(f)}
         >
           {f.activo ? "Desactivar" : "Activar"}
         </Boton>
-        <Boton variante="fantasma" tamano="sm" className="text-red-700 hover:bg-red-50" onClick={() => setPorEliminar(f)}>
+        <Boton
+          variante="fantasma" tamano="sm" className={cx("text-red-700 hover:bg-red-50", compactas && "px-2.5")}
+          onClick={() => setPorEliminar(f)}
+        >
           Eliminar
         </Boton>
       </>
@@ -155,8 +163,7 @@ export function Catalogo({ tipo }: { tipo: TipoCatalogo }) {
                     <Th className="w-16">Orden</Th>
                     <Th>Nombre</Th>
                     {esResultados && <Th>Categoría</Th>}
-                    {esResultados && <Th>Requiere motivo</Th>}
-                    {esResultados && <Th>Exige fecha de próximo contacto</Th>}
+                    {esResultados && <Th>Reglas</Th>}
                     <Th>Estado</Th>
                     <Th className="text-right">Acciones</Th>
                   </tr>
@@ -166,16 +173,22 @@ export function Catalogo({ tipo }: { tipo: TipoCatalogo }) {
                     const cat = f.categoria ? CATEGORIAS[f.categoria] : undefined;
                     return (
                       <tr key={f.id} className={f.activo ? undefined : "bg-slate-50/70"}>
-                        <Td className="tabular text-slate-500">{f.orden}</Td>
-                        <Td className={f.activo ? "font-medium text-slate-900" : "font-medium text-slate-500"}>{f.nombre}</Td>
+                        <Td className="tabular text-slate-600">{f.orden}</Td>
+                        <Td className={cx("break-words font-medium", f.activo ? "text-slate-900" : "text-slate-600")}>{f.nombre}</Td>
                         {esResultados && (
                           <Td>{cat ? <Insignia tono={cat.tono}>{cat.etiqueta}</Insignia> : (f.categoria ?? "—")}</Td>
                         )}
-                        {esResultados && <Td>{f.requiere_motivo ? "Sí" : "No"}</Td>}
-                        {esResultados && <Td className={exigeFecha(f) === "No aplica" ? "text-slate-400" : undefined}>{exigeFecha(f)}</Td>}
+                        {esResultados && (
+                          <Td className="whitespace-nowrap text-xs">
+                            <span className="block">Pide motivo: <strong className="font-semibold">{f.requiere_motivo ? "Sí" : "No"}</strong></span>
+                            <span className="block" title={AYUDA_FECHA}>
+                              Pide fecha: <strong className="font-semibold">{exigeFecha(f)}</strong>
+                            </span>
+                          </Td>
+                        )}
                         <Td><Insignia tono={f.activo ? "verde" : "gris"}>{f.activo ? "Activo" : "Inactivo"}</Insignia></Td>
                         <Td>
-                          <div className="flex justify-end gap-2">{acciones(f)}</div>
+                          <div className="flex flex-nowrap justify-end gap-1.5">{acciones(f, true)}</div>
                         </Td>
                       </tr>
                     );
@@ -191,8 +204,8 @@ export function Catalogo({ tipo }: { tipo: TipoCatalogo }) {
                 return (
                   <li key={f.id} className={cx("rounded-xl p-4 ring-1 ring-slate-200", f.activo ? "bg-white" : "bg-slate-50")}>
                     <div className="flex items-start justify-between gap-3">
-                      <p className={cx("min-w-0 font-semibold", f.activo ? "text-slate-900" : "text-slate-500")}>{f.nombre}</p>
-                      <span className="tabular shrink-0 text-xs text-slate-500">Orden {f.orden}</span>
+                      <p className={cx("min-w-0 font-semibold", f.activo ? "text-slate-900" : "text-slate-600")}>{f.nombre}</p>
+                      <span className="tabular shrink-0 text-xs text-slate-600">Orden {f.orden}</span>
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       {cat && <Insignia tono={cat.tono}>{cat.etiqueta}</Insignia>}
@@ -200,8 +213,8 @@ export function Catalogo({ tipo }: { tipo: TipoCatalogo }) {
                     </div>
                     {esResultados && (
                       <dl className="mt-3 space-y-1 text-sm">
-                        <div className="flex justify-between gap-3"><dt className="text-slate-500">Requiere motivo</dt><dd>{f.requiere_motivo ? "Sí" : "No"}</dd></div>
-                        <div className="flex justify-between gap-3"><dt className="text-slate-500">Exige fecha de próximo contacto</dt><dd>{exigeFecha(f)}</dd></div>
+                        <div className="flex justify-between gap-3"><dt className="text-slate-600">Requiere motivo</dt><dd>{f.requiere_motivo ? "Sí" : "No"}</dd></div>
+                        <div className="flex justify-between gap-3"><dt className="text-slate-600">Exige fecha de próximo contacto</dt><dd>{exigeFecha(f)}</dd></div>
                       </dl>
                     )}
                     <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">{acciones(f)}</div>
@@ -209,7 +222,7 @@ export function Catalogo({ tipo }: { tipo: TipoCatalogo }) {
                 );
               })}
             </ul>
-            <p className="mt-3 text-xs text-slate-500">
+            <p className="mt-3 text-xs text-slate-600">
               {filas.length} en total · {filas.filter((f) => f.activo).length} activos. {cfg.inactivo}
             </p>
           </>
@@ -221,6 +234,7 @@ export function Catalogo({ tipo }: { tipo: TipoCatalogo }) {
           key={borrador.id ?? "nuevo"}
           tipo={tipo}
           inicial={borrador}
+          existentes={(filas ?? []).filter((f) => f.id !== borrador.id).map((f) => f.nombre)}
           onCerrar={() => setBorrador(null)}
           onGuardado={() => {
             setBorrador(null);
@@ -246,8 +260,8 @@ export function Catalogo({ tipo }: { tipo: TipoCatalogo }) {
 }
 
 // ---------------------------------------------------------------- Agregar / editar
-function ModalEdicion({ tipo, inicial, onCerrar, onGuardado }: {
-  tipo: TipoCatalogo; inicial: Borrador; onCerrar: () => void; onGuardado: () => void;
+function ModalEdicion({ tipo, inicial, existentes, onCerrar, onGuardado }: {
+  tipo: TipoCatalogo; inicial: Borrador; existentes: string[]; onCerrar: () => void; onGuardado: () => void;
 }) {
   const cfg = CONFIG[tipo];
   const esResultados = tipo === "resultados";
@@ -263,6 +277,7 @@ function ModalEdicion({ tipo, inicial, onCerrar, onGuardado }: {
     const nombre = b.nombre.trim();
     const orden = Number(b.orden);
     if (!nombre) return setError("Escriba el nombre.");
+    if (existentes.some((x) => claveNombre(x) === claveNombre(nombre))) return setError(cfg.repetido);
     if (b.orden.trim() === "" || !Number.isInteger(orden) || orden < 0 || orden > 9999) {
       return setError("El orden debe ser un número entero entre 0 y 9999.");
     }
@@ -281,7 +296,7 @@ function ModalEdicion({ tipo, inicial, onCerrar, onGuardado }: {
       : supabase().from(cfg.tabla).insert(valores);
     const { error: err } = await consulta;
     setGuardando(false);
-    if (err) return setError(codigoError(err) === "23505" ? cfg.repetido : mensajeError(err));
+    if (err) return setError(codigoError(err) === "23505" ? cfg.repetido : mensajeAdmin(err, mensajeError));
     avisar(b.id ? "Cambios guardados" : `Se agregó el ${cfg.singular}`, "exito");
     onGuardado();
   }

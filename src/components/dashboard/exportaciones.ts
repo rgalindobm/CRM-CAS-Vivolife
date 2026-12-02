@@ -1,10 +1,10 @@
 // Exportaciones a Excel: llamada a crm_exportar y columnas con títulos en español.
 // OJO: cada llamada a crm_exportar queda registrada en el historial; llámela solo cuando el usuario pide descargar.
-import type { HojaExcel } from "@/lib/excel";
-import { ESTADOS_CASO, ESTADOS_CUPON, ESTADOS_TARJETA, fecha, pct } from "@/lib/formato";
+import type { FormatoExcel, HojaExcel } from "@/lib/excel";
+import { ESTADOS_CASO, ESTADOS_CUPON, ESTADOS_TARJETA } from "@/lib/formato";
 import { supabase } from "@/lib/supabase/client";
 import type { EstadoCaso, EstadoCupon, EstadoTarjeta, Exportacion, TipoExportacion } from "@/lib/tipos";
-import { n, recuperacionesEfectivas } from "./calculos";
+import { baseVigente, n, recuperacionesEfectivas } from "./calculos";
 
 export type Columna = HojaExcel["columnas"][number];
 type Fila = Record<string, unknown>;
@@ -40,7 +40,7 @@ export function paraArchivo(texto: string | null | undefined): string {
 
 // ---------------------------------------------------------------- gestiones
 export const COLUMNAS_GESTIONES: Columna[] = [
-  { titulo: "Fecha y hora", clave: "fecha_hora", ancho: 18 },
+  { titulo: "Fecha y hora", clave: "fecha_hora", ancho: 18, formato: "fechaHora" },
   { titulo: "Campaña", clave: "campana", ancho: 28 },
   { titulo: "ID de suscripción", clave: "id_suscripcion", ancho: 20, formato: "texto" },
   { titulo: "Contacto", clave: "contacto", ancho: 32 },
@@ -50,11 +50,11 @@ export const COLUMNAS_GESTIONES: Columna[] = [
   { titulo: "Motivo", clave: "motivo", ancho: 24 },
   { titulo: "Comentario", clave: "comentario", ancho: 50 },
   { titulo: "Próxima acción", clave: "proxima_accion", ancho: 28 },
-  { titulo: "Próxima fecha", clave: "proxima_fecha", ancho: 18 },
+  { titulo: "Próxima fecha", clave: "proxima_fecha", ancho: 18, formato: "fechaHora" },
   { titulo: "Monto comprometido", clave: "compromiso_monto", ancho: 20, formato: "moneda" },
-  { titulo: "Fecha de compromiso", clave: "compromiso_fecha", ancho: 20 },
+  { titulo: "Fecha de compromiso", clave: "compromiso_fecha", ancho: 20, formato: "fecha" },
   { titulo: "Monto recuperado", clave: "monto_recuperado", ancho: 18, formato: "moneda" },
-  { titulo: "Intento", clave: "intento", ancho: 10 },
+  { titulo: "Intento", clave: "intento", ancho: 10, formato: "numero" },
 ];
 
 export function hojaGestiones(filas: Fila[], nombre = "Gestiones"): HojaExcel {
@@ -70,16 +70,16 @@ const COLUMNAS_CASOS: Columna[] = [
   { titulo: "Teléfono 2", clave: "telefono2", ancho: 14, formato: "texto" },
   { titulo: "Correo", clave: "correo", ancho: 30 },
   { titulo: "Plan", clave: "plan", ancho: 22 },
-  { titulo: "Vencimiento", clave: "vencimiento", ancho: 14 },
+  { titulo: "Vencimiento", clave: "vencimiento", ancho: 14, formato: "fecha" },
   { titulo: "Estado de tarjeta", clave: "estado_tarjeta", ancho: 18 },
   { titulo: "Asesor", clave: "asesor", ancho: 24 },
   { titulo: "Estado", clave: "estado", ancho: 20 },
-  { titulo: "Intentos", clave: "intentos", ancho: 10 },
-  { titulo: "Última gestión", clave: "ultima_gestion", ancho: 18 },
+  { titulo: "Intentos", clave: "intentos", ancho: 10, formato: "numero" },
+  { titulo: "Última gestión", clave: "ultima_gestion", ancho: 18, formato: "fechaHora" },
   { titulo: "Último resultado", clave: "ultimo_resultado", ancho: 28 },
-  { titulo: "Próximo contacto", clave: "proximo_contacto", ancho: 18 },
+  { titulo: "Próximo contacto", clave: "proximo_contacto", ancho: 18, formato: "fechaHora" },
   { titulo: "Monto comprometido", clave: "compromiso_monto", ancho: 20, formato: "moneda" },
-  { titulo: "Fecha de compromiso", clave: "compromiso_fecha", ancho: 20 },
+  { titulo: "Fecha de compromiso", clave: "compromiso_fecha", ancho: 20, formato: "fecha" },
   { titulo: "Monto pendiente", clave: "monto_pendiente", ancho: 18, formato: "moneda" },
   { titulo: "Monto recuperado", clave: "monto_recuperado", ancho: 18, formato: "moneda" },
   { titulo: "Cupón", clave: "cupon", ancho: 32 },
@@ -136,7 +136,7 @@ export function hojaCasos(filas: Fila[], etiquetas: Record<string, string> = {})
 
 // ---------------------------------------------------------------- cupones
 const COLUMNAS_CUPONES: Columna[] = [
-  { titulo: "Número", clave: "numero", ancho: 10 },
+  { titulo: "Número", clave: "numero", ancho: 10, formato: "numero" },
   { titulo: "Código", clave: "codigo", ancho: 36, formato: "texto" },
   { titulo: "Estado", clave: "estado", ancho: 14 },
   { titulo: "Campaña", clave: "campana", ancho: 28 },
@@ -144,8 +144,8 @@ const COLUMNAS_CUPONES: Columna[] = [
   { titulo: "Contacto", clave: "contacto", ancho: 32 },
   { titulo: "Teléfono", clave: "telefono", ancho: 14, formato: "texto" },
   { titulo: "Asignado por", clave: "asignado_por", ancho: 24 },
-  { titulo: "Asignado el", clave: "asignado_en", ancho: 18 },
-  { titulo: "Canjeado el", clave: "canjeado_en", ancho: 18 },
+  { titulo: "Asignado el", clave: "asignado_en", ancho: 18, formato: "fechaHora" },
+  { titulo: "Canjeado el", clave: "canjeado_en", ancho: 18, formato: "fechaHora" },
   { titulo: "Sede", clave: "sede", ancho: 22 },
   { titulo: "Referencia (pedido)", clave: "referencia", ancho: 22, formato: "texto" },
 ];
@@ -159,59 +159,81 @@ export function hojaCupones(filas: Fila[]): HojaExcel {
 }
 
 // ---------------------------------------------------------------- reporte diario para Vivolife
-/** Hojas del reporte diario: Resumen, Gestiones del día y Por asesor. */
+type FilaResumen = { indicador: string; valor: string | number | null; formato?: FormatoExcel };
+
+/**
+ * Hojas del reporte diario: Resumen, Gestiones del día y Por asesor.
+ * El Resumen usa los mismos números y nombres que la pantalla de Reportes: las recuperaciones y los
+ * compromisos cuentan clientes (casos) distintos; el número de gestiones va aparte.
+ */
 export function hojasReporteDiario(exp: Exportacion, dia: string): HojaExcel[] {
   const d = exp.resumen;
-  const resumen: { indicador: string; valor: string | number }[] = [];
-  const fila = (indicador: string, valor: string | number) => resumen.push({ indicador, valor });
-  const monto = (v: number | string | null | undefined) => Math.round(n(v) * 100) / 100;
+  const resumen: FilaResumen[] = [];
+  const fila = (indicador: string, valor: string | number | null, formato?: FormatoExcel) =>
+    resumen.push({ indicador, valor, formato });
+  const monto = (indicador: string, v: number | string | null | undefined) =>
+    fila(indicador, Math.round(n(v) * 100) / 100, "moneda");
+  const tasa = (indicador: string, a: number, b: number) => fila(indicador, b > 0 ? a / b : null, "porcentaje");
 
   fila("Campaña", exp.campana ?? d?.campana.nombre ?? "");
-  fila("Fecha", fecha(dia));
+  fila("Fecha", dia, "fecha");
   if (d) {
     const rec = recuperacionesEfectivas(d.periodo);
-    fila("Base (contactos en la campaña)", n(d.foto.base));
-    fila("Gestiones del día", n(d.periodo.gestiones));
+    const bv = baseVigente(d.foto);
+    const gestCompromiso = Math.max(n(d.periodo.gestiones_compromiso), n(d.periodo.compromisos_generados));
+    fila("Base (contactos cargados en la campaña)", bv.cargados);
+    if (bv.resueltos > 0) {
+      fila("Resueltos por la base (ya no vienen en el archivo)", bv.resueltos);
+      fila("Base vigente (cargados − resueltos sin gestión)", bv.vigente);
+    }
+    fila("Gestiones del día (llamadas registradas)", n(d.periodo.gestiones));
+    fila("Clientes llamados en el día", n(d.periodo.casos_gestionados));
     fila("Clientes contactados en el día", n(d.periodo.casos_contactados));
-    fila("Compromisos de pago del día", n(d.periodo.compromisos_generados));
-    fila("Compromisos de pago del día (Q)", monto(d.periodo.monto_comprometido));
-    fila("Recuperaciones efectivas del día", rec.cantidad);
-    fila("Recuperaciones efectivas del día (Q)", monto(rec.monto));
-    fila("  Registradas en gestión", rec.porGestion);
+    fila("Clientes con compromiso de pago nuevo en el día", n(d.periodo.compromisos_generados));
+    if (gestCompromiso > n(d.periodo.compromisos_generados)) fila("  Gestiones de compromiso del día", gestCompromiso);
+    monto("Compromisos de pago del día (Q)", d.periodo.monto_comprometido);
+    fila("Recuperaciones efectivas del día (clientes)", rec.cantidad);
+    fila("  Clientes que pagaron o renovaron (registrado en gestión)", rec.porGestion);
+    if (rec.gestionesExito > rec.porGestion) fila("  Gestiones de pago del día", rec.gestionesExito);
     fila("  Confirmadas por la base", rec.porBase);
+    monto("Recuperaciones efectivas del día (Q)", rec.monto);
+    tasa("Conversión del día (recuperaciones / base vigente)", rec.cantidad, bv.vigente);
     if (d.campana.tipo === "metodo_pago") {
       fila("Métodos de pago actualizados en el día", n(d.periodo.metodos_actualizados));
     }
-    fila("Casos pendientes", n(d.foto.pendientes));
+    fila("Casos pendientes (al descargar)", n(d.foto.pendientes));
     fila("Casos sin contacto (gestionados que no contestan)", n(d.foto.sin_contacto));
     fila("Casos agotados (sin más intentos)", n(d.foto.agotados));
-    fila("Acumulado: contactos gestionados", n(d.foto.gestionados));
-    fila("Acumulado: contactos contactados", n(d.foto.contactados));
-    fila("Acumulado: recuperados", n(d.meta.recuperados));
-    fila("Acumulado: monto recuperado (Q)", monto(d.foto.monto_recuperado));
-    fila("Monto pendiente (Q)", monto(d.foto.monto_pendiente));
+    fila("Acumulado: clientes gestionados", n(d.foto.gestionados));
+    fila("Acumulado: clientes contactados", n(d.foto.contactados));
+    fila("Acumulado: clientes recuperados", n(d.meta.recuperados));
+    monto("Acumulado: monto recuperado (Q)", d.foto.monto_recuperado);
+    monto("Monto pendiente (Q)", d.foto.monto_pendiente);
 
     if (d.cupones) {
       const c = d.cupones;
-      fila("Cupones usados", `${n(c.usados)} de ${n(c.total)}`);
+      fila("Cupones en total", n(c.total));
+      fila("Cupones usados (asignados o canjeados)", n(c.usados));
       fila("Cupones disponibles", n(c.disponibles));
       fila("Cupones asignados (sin canjear)", n(c.asignados));
       fila("Cupones canjeados", n(c.canjeados));
-      fila("Tasa de canje (canjeados / usados)", pct(c.canjeados, c.usados));
+      tasa("Tasa de canje (canjeados / usados)", n(c.canjeados), n(c.usados));
     }
     if (d.mora) {
       const m = d.mora;
-      fila("Monto en mora (Q)", monto(m.monto_en_mora));
-      fila("Monto recuperado de la mora (Q)", monto(m.monto_recuperado));
-      fila("Porcentaje recuperado de la mora", pct(n(m.monto_recuperado), n(m.monto_en_mora)));
+      monto("Monto en mora (Q)", m.monto_en_mora);
+      monto("Monto recuperado de la mora (Q)", m.monto_recuperado);
+      tasa("Porcentaje recuperado de la mora", n(m.monto_recuperado), n(m.monto_en_mora));
       for (const [nombre, g] of [
         ["Con refuerzo de WhatsApp", m.con_refuerzo],
         ["Sin refuerzo", m.sin_refuerzo],
       ] as const) {
         fila(`${nombre}: casos`, n(g.casos));
-        fila(`${nombre}: contactados`, `${n(g.contactados)} (${pct(g.contactados, g.casos)})`);
-        fila(`${nombre}: recuperados`, `${n(g.recuperados)} (${pct(g.recuperados, g.casos)})`);
-        fila(`${nombre}: recuperado (Q)`, monto(g.monto_recuperado));
+        fila(`${nombre}: contactados`, n(g.contactados));
+        tasa(`${nombre}: % contactados`, n(g.contactados), n(g.casos));
+        fila(`${nombre}: recuperados`, n(g.recuperados));
+        tasa(`${nombre}: % recuperados`, n(g.recuperados), n(g.casos));
+        monto(`${nombre}: recuperado (Q)`, g.monto_recuperado);
       }
     }
     if (d.tarjetas) {
@@ -221,7 +243,7 @@ export function hojasReporteDiario(exp: Exportacion, dia: string): HojaExcel[] {
       fila("Clientes sin tarjeta en la base", n(t.sin_tarjeta.base));
       fila("Clientes sin tarjeta que registraron una", n(t.sin_tarjeta.registraron));
       fila("Total de tarjetas actualizadas", n(t.tarjetas_actualizadas));
-      fila("Cobros recuperados (Q)", monto(t.cobros_recuperados));
+      monto("Cobros recuperados (Q)", t.cobros_recuperados);
     }
   }
 
@@ -229,21 +251,23 @@ export function hojasReporteDiario(exp: Exportacion, dia: string): HojaExcel[] {
     {
       nombre: "Resumen",
       columnas: [
-        { titulo: "Indicador", clave: "indicador", ancho: 48 },
-        { titulo: "Valor", clave: "valor", ancho: 32 },
+        { titulo: "Indicador", clave: "indicador", ancho: 56 },
+        { titulo: "Valor", clave: "valor", ancho: 24 },
       ],
       filas: resumen,
+      formatoCelda: (f, clave) => (clave === "valor" ? (f.formato as FormatoExcel | undefined) : undefined),
+      filtro: false,
     },
     hojaGestiones(exp.filas, "Gestiones del día"),
     {
       nombre: "Por asesor",
       columnas: [
         { titulo: "Asesor", clave: "asesor", ancho: 28 },
-        { titulo: "Gestiones", clave: "gestiones", ancho: 12 },
-        { titulo: "Casos", clave: "casos", ancho: 12 },
-        { titulo: "Contactados", clave: "contactados", ancho: 14 },
-        { titulo: "Compromisos", clave: "compromisos", ancho: 14 },
-        { titulo: "Recuperados", clave: "recuperados", ancho: 14 },
+        { titulo: "Gestiones", clave: "gestiones", ancho: 12, formato: "numero" },
+        { titulo: "Clientes llamados", clave: "casos", ancho: 16, formato: "numero" },
+        { titulo: "Clientes contactados", clave: "contactados", ancho: 18, formato: "numero" },
+        { titulo: "Clientes con compromiso", clave: "compromisos", ancho: 20, formato: "numero" },
+        { titulo: "Clientes recuperados", clave: "recuperados", ancho: 18, formato: "numero" },
         { titulo: "Monto recuperado", clave: "monto_recuperado", ancho: 18, formato: "moneda" },
       ],
       filas: (d?.por_asesor ?? []).map((a) => ({ ...a })),

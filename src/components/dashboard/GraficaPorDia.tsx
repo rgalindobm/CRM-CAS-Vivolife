@@ -4,9 +4,11 @@
 import { useState } from "react";
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { TooltipContentProps } from "recharts";
-import { Pestanas, Tabla, Td, Th, Vacio } from "@/components/ui";
+import { Pestanas, Vacio } from "@/components/ui";
 import { fecha, num, q } from "@/lib/formato";
 import type { Dashboard } from "@/lib/tipos";
+import { TablaDatos } from "./piezas";
+import type { ColumnaDatos } from "./piezas";
 
 type Dia = Dashboard["por_dia"][number];
 
@@ -35,7 +37,7 @@ function TooltipDia({ active, payload, label }: TooltipContentProps) {
       {dia && (
         <>
           <p className="mt-1 flex justify-between gap-4 border-t border-slate-100 pt-1 text-slate-700">
-            <span>Compromisos</span>
+            <span>Clientes con compromiso</span>
             <span className="tabular font-semibold text-slate-900">{num(dia.compromisos)}</span>
           </p>
           <p className="flex justify-between gap-4 text-slate-700">
@@ -48,32 +50,23 @@ function TooltipDia({ active, payload, label }: TooltipContentProps) {
   );
 }
 
+const COLUMNAS_DIAS: ColumnaDatos<Dia>[] = [
+  { titulo: "Día", valor: (d) => <span className="whitespace-nowrap">{fecha(d.fecha)}</span> },
+  { titulo: "Gestiones", valor: (d) => num(d.gestiones), numero: true },
+  { titulo: "Contactados", valor: (d) => num(d.contactados), numero: true },
+  { titulo: "Con compromiso", valor: (d) => num(d.compromisos), numero: true },
+  { titulo: "Recuperados", valor: (d) => num(d.recuperados), numero: true },
+  { titulo: "Q recuperado", valor: (d) => q(d.monto_recuperado), numero: true },
+];
+
 function TablaDias({ dias }: { dias: Dia[] }) {
   return (
-    <Tabla className="shadow-none">
-      <thead>
-        <tr>
-          <Th>Día</Th>
-          <Th className="text-right">Gestiones</Th>
-          <Th className="text-right">Contactados</Th>
-          <Th className="text-right">Compromisos</Th>
-          <Th className="text-right">Recuperados</Th>
-          <Th className="text-right">Q recuperado</Th>
-        </tr>
-      </thead>
-      <tbody className="divide-y divide-slate-100">
-        {dias.map((d) => (
-          <tr key={d.fecha}>
-            <Td className="whitespace-nowrap font-medium">{fecha(d.fecha)}</Td>
-            <Td className="tabular text-right">{num(d.gestiones)}</Td>
-            <Td className="tabular text-right">{num(d.contactados)}</Td>
-            <Td className="tabular text-right">{num(d.compromisos)}</Td>
-            <Td className="tabular text-right">{num(d.recuperados)}</Td>
-            <Td className="tabular text-right">{q(d.monto_recuperado)}</Td>
-          </tr>
-        ))}
-      </tbody>
-    </Tabla>
+    <>
+      <TablaDatos sinSombra corte="xl" columnas={COLUMNAS_DIAS} filas={dias} clave={(d) => d.fecha} etiqueta="Gestiones por día" />
+      <p className="mt-2 text-xs text-slate-600">
+        Contactados, con compromiso y recuperados cuentan clientes distintos de cada día; gestiones cuenta llamadas.
+      </p>
+    </>
   );
 }
 

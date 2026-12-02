@@ -6,7 +6,7 @@ import { SoloRol } from "@/components/SoloRol";
 import {
   Aviso, Boton, Campo, Cargando, Encabezado, Entrada, Insignia, Modal, Selector, Tabla, Tarjeta, Td, Th, Vacio, cx, useAvisar,
 } from "@/components/ui";
-import { codigoError } from "@/components/admin/errores";
+import { codigoError, mensajeAdmin } from "@/components/admin/errores";
 import { BotonGenerarAcceso } from "@/components/admin/ModalAcceso";
 import type { UsuarioArchivable } from "@/components/admin/tiposArchivado";
 import { InterruptorArchivados, useVerArchivados } from "@/components/admin/verArchivados";
@@ -21,9 +21,14 @@ const ROLES_ORDEN: Rol[] = ["asesor", "supervisor", "admin"];
 
 const DESCRIPCION_ROLES: Record<Rol, string> = {
   asesor: "ve y registra solo sus contactos asignados.",
-  supervisor: "ve todo, carga bases, asigna, exporta, maneja cupones y ve el avance por asesor.",
-  admin: "todo lo anterior, más campañas, usuarios, resultados y motivos.",
+  supervisor: "ve y gestiona sus campañas y a su equipo: carga bases, asigna, exporta, maneja cupones y ve el avance por asesor.",
+  admin: "ve y gestiona todas las campañas, y además administra campañas, usuarios, resultados y motivos.",
 };
+
+const FILA_PROPIA = "Es su usuario: pida a otro administrador los cambios de rol o acceso.";
+
+/** Errores de esta pantalla, en español (incluye los cambios sobre el propio usuario, 42501). */
+const textoError = (e: unknown) => mensajeAdmin(e, mensajeError);
 
 const TONO_ROL: Record<Rol, "gris" | "azul" | "morado"> = { asesor: "gris", supervisor: "azul", admin: "morado" };
 /** Orden de la lista: administradores, supervisores, asesores. */
@@ -78,6 +83,7 @@ function Usuarios() {
   const [cambiando, setCambiando] = useState<string | null>(null);
   const [cambioRol, setCambioRol] = useState<{ usuario: Usuario; nuevo: Rol } | null>(null);
   const [archivando, setArchivando] = useState<Usuario | null>(null);
+  const [desactivando, setDesactivando] = useState<Usuario | null>(null);
   const [texto, setTexto] = useState("");
   const [filtroRol, setFiltroRol] = useState<Rol | "">("");
 
@@ -112,12 +118,14 @@ function Usuarios() {
   const idsClave = usuarios?.map((u) => u.id).join(",") ?? "";
   const conteos = useDatos(async (): Promise<Record<string, Conteo>> => (idsClave ? contarCasos(idsClave.split(",")) : {}), [idsClave]);
 
-  async function cambiarActivo(u: Usuario) {
+  /** Activar es inmediato; desactivar pide confirmación (ModalDesactivar). */
+  async function activar(u: Usuario) {
     setCambiando(u.id);
-    const { error } = await supabase().from("crm_usuarios").update({ activo: !u.activo }).eq("id", u.id);
+    const { data, error } = await supabase().from("crm_usuarios").update({ activo: true }).eq("id", u.id).select("id");
     setCambiando(null);
-    if (error) return avisar(mensajeError(error), "error");
-    avisar(u.activo ? `${u.nombre} ya no tiene acceso` : `${u.nombre} tiene acceso de nuevo`, "exito");
+    if (error) return avisar(textoError(error), "error");
+    if (!data || data.length === 0) return avisar(`No se pudo activar a ${u.nombre}. Recargue la página e intente de nuevo.`, "error");
+    avisar(`${u.nombre} tiene acceso de nuevo. Use «Generar acceso» para enviarle cómo entrar.`, "exito");
     recargar();
   }
 
@@ -125,7 +133,7 @@ function Usuarios() {
     setCambiando(u.id);
     const { error } = await supabase().rpc("crm_archivar_usuario", { p_usuario: u.id, p_archivar: false });
     setCambiando(null);
-    if (error) return avisar(mensajeError(error), "error");
+    if (error) return avisar(textoError(error), "error");
     avisar(`${u.nombre} se restauró. Sigue inactivo: use «Activar» para que vuelva a entrar.`, "exito");
     recargar();
   }
@@ -144,12 +152,12 @@ function Usuarios() {
 
   // ---- piezas que se repiten en la tabla (escritorio) y en las tarjetas (móvil)
   function controlRol(u: Usuario) {
-    if (!esAdmin || u.archivado) return <Insignia tono={TONO_ROL[u.rol]}>{ROLES[u.rol]}</Insignia>;
-    const soyYo = u.id === perfil.id;
+    // En la fila propia no se ofrece el cambio de rol (el servidor tampoco lo permite).
+    if (!esAdmin || u.archivado || u.id === perfil.id) return <Insignia tono={TONO_ROL[u.rol]}>{ROLES[u.rol]}</Insignia>;
     return (
       <Selector
-        aria-label={`Rol de ${u.nombre}`} value={u.rol} disabled={soyYo || cambiando === u.id}
-        title={soyYo ? "No puede cambiar su propio rol. Pídalo a otro administrador." : "Cambiar el rol"}
+        aria-label={`Rol de ${u.nombre}`} value={u.rol} disabled={cambiando === u.id}
+        title="Cambiar el rol"
         className="w-full py-1.5 sm:w-44"
         onChange={(e) => setCambioRol({ usuario: u, nuevo: e.target.value as Rol })}
       >
@@ -159,28 +167,28 @@ function Usuarios() {
   }
 
   function celdaEquipo(u: Usuario) {
-    if (equipos.error && !equipos.datos) return <span className="text-slate-400">—</span>;
-    if (!equipos.datos) return <span className="text-slate-400">…</span>;
+    if (equipos.error && !equipos.datos) return <span className="text-slate-600">—</span>;
+    if (!equipos.datos) return <span className="text-slate-600">…</span>;
     const nombres = equipos.datos[u.id] ?? [];
-    if (nombres.length === 0) return <span className="text-slate-400">Ninguna</span>;
+    if (nombres.length === 0) return <span className="text-slate-600">Ninguna</span>;
     const visibles = nombres.slice(0, 3);
     return (
       <span title={nombres.join(", ")}>
         {visibles.join(", ")}
-        {nombres.length > visibles.length && <span className="text-slate-500"> +{nombres.length - visibles.length} más</span>}
+        {nombres.length > visibles.length && <span className="text-slate-600"> +{nombres.length - visibles.length} más</span>}
       </span>
     );
   }
 
   function celdaCasos(u: Usuario) {
-    if (!conteos.datos) return <span className="text-slate-400">…</span>;
+    if (!conteos.datos) return <span className="text-slate-600">…</span>;
     const c = conteos.datos[u.id];
-    if (c === undefined || c === null) return <span className="text-slate-400">—</span>;
-    if (c.total === 0) return <span className="text-slate-500">Ninguno</span>;
+    if (c === undefined || c === null) return <span className="text-slate-600">—</span>;
+    if (c.total === 0) return <span className="text-slate-600">Ninguno</span>;
     return (
       <span className="tabular">
         <strong className="text-slate-900">{num(c.pendientes)}</strong> pendientes
-        <span className="text-slate-500"> · {num(c.total)} en total</span>
+        <span className="text-slate-600"> · {num(c.total)} en total</span>
       </span>
     );
   }
@@ -204,21 +212,17 @@ function Usuarios() {
     return (
       <>
         {(esAdmin || u.rol === "asesor") && <BotonGenerarAcceso usuario={u} />}
-        {esAdmin && (
+        {esAdmin && <Boton variante="secundario" tamano="sm" onClick={() => setEditando(u)}>Editar</Boton>}
+        {esAdmin && soyYo && <p className="basis-full text-xs text-slate-600">{FILA_PROPIA}</p>}
+        {esAdmin && !soyYo && (
           <>
-            <Boton variante="secundario" tamano="sm" onClick={() => setEditando(u)}>Editar</Boton>
             <Boton
-              variante={u.activo ? "fantasma" : "secundario"} tamano="sm" className="min-w-24" disabled={soyYo}
-              title={soyYo ? "No puede desactivar su propio usuario" : undefined}
-              cargando={cambiando === u.id} onClick={() => void cambiarActivo(u)}
+              variante={u.activo ? "fantasma" : "secundario"} tamano="sm" className="min-w-24"
+              cargando={cambiando === u.id} onClick={() => (u.activo ? setDesactivando(u) : void activar(u))}
             >
               {u.activo ? "Desactivar" : "Activar"}
             </Boton>
-            <Boton
-              variante="fantasma" tamano="sm" className="text-red-700 hover:bg-red-50" disabled={soyYo}
-              title={soyYo ? "No puede archivar su propio usuario" : undefined}
-              onClick={() => setArchivando(u)}
-            >
+            <Boton variante="fantasma" tamano="sm" className="text-red-700 hover:bg-red-50" onClick={() => setArchivando(u)}>
               Archivar
             </Boton>
           </>
@@ -250,7 +254,8 @@ function Usuarios() {
 
       <Aviso tipo="info" className="mt-5">
         <strong>Cómo entra cada persona:</strong> pulse <em>Generar acceso</em> y envíele el mensaje por Teams o WhatsApp.
-        Trae un enlace y un código de un solo uso (vencen en 1 hora). No se usan contraseñas ni correo.
+        Trae un enlace y un código: son el mismo acceso, sirve una sola vez con cualquiera de los dos y vence en 1 hora.
+        No se usan contraseñas ni correo.
       </Aviso>
 
       <div className="mt-5 flex flex-wrap items-end gap-3">
@@ -297,8 +302,8 @@ function Usuarios() {
                     <tr key={u.id} className={cx("align-top", (!u.activo || u.archivado) && "bg-slate-50/70")}>
                       <Td>
                         <span className="font-medium text-slate-900">{u.nombre}</span>
-                        {u.id === perfil.id && <span className="ml-2 text-xs font-normal text-slate-500">(usted)</span>}
-                        <span className="block break-all text-xs text-slate-500">{u.email}</span>
+                        {u.id === perfil.id && <span className="ml-2 text-xs font-normal text-slate-600">(usted)</span>}
+                        <span className="block break-all text-xs text-slate-600">{u.email}</span>
                       </Td>
                       <Td className="min-w-40">{controlRol(u)}</Td>
                       <Td className="max-w-56 break-words">{celdaEquipo(u)}</Td>
@@ -319,21 +324,21 @@ function Usuarios() {
                 <li key={u.id} className={cx("rounded-xl p-4 shadow-sm ring-1 ring-slate-200", u.activo && !u.archivado ? "bg-white" : "bg-slate-50")}>
                   <p className="font-semibold text-slate-900">
                     {u.nombre}
-                    {u.id === perfil.id && <span className="ml-2 text-xs font-normal text-slate-500">(usted)</span>}
+                    {u.id === perfil.id && <span className="ml-2 text-xs font-normal text-slate-600">(usted)</span>}
                   </p>
-                  <p className="break-all text-sm text-slate-500">{u.email}</p>
+                  <p className="break-all text-sm text-slate-600">{u.email}</p>
                   <div className="mt-2">{celdaEstado(u)}</div>
                   <dl className="mt-3 space-y-2 text-sm">
                     <div>
-                      <dt className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Rol</dt>
+                      <dt className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-600">Rol</dt>
                       <dd>{controlRol(u)}</dd>
                     </div>
                     <div>
-                      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Campañas (equipo)</dt>
+                      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-600">Campañas (equipo)</dt>
                       <dd className="text-slate-800">{celdaEquipo(u)}</dd>
                     </div>
                     <div>
-                      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Casos asignados</dt>
+                      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-600">Casos asignados</dt>
                       <dd className="text-slate-800">{celdaCasos(u)}</dd>
                     </div>
                   </dl>
@@ -344,7 +349,7 @@ function Usuarios() {
           </>
         )}
         {usuarios && usuarios.length > 0 && (
-          <p className="mt-3 text-xs text-slate-500">
+          <p className="mt-3 text-xs text-slate-600">
             {lista.length === usuarios.length ? `${usuarios.length} usuarios` : `${lista.length} de ${usuarios.length} usuarios`} · {activos} activos.
             Los usuarios no se borran: para quitar el acceso, desactívelos; para sacarlos de las listas, archívelos
             (su historial de llamadas se conserva).
@@ -373,6 +378,18 @@ function Usuarios() {
           onCerrar={() => setCambioRol(null)}
           onHecho={() => {
             setCambioRol(null);
+            recargar();
+          }}
+        />
+      )}
+
+      {desactivando && (
+        <ModalDesactivar
+          key={desactivando.id}
+          usuario={desactivando}
+          onCerrar={() => setDesactivando(null)}
+          onHecho={() => {
+            setDesactivando(null);
             recargar();
           }}
         />
@@ -408,7 +425,7 @@ function ModalCambioRol({ usuario, nuevo, onCerrar, onHecho }: {
     setError(null);
     const { data, error: err } = await supabase().from("crm_usuarios").update({ rol: nuevo }).eq("id", usuario.id).select("id");
     setGuardando(false);
-    if (err) return setError(mensajeError(err));
+    if (err) return setError(textoError(err));
     if (!data || data.length === 0) return setError("No se pudo cambiar el rol.");
     avisar(`${usuario.nombre} ahora es ${ROLES[nuevo]}`, "exito");
     onHecho();
@@ -436,6 +453,48 @@ function ModalCambioRol({ usuario, nuevo, onCerrar, onHecho }: {
   );
 }
 
+// ---------------------------------------------------------------- Desactivar (quitar el acceso)
+function ModalDesactivar({ usuario, onCerrar, onHecho }: { usuario: Usuario; onCerrar: () => void; onHecho: () => void }) {
+  const avisar = useAvisar();
+  const [trabajando, setTrabajando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function desactivar() {
+    if (trabajando) return;
+    setTrabajando(true);
+    setError(null);
+    const { data, error: err } = await supabase().from("crm_usuarios").update({ activo: false }).eq("id", usuario.id).select("id");
+    setTrabajando(false);
+    if (err) return setError(textoError(err));
+    if (!data || data.length === 0) return setError("No se pudo quitar el acceso. Recargue la página e intente de nuevo.");
+    avisar(`${usuario.nombre} ya no tiene acceso`, "exito");
+    onHecho();
+  }
+
+  return (
+    <Modal
+      abierto titulo="Desactivar usuario" onCerrar={() => { if (!trabajando) onCerrar(); }}
+      pie={
+        <>
+          <Boton variante="secundario" disabled={trabajando} onClick={onCerrar}>Cancelar</Boton>
+          <Boton variante="peligro" cargando={trabajando} onClick={() => void desactivar()}>Sí, quitar el acceso</Boton>
+        </>
+      }
+    >
+      <p className="text-sm text-slate-800">¿Quitar el acceso a <strong>{usuario.nombre}</strong> ({usuario.email})?</p>
+      <p className="mt-2 text-sm text-slate-700">
+        Se cerrará su sesión y no podrá entrar hasta que lo active de nuevo. Sus casos asignados y su historial no cambian.
+      </p>
+      {usuario.rol === "admin" && (
+        <Aviso tipo="alerta" className="mt-3">
+          Es administrador: se borra su código fijo y no se recupera al activarlo. Tendrá que crear uno nuevo.
+        </Aviso>
+      )}
+      {error && <Aviso tipo="error" className="mt-3">{error}</Aviso>}
+    </Modal>
+  );
+}
+
 // ---------------------------------------------------------------- Archivar
 function ModalArchivar({ usuario, conteo, onCerrar, onHecho }: {
   usuario: Usuario; conteo: Conteo; onCerrar: () => void; onHecho: () => void;
@@ -450,7 +509,7 @@ function ModalArchivar({ usuario, conteo, onCerrar, onHecho }: {
     setError(null);
     const { error: err } = await supabase().rpc("crm_archivar_usuario", { p_usuario: usuario.id, p_archivar: true });
     setTrabajando(false);
-    if (err) return setError(mensajeError(err));
+    if (err) return setError(textoError(err));
     avisar(`${usuario.nombre} quedó archivado`, "exito");
     onHecho();
   }
@@ -490,7 +549,7 @@ function FormularioAgregar({ onAgregado }: { onAgregado: () => void }) {
   const [rol, setRol] = useState<Rol>("asesor");
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [agregado, setAgregado] = useState<string | null>(null);
+  const [agregado, setAgregado] = useState<Usuario | null>(null);
 
   async function agregar(e: FormEvent) {
     e.preventDefault();
@@ -501,15 +560,19 @@ function FormularioAgregar({ onAgregado }: { onAgregado: () => void }) {
     if (!nombreLimpio) return setError("Escriba el nombre de la persona.");
     setError(null);
     setGuardando(true);
-    const { error: err } = await supabase().from("crm_usuarios").insert({ email: correo, nombre: nombreLimpio, rol });
+    const { data, error: err } = await supabase()
+      .from("crm_usuarios")
+      .insert({ email: correo, nombre: nombreLimpio, rol })
+      .select("id, email, nombre, rol, activo, archivado, auth_user_id, creado_en")
+      .single();
     setGuardando(false);
     if (err) {
-      return setError(codigoError(err) === "23505" ? "Ese correo ya está registrado" : mensajeError(err));
+      return setError(codigoError(err) === "23505" ? "Ese correo ya está registrado" : textoError(err));
     }
     setEmail("");
     setNombre("");
     setRol("asesor");
-    setAgregado(nombreLimpio);
+    setAgregado((data as Usuario | null) ?? { id: "", email: correo, nombre: nombreLimpio, rol, activo: true, auth_user_id: null, creado_en: "" });
     avisar("Usuario agregado", "exito");
     onAgregado();
   }
@@ -538,8 +601,15 @@ function FormularioAgregar({ onAgregado }: { onAgregado: () => void }) {
       {error && <Aviso tipo="error" className="mt-3">{error}</Aviso>}
       {agregado && !error && (
         <Aviso tipo="exito" className="mt-3">
-          <strong>{agregado}</strong> ya está en la lista. La persona entra con su correo en la pantalla de inicio de sesión;
-          recibirá un enlace. No se crea contraseña.
+          <p>
+            Listo: <strong>{agregado.nombre}</strong> ya está en la lista. Ahora pulse «Generar acceso» en su fila (o aquí
+            abajo) y envíele el enlace y el código por Teams o WhatsApp. No recibe ningún correo y no se crea contraseña.
+          </p>
+          {agregado.id && (
+            <div className="mt-2">
+              <BotonGenerarAcceso usuario={agregado} />
+            </div>
+          )}
         </Aviso>
       )}
     </Tarjeta>
@@ -566,7 +636,7 @@ function ModalEditar({ usuario, soyYo, onCerrar, onGuardado }: {
     const cambios = soyYo ? { nombre: nombreLimpio } : { nombre: nombreLimpio, rol };
     const { error: err } = await supabase().from("crm_usuarios").update(cambios).eq("id", usuario.id);
     setGuardando(false);
-    if (err) return setError(mensajeError(err));
+    if (err) return setError(textoError(err));
     avisar("Usuario actualizado", "exito");
     onGuardado();
   }

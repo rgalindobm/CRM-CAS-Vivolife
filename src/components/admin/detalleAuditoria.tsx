@@ -18,8 +18,79 @@ import {
 } from "@/lib/formato";
 import type { Auditoria } from "@/lib/tipos";
 
-/** id (uuid) → nombre, para mostrar personas, campañas, resultados y motivos en vez de identificadores. */
+/**
+ * id (uuid) → nombre, para mostrar personas, campañas, resultados, motivos y contactos en vez de identificadores.
+ * Personas: «Nombre (correo)»; contactos y casos: «Nombre (ID de suscripción)» (los resuelve crm_nombres).
+ */
 export type Nombres = Record<string, string>;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Todos los identificadores (uuid) que aparecen en un valor de auditoría, para pedir sus nombres en lote. */
+export function uuidsEn(v: unknown, salida: Set<string> = new Set(), profundidad = 0): string[] {
+  if (profundidad > 4) return Array.from(salida);
+  if (typeof v === "string") {
+    if (UUID.test(v)) salida.add(v.toLowerCase());
+  } else if (Array.isArray(v)) {
+    for (const x of v.slice(0, 200)) uuidsEn(x, salida, profundidad + 1);
+  } else if (v && typeof v === "object") {
+    for (const x of Object.values(v as Record<string, unknown>)) uuidsEn(x, salida, profundidad + 1);
+  }
+  return Array.from(salida);
+}
+
+/** Textos largos (guion, descripción): en el resumen solo se dice cuánto cambió. */
+const TEXTO_LARGO = 120;
+function esTextoLargo(v: unknown): v is string {
+  return typeof v === "string" && v.length > TEXTO_LARGO;
+}
+function largo(v: unknown): number {
+  return typeof v === "string" ? v.length : 0;
+}
+
+/** Parte que cambió entre dos textos: lo común al inicio y al final se recorta a un poco de contexto. */
+function diferencia(a: string, b: string, contexto = 60) {
+  const max = Math.min(a.length, b.length);
+  let i = 0;
+  while (i < max && a[i] === b[i]) i++;
+  let j = 0;
+  while (j < max - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
+  return {
+    antes: a.slice(Math.max(0, i - contexto), i),
+    quitado: a.slice(i, a.length - j),
+    agregado: b.slice(i, b.length - j),
+    despues: a.slice(a.length - j, a.length - j + contexto),
+    cortaInicio: i > contexto,
+    cortaFin: j > contexto,
+  };
+}
+
+function TextoLargoCambio({ antes, despues }: { antes: unknown; despues: unknown }) {
+  const a = typeof antes === "string" ? antes : "";
+  const b = typeof despues === "string" ? despues : "";
+  const d = diferencia(a, b);
+  const limitar = (t: string) => (t.length > 600 ? `${t.slice(0, 600)}…` : t);
+  return (
+    <div className="space-y-2">
+      <p className="text-slate-700">Cambió ({num(largo(antes))} → {num(largo(despues))} caracteres)</p>
+      {(d.quitado || d.agregado) && (
+        <p className="whitespace-pre-wrap break-words rounded bg-white p-2 text-xs text-slate-700 ring-1 ring-slate-200">
+          {d.cortaInicio && "…"}{d.antes}
+          {d.quitado && <del className="bg-red-100 text-red-900" title="Se quitó">{limitar(d.quitado)}</del>}
+          {d.agregado && <ins className="bg-emerald-100 text-emerald-900 no-underline" title="Se agregó">{limitar(d.agregado)}</ins>}
+          {d.despues}{d.cortaFin && "…"}
+        </p>
+      )}
+      <details className="text-xs">
+        <summary className="min-h-11 cursor-pointer py-2 font-semibold text-blue-700 sm:pointer-fine:min-h-0">Ver los dos textos completos</summary>
+        <p className="mt-1 font-semibold text-slate-600">Antes</p>
+        <p className="whitespace-pre-wrap break-words text-slate-700">{a || VACIO}</p>
+        <p className="mt-2 font-semibold text-slate-600">Después</p>
+        <p className="whitespace-pre-wrap break-words text-slate-900">{b || VACIO}</p>
+      </details>
+    </div>
+  );
+}
 
 type Objeto = Record<string, unknown>;
 
@@ -236,7 +307,11 @@ export function ResumenDetalle({ fila, nombres }: { fila: Auditoria; nombres: No
     if (claves.length === 0) return <>—</>;
     return (
       <ul className="space-y-0.5">
-        {claves.slice(0, 3).map((k) => (
+        {claves.slice(0, 3).map((k) => esTextoLargo(antes[k]) || esTextoLargo(despues[k]) ? (
+          <li key={k}>
+            <span className="text-slate-500">{etiquetaCampo(k)}:</span> cambió ({num(largo(antes[k]))} → {num(largo(despues[k]))} caracteres)
+          </li>
+        ) : (
           <li key={k}>
             <span className="text-slate-500">{etiquetaCampo(k)}:</span>{" "}
             {recortar(texto(k, antes[k], entidad, nombres))} <span aria-hidden>→</span>
@@ -338,8 +413,18 @@ function Valor({ clave, valor, entidad, nombres }: { clave: string; valor: unkno
     if (claves.length === 0) return <span className="text-slate-500">{VACIO}</span>;
     return <Lista datos={valor} entidad={entidad} nombres={nombres} compacta />;
   }
+  if (esTextoLargo(valor) && valor.length > 300) {
+    return (
+      <details className="text-sm">
+        <summary className="cursor-pointer text-slate-800">
+          {recortar(valor, 120)} <span className="text-xs font-semibold text-blue-700">Ver completo ({num(valor.length)} caracteres)</span>
+        </summary>
+        <p className="mt-1 whitespace-pre-wrap break-words">{valor}</p>
+      </details>
+    );
+  }
   const t = texto(clave, valor, entidad, nombres);
-  return <span className={t === VACIO ? "text-slate-400" : "whitespace-pre-wrap break-words"}>{t}</span>;
+  return <span className={t === VACIO ? "text-slate-500" : "whitespace-pre-wrap break-words"}>{t}</span>;
 }
 
 function Lista({ datos, entidad, nombres, compacta = false }: {
@@ -359,7 +444,9 @@ function Lista({ datos, entidad, nombres, compacta = false }: {
   );
 }
 
-export function DetalleCompleto({ fila, nombres }: { fila: Auditoria; nombres: Nombres }) {
+export function DetalleCompleto({ fila, nombres, sinIdentificador = false }: {
+  fila: Auditoria; nombres: Nombres; sinIdentificador?: boolean;
+}) {
   const d = objeto(fila.detalle);
   const { accion, entidad } = fila;
   let cuerpo: ReactNode;
@@ -384,8 +471,14 @@ export function DetalleCompleto({ fila, nombres }: { fila: Auditoria; nombres: N
             {claves.map((k) => (
               <tr key={k} className="align-top">
                 <th scope="row" className="whitespace-nowrap px-3 py-2 text-left font-medium text-slate-700">{etiquetaCampo(k)}</th>
-                <td className="px-3 py-2 text-slate-600"><Valor clave={k} valor={antes[k]} entidad={entidad} nombres={nombres} /></td>
-                <td className="px-3 py-2 font-medium text-slate-900"><Valor clave={k} valor={despues[k]} entidad={entidad} nombres={nombres} /></td>
+                {esTextoLargo(antes[k]) || esTextoLargo(despues[k]) ? (
+                  <td colSpan={2} className="max-w-3xl px-3 py-2"><TextoLargoCambio antes={antes[k]} despues={despues[k]} /></td>
+                ) : (
+                  <>
+                    <td className="px-3 py-2 text-slate-600"><Valor clave={k} valor={antes[k]} entidad={entidad} nombres={nombres} /></td>
+                    <td className="px-3 py-2 font-medium text-slate-900"><Valor clave={k} valor={despues[k]} entidad={entidad} nombres={nombres} /></td>
+                  </>
+                )}
               </tr>
             ))}
           </tbody>
@@ -409,7 +502,7 @@ export function DetalleCompleto({ fila, nombres }: { fila: Auditoria; nombres: N
   return (
     <div className="space-y-3">
       {cuerpo}
-      {fila.entidad_id && (
+      {fila.entidad_id && !sinIdentificador && (
         <p className="text-xs text-slate-500">
           Identificador del registro: <span className="font-mono">{fila.entidad_id}</span>
         </p>

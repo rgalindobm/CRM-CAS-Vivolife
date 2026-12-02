@@ -4,20 +4,21 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { SoloRol } from "@/components/SoloRol";
-import { n, recuperacionesEfectivas } from "@/components/dashboard/calculos";
+import { baseVigente, clientes, n, notaGestiones, recuperacionesEfectivas } from "@/components/dashboard/calculos";
 import {
   hojaCasos, hojaCupones, hojaGestiones, hojasReporteDiario, paraArchivo, pedirExportacion,
 } from "@/components/dashboard/exportaciones";
 import { BloquesCampana, Rejilla } from "@/components/dashboard/piezas";
 import { OpcionesCampana } from "@/components/navegacion/OpcionesCampana";
 import {
-  Aviso, Boton, Campo, Cargando, Encabezado, Entrada, Indicador, Selector, Tarjeta, Vacio, cx, useAvisar,
+  Aviso, Boton, Campo, Cargando, Encabezado, Entrada, Indicador, Modal, Selector, Tarjeta, Vacio, cx, useAvisar,
 } from "@/components/ui";
 import { campanaPreferida, idsDe, miasPrimero, useMisCampanas } from "@/lib/campanas";
 import { useDatos } from "@/lib/datos";
 import { descargarExcel } from "@/lib/excel";
 import type { HojaExcel } from "@/lib/excel";
 import { ESTADOS_CAMPANA, fecha, hoyGT, num, pct, q } from "@/lib/formato";
+import { usePerfil } from "@/lib/perfil";
 import { mensajeError, supabase } from "@/lib/supabase/client";
 import type { Campana, Dashboard } from "@/lib/tipos";
 
@@ -25,6 +26,10 @@ type CampanaLista = Pick<Campana, "id" | "nombre" | "tipo" | "estado" | "campos_
 interface OpcionAsesor {
   id: string;
   nombre: string;
+}
+
+function textoBase(resueltosSinGestion: number): string {
+  return resueltosSinGestion > 0 ? "de la base vigente" : "de la base";
 }
 
 function etiquetaCampana(c: CampanaLista): string {
@@ -67,25 +72,29 @@ function ReporteDiario({ campanas, mias, campanaInicial }: {
   }
 
   const rec = d ? recuperacionesEfectivas(d.periodo) : null;
+  const bv = d ? baseVigente(d.foto) : null;
+  const compromisos = d ? n(d.periodo.compromisos_generados) : 0;
+  const gestionesCompromiso = d ? Math.max(n(d.periodo.gestiones_compromiso), compromisos) : 0;
 
   return (
     <Tarjeta titulo="Reporte diario para Vivolife">
       <div className="flex flex-wrap items-end gap-3">
-        <Campo etiqueta="Campaña" className="w-full sm:w-80">
+        <Campo etiqueta="Campaña" className="w-full sm:mb-5 sm:w-80">
           <Selector value={campanaId} onChange={(e) => setCampanaId(e.target.value)}>
             <OpcionesCampana campanas={campanas} mias={mias} etiqueta={etiquetaCampana} />
           </Selector>
         </Campo>
-        <Campo etiqueta="Fecha" className="w-full sm:w-44">
+        <Campo etiqueta="Fecha" className="w-full sm:w-44" ayuda={dia ? fecha(dia) : "Elija una fecha"}>
           <Entrada type="date" value={dia} max={hoy} onChange={(e) => setDia(e.target.value)} />
         </Campo>
-        {dia !== hoy && <Boton variante="fantasma" onClick={() => setDia(hoy)}>Hoy</Boton>}
-        <Boton tamano="lg" className="w-full sm:ml-auto sm:w-auto" cargando={descargando} disabled={!campanaId || !dia} onClick={descargar}>
+        {dia !== hoy && <Boton variante="fantasma" className="sm:mb-5" onClick={() => setDia(hoy)}>Hoy</Boton>}
+        <Boton tamano="lg" className="w-full sm:mb-5 sm:ml-auto sm:w-auto" cargando={descargando} disabled={!campanaId || !dia} onClick={descargar}>
           Descargar reporte diario (Excel)
         </Boton>
       </div>
       <p className="mt-2 text-xs text-slate-500">
-        El archivo trae tres hojas: Resumen, Gestiones del día y Por asesor. Cada descarga queda registrada en el historial.
+        El archivo trae tres hojas: Resumen (los mismos números de esta pantalla), Gestiones del día y Por asesor. Cada
+        descarga queda registrada en el historial.
       </p>
 
       <div className="mt-5">
@@ -93,9 +102,10 @@ function ReporteDiario({ campanas, mias, campanaInicial }: {
           <Vacio titulo="Elija una fecha" />
         ) : error ? (
           <Aviso tipo="error">
-            {error} <button type="button" className="ml-2 font-semibold underline" onClick={recargar}>Reintentar</button>
+            {error}{" "}
+            <button type="button" className="ml-2 min-h-11 font-semibold underline" onClick={recargar}>Reintentar</button>
           </Aviso>
-        ) : !d || !rec ? (
+        ) : !d || !rec || !bv ? (
           <Cargando texto="Calculando el reporte…" />
         ) : (
           <div className={cx("space-y-5 transition-opacity", cargando && "opacity-60")} aria-busy={cargando}>
@@ -109,10 +119,13 @@ function ReporteDiario({ campanas, mias, campanaInicial }: {
                   etiqueta="Clientes contactados" valor={num(d.periodo.casos_contactados)}
                   detalle={`${pct(d.periodo.casos_contactados, d.periodo.casos_gestionados)} de los llamados`}
                 />
-                <Indicador etiqueta="Compromisos de pago" valor={num(d.periodo.compromisos_generados)} detalle={q(d.periodo.monto_comprometido)} />
+                <Indicador
+                  etiqueta="Compromisos de pago" valor={num(compromisos)}
+                  detalle={`${clientes(compromisos, num)} con compromiso${notaGestiones(gestionesCompromiso, compromisos, "compromiso", num)} · ${q(d.periodo.monto_comprometido)}`}
+                />
                 <Indicador
                   etiqueta="Recuperaciones efectivas" valor={num(rec.cantidad)} tono={rec.cantidad > 0 ? "verde" : undefined}
-                  detalle={`${q(rec.monto)} · ${num(rec.porGestion)} por gestión / ${num(rec.porBase)} confirmadas por base`}
+                  detalle={`${clientes(rec.cantidad, num)} · ${q(rec.monto)} · ${num(rec.porGestion)} por gestión${notaGestiones(rec.gestionesExito, rec.porGestion, "pago", num)} / ${num(rec.porBase)} confirmados por la base`}
                 />
                 <Indicador etiqueta="Casos pendientes" valor={num(d.foto.pendientes)} detalle="Al momento de consultar" />
                 <Indicador etiqueta="Sin contacto" valor={num(d.foto.sin_contacto)} detalle="Llamados que no han contestado" />
@@ -125,16 +138,25 @@ function ReporteDiario({ campanas, mias, campanaInicial }: {
             <section>
               <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-700">Acumulado de la campaña</h3>
               <Rejilla>
-                <Indicador etiqueta="Base" valor={num(d.foto.base)} />
-                <Indicador etiqueta="Gestionados" valor={num(d.foto.gestionados)} detalle={`${pct(d.foto.gestionados, d.foto.base)} de la base`} />
-                <Indicador etiqueta="Contactados" valor={num(d.foto.contactados)} detalle={`${pct(d.foto.contactados, d.foto.base)} de la base`} />
+                <Indicador
+                  etiqueta="Base" valor={num(bv.cargados)}
+                  detalle={bv.resueltos > 0 ? `${num(bv.resueltos)} resueltos por la base · vigente: ${num(bv.vigente)}` : "Contactos cargados"}
+                />
+                <Indicador etiqueta="Gestionados" valor={num(d.foto.gestionados)} detalle={`${pct(d.foto.gestionados, bv.vigente)} ${textoBase(bv.resueltosSinGestion)}`} />
+                <Indicador etiqueta="Contactados" valor={num(d.foto.contactados)} detalle={`${pct(d.foto.contactados, bv.vigente)} ${textoBase(bv.resueltosSinGestion)}`} />
                 <Indicador
                   etiqueta="Recuperados" valor={num(d.meta.recuperados)} tono={d.meta.recuperados > 0 ? "verde" : undefined}
-                  detalle={`${pct(d.meta.recuperados, d.foto.base)} de la base · ${q(d.foto.monto_recuperado)}`}
+                  detalle={`${clientes(n(d.meta.recuperados), num)} · ${pct(d.meta.recuperados, bv.vigente)} ${textoBase(bv.resueltosSinGestion)} · ${q(d.foto.monto_recuperado)}`}
                 />
                 <Indicador etiqueta="Agotados" valor={num(d.foto.agotados)} detalle="Sin más intentos" />
                 <Indicador etiqueta="Monto pendiente" valor={q(n(d.foto.monto_pendiente))} />
               </Rejilla>
+              {bv.resueltosSinGestion > 0 && (
+                <p className="mt-2 text-xs text-slate-600">
+                  Resueltos por la base (ya no vienen en el archivo): {num(bv.resueltos)}. Los porcentajes usan la base vigente
+                  ({num(bv.vigente)} = {num(bv.cargados)} cargados − {num(bv.resueltosSinGestion)} resueltos sin gestión).
+                </p>
+              )}
             </section>
 
             <BloquesCampana d={d} />
@@ -157,7 +179,9 @@ function Exportar({ campanas, mias, asesores, campanaInicial }: {
   campanas: CampanaLista[]; mias: Set<string>; asesores: OpcionAsesor[]; campanaInicial: string;
 }) {
   const avisar = useAvisar();
+  const { esAdmin } = usePerfil();
   const [hoy] = useState(() => hoyGT());
+  const [confirmarTodas, setConfirmarTodas] = useState(false);
   const [tipo, setTipo] = useState<TipoExport>("gestiones");
   const [campana, setCampana] = useState(campanaInicial); // "" = todas
   const [desde, setDesde] = useState("");
@@ -174,7 +198,14 @@ function Exportar({ campanas, mias, asesores, campanaInicial }: {
   const rangoInvalido = Boolean(desde && hasta && desde > hasta);
   const bloqueado = rangoInvalido || (esCupones && !campanaId);
 
+  /** El administrador que exporta «Todas» confirma primero: el archivo trae datos de todas las campañas. */
+  function pedirExportar() {
+    if (esAdmin && !campanaId) setConfirmarTodas(true);
+    else void exportar();
+  }
+
   async function exportar() {
+    setConfirmarTodas(false);
     setTrabajando(true);
     setUltima(null);
     try {
@@ -228,10 +259,10 @@ function Exportar({ campanas, mias, asesores, campanaInicial }: {
         </Campo>
         {!esCupones && (
           <>
-            <Campo etiqueta="Desde (opcional)">
+            <Campo etiqueta="Desde (opcional)" ayuda={desde ? fecha(desde) : undefined}>
               <Entrada type="date" value={desde} max={hasta || undefined} onChange={(e) => setDesde(e.target.value)} />
             </Campo>
-            <Campo etiqueta="Hasta (opcional)">
+            <Campo etiqueta="Hasta (opcional)" ayuda={hasta ? fecha(hasta) : undefined}>
               <Entrada type="date" value={hasta} min={desde || undefined} onChange={(e) => setHasta(e.target.value)} />
             </Campo>
             <Campo etiqueta="Asesor (opcional)">
@@ -252,7 +283,7 @@ function Exportar({ campanas, mias, asesores, campanaInicial }: {
       {rangoInvalido && <Aviso tipo="error" className="mt-3">La fecha &quot;desde&quot; no puede ser posterior a la fecha &quot;hasta&quot;.</Aviso>}
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <Boton cargando={trabajando} disabled={bloqueado} onClick={exportar}>Exportar a Excel</Boton>
+        <Boton cargando={trabajando} disabled={bloqueado} onClick={pedirExportar}>Exportar a Excel</Boton>
         <p className="text-xs text-slate-500">Cada exportación queda registrada en el historial (quién, qué y cuándo).</p>
       </div>
 
@@ -267,6 +298,27 @@ function Exportar({ campanas, mias, asesores, campanaInicial }: {
           Se exportaron 0 filas: no hay {ultima.etiqueta.toLowerCase()} con esos filtros, así que no se generó ningún archivo.
         </Aviso>
       )}
+
+      <Modal
+        abierto={confirmarTodas} titulo="¿Exportar todas las campañas?" onCerrar={() => setConfirmarTodas(false)}
+        pie={
+          <>
+            <Boton variante="secundario" onClick={() => setConfirmarTodas(false)}>Cancelar</Boton>
+            <Boton onClick={() => void exportar()}>Sí, exportar todas</Boton>
+          </>
+        }
+      >
+        <p className="text-sm text-slate-800">
+          Va a exportar <strong>{(TIPOS.find((t) => t.valor === tipo)?.etiqueta ?? "datos").toLowerCase()}</strong> de{" "}
+          <strong>todas las campañas</strong>
+          {desde || hasta ? ` (${[desde && `desde ${fecha(desde)}`, hasta && `hasta ${fecha(hasta)}`].filter(Boolean).join(" ")})` : " sin filtro de fechas"}
+          {asesor ? `, solo de ${asesores.find((a) => a.id === asesor)?.nombre ?? "el asesor elegido"}` : ""}.
+        </p>
+        <p className="mt-2 text-sm text-slate-700">
+          El archivo puede ser grande y trae datos personales de clientes (nombres y teléfonos). La exportación queda
+          registrada en el historial. Si solo necesita una campaña, cancele y elíjala en «Campaña».
+        </p>
+      </Modal>
     </Tarjeta>
   );
 }

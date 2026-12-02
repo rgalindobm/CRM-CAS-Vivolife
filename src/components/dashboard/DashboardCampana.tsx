@@ -4,7 +4,7 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import {
-  Aviso, Boton, Campo, Cargando, Entrada, Indicador, Insignia, Selector, Tabla, Tarjeta, Td, Th, Vacio, cx, useAvisar,
+  Aviso, Boton, Campo, Cargando, Entrada, Indicador, Insignia, Selector, Tarjeta, Vacio, cx, useAvisar,
 } from "@/components/ui";
 import { useDatos } from "@/lib/datos";
 import { descargarExcel } from "@/lib/excel";
@@ -13,9 +13,27 @@ import { usePerfil } from "@/lib/perfil";
 import { mensajeError, supabase } from "@/lib/supabase/client";
 import type { Dashboard } from "@/lib/tipos";
 import { GraficaPorDia } from "./GraficaPorDia";
-import { n, razon, recuperacionesEfectivas } from "./calculos";
+import { baseVigente, clientes, n, notaGestiones, razon, recuperacionesEfectivas } from "./calculos";
 import { hojaGestiones, paraArchivo, pedirExportacion } from "./exportaciones";
-import { BarraAvance, BloquesCampana, Rejilla } from "./piezas";
+import { BarraAvance, BloquesCampana, Rejilla, TablaDatos } from "./piezas";
+import type { ColumnaDatos } from "./piezas";
+
+type FilaAsesor = Dashboard["por_asesor"][number];
+type FilaResultado = Dashboard["por_resultado"][number];
+type FilaMotivo = Dashboard["por_motivo"][number];
+
+const COLUMNAS_ASESOR: ColumnaDatos<FilaAsesor>[] = [
+  { titulo: "Asesor", valor: (a) => a.asesor },
+  { titulo: "Gestiones", valor: (a) => num(a.gestiones), numero: true },
+  { titulo: "Clientes llamados", valor: (a) => num(a.casos), numero: true },
+  {
+    titulo: "Contactados", numero: true,
+    valor: (a) => <>{num(a.contactados)} <span className="font-normal text-slate-600">({pct(a.contactados, a.casos)})</span></>,
+  },
+  { titulo: "Con compromiso", valor: (a) => num(a.compromisos), numero: true },
+  { titulo: "Recuperados", valor: (a) => num(a.recuperados), numero: true },
+  { titulo: "Q recuperado", valor: (a) => q(a.monto_recuperado), numero: true },
+];
 
 interface OpcionAsesor {
   id: string;
@@ -34,7 +52,7 @@ function Seccion({ titulo, nota, children }: { titulo: string; nota?: string; ch
     <section>
       <div className="mb-2 flex flex-wrap items-baseline gap-x-2">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-700">{titulo}</h2>
-        {nota && <p className="text-xs text-slate-500">{nota}</p>}
+        {nota && <p className="text-xs text-slate-600">{nota}</p>}
       </div>
       {children}
     </section>
@@ -61,7 +79,8 @@ export function DashboardCampana({ campanaId }: { campanaId: string }) {
   }, [esGestor]);
 
   const { datos, cargando, error, recargar } = useDatos(async () => {
-    if (rangoInvalido) throw new Error("La fecha \"desde\" no puede ser posterior a la fecha \"hasta\".");
+    // Un rango invertido no se consulta: se avisa junto a las fechas.
+    if (rangoInvalido) return null;
     const { data, error: e } = await supabase().rpc("crm_dashboard", {
       p_campana: campanaId,
       p_asesor: esGestor && asesor ? asesor : null,
@@ -104,20 +123,23 @@ export function DashboardCampana({ campanaId }: { campanaId: string }) {
     <div className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
       <div className="flex flex-wrap items-end gap-3">
         {esGestor && (
-          <Campo etiqueta="Asesor" className="w-full sm:w-56">
+          <Campo etiqueta="Asesor" className="w-full sm:mb-5 sm:w-56">
             <Selector value={asesor} onChange={(e) => setAsesor(e.target.value)}>
               <option value="">Todos</option>
               {(asesores.datos ?? []).map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
             </Selector>
           </Campo>
         )}
-        <Campo etiqueta="Desde" className="w-[calc(50%-0.375rem)] sm:w-40">
+        <Campo
+          etiqueta="Desde" className="w-[calc(50%-0.375rem)] sm:w-40" ayuda={desde ? fecha(desde) : "Sin límite"}
+        >
           <Entrada type="date" value={desde} max={hasta || undefined} onChange={(e) => setDesde(e.target.value)} />
         </Campo>
-        <Campo etiqueta="Hasta" className="w-[calc(50%-0.375rem)] sm:w-40">
+        <Campo etiqueta="Hasta" className="w-[calc(50%-0.375rem)] sm:w-40" ayuda={hasta ? fecha(hasta) : "Sin límite"}>
           <Entrada type="date" value={hasta} min={desde || undefined} onChange={(e) => setHasta(e.target.value)} />
         </Campo>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Atajos de fechas">
+        {/* sm:mb-5 = alto de la línea de ayuda bajo las fechas, para alinear los botones con los campos. */}
+        <div className="flex flex-wrap gap-1.5 sm:mb-5" role="group" aria-label="Atajos de fechas">
           {atajos.map((a) => {
             const activo = a.desde === desde && a.hasta === hasta;
             return (
@@ -125,7 +147,7 @@ export function DashboardCampana({ campanaId }: { campanaId: string }) {
                 key={a.etiqueta} type="button" aria-pressed={activo}
                 onClick={() => { setDesde(a.desde); setHasta(a.hasta); }}
                 className={cx(
-                  "rounded-lg px-3 py-2.5 text-sm font-semibold ring-1 ring-inset transition-colors",
+                  "min-h-11 rounded-lg px-3 py-2 text-sm font-semibold ring-1 ring-inset transition-colors",
                   activo ? "bg-blue-600 text-white ring-blue-600" : "bg-white text-slate-700 ring-slate-300 hover:bg-slate-50",
                 )}
               >
@@ -135,14 +157,19 @@ export function DashboardCampana({ campanaId }: { campanaId: string }) {
           })}
         </div>
         {esGestor && (
-          <Boton variante="secundario" className="sm:ml-auto" cargando={exportando} disabled={rangoInvalido} onClick={exportar}>
+          <Boton variante="secundario" className="sm:mb-5 sm:ml-auto" cargando={exportando} disabled={rangoInvalido} onClick={exportar}>
             Exportar gestiones (Excel)
           </Boton>
         )}
       </div>
-      <p className="mt-3 text-xs text-slate-500">
+      {rangoInvalido && (
+        <Aviso tipo="alerta" className="mt-3">
+          La fecha «Desde» ({fecha(desde)}) es posterior a «Hasta» ({fecha(hasta)}). Corrija una de las dos para ver los números.
+        </Aviso>
+      )}
+      <p className="mt-3 text-xs text-slate-600">
         Los números de la base son la foto actual y no cambian con las fechas. La actividad (gestiones, compromisos y
-        recuperado) corresponde al rango elegido: <strong className="font-semibold text-slate-700">{textoRango(desde, hasta)}</strong>.
+        recuperaciones) corresponde al rango elegido: <strong className="font-semibold text-slate-700">{textoRango(desde, hasta)}</strong>.
         {!esGestor && " Usted ve solo su propia actividad y sus contactos asignados."}
       </p>
     </div>
@@ -152,9 +179,10 @@ export function DashboardCampana({ campanaId }: { campanaId: string }) {
     return (
       <div className="space-y-5">
         {filtros}
-        {error ? (
+        {rangoInvalido ? null : error ? (
           <Aviso tipo="error">
-            {error} <button type="button" className="ml-2 font-semibold underline" onClick={recargar}>Reintentar</button>
+            {error}{" "}
+            <button type="button" className="ml-2 min-h-11 font-semibold underline" onClick={recargar}>Reintentar</button>
           </Aviso>
         ) : (
           <Cargando texto="Calculando indicadores…" />
@@ -164,19 +192,28 @@ export function DashboardCampana({ campanaId }: { campanaId: string }) {
   }
 
   const { foto, periodo, meta } = d;
-  const base = n(foto.base);
+  const bv = baseVigente(foto);
+  const base = bv.cargados;
+  // Los porcentajes se calculan sobre la base vigente: los resueltos por la base sin gestión no cuentan.
+  const vigente = bv.vigente;
   const rec = recuperacionesEfectivas(periodo);
+  const compromisosCasos = n(periodo.compromisos_generados);
+  const gestionesCompromiso = Math.max(n(periodo.gestiones_compromiso), compromisosCasos);
   const totalGestiones = n(periodo.gestiones);
   const hayMetas = meta.meta_diaria !== null || meta.meta_total !== null;
-  const maxEmbudo = Math.max(base, ...d.embudo.map((e) => n(e.cantidad)), 1);
+  // En el embudo, la etapa «Base» muestra la base vigente para que los porcentajes cuadren.
+  const embudo = d.embudo.map((e) => (e.etapa === "Base" && bv.resueltosSinGestion > 0 ? { etapa: "Base vigente", cantidad: vigente } : e));
+  const maxEmbudo = Math.max(vigente, ...embudo.map((e) => n(e.cantidad)), 1);
+  const notaBase = bv.resueltosSinGestion > 0 ? "de la base vigente" : "de la base";
   const totalMotivos = d.por_motivo.reduce((s, m) => s + n(m.cantidad), 0);
 
   return (
     <div className="space-y-5">
       {filtros}
-      {error && (
+      {error && !rangoInvalido && (
         <Aviso tipo="error">
-          {error} <button type="button" className="ml-2 font-semibold underline" onClick={recargar}>Reintentar</button>
+          {error}{" "}
+          <button type="button" className="ml-2 min-h-11 font-semibold underline" onClick={recargar}>Reintentar</button>
         </Aviso>
       )}
 
@@ -191,23 +228,42 @@ export function DashboardCampana({ campanaId }: { campanaId: string }) {
           <Rejilla>
             <Indicador
               etiqueta="Base" valor={num(base)}
-              detalle={esGestor ? `${num(foto.sin_asignar)} sin asignar` : "Contactos asignados a usted"}
+              detalle={[
+                bv.resueltosSinGestion > 0 ? `Vigente: ${num(vigente)}` : null,
+                esGestor ? `${num(foto.sin_asignar)} pendientes sin asignar` : "Contactos asignados a usted",
+              ].filter(Boolean).join(" · ")}
             />
             <Indicador
               etiqueta="Pendientes" valor={num(foto.pendientes)}
-              detalle={`${num(foto.nuevos)} nuevos · ${num(foto.seguimiento)} en seguimiento · ${num(foto.compromiso)} con compromiso`}
+              detalle={`${num(foto.nuevos)} nuevos · ${num(foto.en_gestion)} en gestión · ${num(foto.seguimiento)} en seguimiento · ${num(foto.compromiso)} con compromiso`}
             />
             <Indicador
               etiqueta="Sin contacto" valor={num(foto.sin_contacto)} tono={foto.sin_contacto > 0 ? "ambar" : undefined}
               detalle="Ya se les llamó y no han contestado"
             />
             <Indicador etiqueta="Intentos promedio" valor={n(foto.intentos_promedio).toFixed(1)} detalle="Llamadas por contacto gestionado" />
-            <Indicador etiqueta="Agotados" valor={num(foto.agotados)} detalle={`${pct(foto.agotados, base)} de la base · sin más intentos`} />
+            <Indicador etiqueta="Agotados" valor={num(foto.agotados)} detalle={`${pct(foto.agotados, vigente)} ${notaBase} · sin más intentos`} />
             <Indicador
               etiqueta="Monto pendiente" valor={q(foto.monto_pendiente)}
               detalle={n(foto.monto_comprometido) > 0 ? `${q(foto.monto_comprometido)} con compromiso vigente` : "De casos aún sin resolver"}
             />
           </Rejilla>
+          {bv.resueltos > 0 && (
+            <div className="mt-3 rounded-lg bg-white px-4 py-3 text-sm text-slate-700 ring-1 ring-slate-200">
+              <p>
+                Resueltos por la base (ya no vienen en el archivo): <strong className="tabular text-slate-900">{num(bv.resueltos)}</strong>
+                {bv.resueltosConGestion > 0 && (
+                  <> · {num(bv.resueltosConGestion)} ya tenían gestión y cuentan como recuperados</>
+                )}
+              </p>
+              {bv.resueltosSinGestion > 0 && (
+                <p className="mt-1 text-xs text-slate-600">
+                  Los porcentajes se calculan sobre la <strong className="font-semibold">base vigente: {num(vigente)}</strong> ={" "}
+                  {num(base)} cargados − {num(bv.resueltosSinGestion)} resueltos sin gestión (salieron de la campaña sin que nadie los llamara).
+                </p>
+              )}
+            </div>
+          )}
           {foto.compromisos_vencidos > 0 && (
             <Aviso tipo="alerta" className="mt-3">
               {num(foto.compromisos_vencidos)} {foto.compromisos_vencidos === 1 ? "compromiso de pago ya venció" : "compromisos de pago ya vencieron"} y
@@ -216,31 +272,31 @@ export function DashboardCampana({ campanaId }: { campanaId: string }) {
           )}
         </Seccion>
 
-        <Seccion titulo="Actividad" nota={textoRango(desde, hasta)}>
+        <Seccion titulo="Actividad" nota={`${textoRango(desde, hasta)} · cuenta clientes (casos) distintos`}>
           <Rejilla>
             <Indicador
               etiqueta="Gestionados" valor={num(periodo.casos_gestionados)}
-              detalle={`${pct(periodo.casos_gestionados, base)} de la base · ${num(totalGestiones)} gestiones`}
+              detalle={`${pct(periodo.casos_gestionados, vigente)} ${notaBase} · ${num(totalGestiones)} gestiones`}
             />
             <Indicador
               etiqueta="Contactados" valor={num(periodo.casos_contactados)}
-              detalle={`${pct(periodo.casos_contactados, base)} de la base · ${pct(periodo.casos_contactados, periodo.casos_gestionados)} de los gestionados`}
+              detalle={`${pct(periodo.casos_contactados, vigente)} ${notaBase} · ${pct(periodo.casos_contactados, periodo.casos_gestionados)} de los gestionados`}
             />
             <Indicador
-              etiqueta="Conversión" valor={pct(periodo.recuperaciones, base)} tono={periodo.recuperaciones > 0 ? "verde" : undefined}
-              detalle={`${num(periodo.recuperaciones)} pagaron o renovaron, sobre la base`}
+              etiqueta="Conversión" valor={pct(rec.cantidad, vigente)} tono={rec.cantidad > 0 ? "verde" : undefined}
+              detalle={`${clientes(rec.cantidad, num)} ${rec.cantidad === 1 ? "pagó o renovó" : "pagaron o renovaron"}${notaGestiones(rec.gestionesExito, rec.porGestion, "pago", num)}, sobre la base${bv.resueltosSinGestion > 0 ? " vigente" : ""}`}
             />
             <Indicador
-              etiqueta="Compromisos" valor={num(periodo.compromisos_generados)}
-              detalle={`${num(periodo.compromisos_cumplidos)} cumplidos (${pct(periodo.compromisos_cumplidos, periodo.compromisos_generados)}) · ${q(periodo.monto_comprometido)}`}
+              etiqueta="Compromisos" valor={num(compromisosCasos)}
+              detalle={`${clientes(compromisosCasos, num)} con compromiso${notaGestiones(gestionesCompromiso, compromisosCasos, "compromiso", num)} · ${num(periodo.compromisos_cumplidos)} cumplidos (${pct(periodo.compromisos_cumplidos, compromisosCasos)}) · ${q(periodo.monto_comprometido)}`}
             />
             <Indicador
               etiqueta="Recuperaciones efectivas" valor={num(rec.cantidad)} tono={rec.cantidad > 0 ? "verde" : undefined}
-              detalle={`${num(rec.porGestion)} por gestión / ${num(rec.porBase)} confirmadas por base`}
+              detalle={`${clientes(rec.porGestion, num)} por gestión${notaGestiones(rec.gestionesExito, rec.porGestion, "pago", num)} / ${num(rec.porBase)} confirmados por la base`}
             />
             <Indicador
               etiqueta="Recuperado" valor={q(rec.monto)} tono={rec.monto > 0 ? "verde" : undefined}
-              detalle={`${q(rec.montoPorGestion)} por gestión / ${q(rec.montoPorBase)} confirmadas por base`}
+              detalle={`${q(rec.montoPorGestion)} por gestión / ${q(rec.montoPorBase)} confirmados por la base`}
             />
           </Rejilla>
           {d.campana.tipo === "metodo_pago" && (
@@ -262,20 +318,20 @@ export function DashboardCampana({ campanaId }: { campanaId: string }) {
               )}
               {meta.meta_total !== null && (
                 <BarraAvance
-                  etiqueta="Recuperados contra la meta total" valor={n(meta.recuperados)} total={n(meta.meta_total)}
-                  nota="Acumulado de la campaña."
+                  etiqueta="Clientes recuperados contra la meta total" valor={n(meta.recuperados)} total={n(meta.meta_total)}
+                  nota="Acumulado de la campaña (cada cliente cuenta una vez)."
                 />
               )}
               {meta.proyeccion_estimada !== null && (
                 <div className={cx("rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-3", !hayMetas && "mt-4")}>
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Proyección (estimación)</p>
                   <p className="tabular mt-0.5 text-xl font-bold text-slate-900">
-                    {num(meta.proyeccion_estimada)} <span className="text-sm font-medium text-slate-600">recuperados al cierre</span>
+                    {num(meta.proyeccion_estimada)} <span className="text-sm font-medium text-slate-600">clientes recuperados al cierre (estimación)</span>
                     {meta.meta_total !== null && (
                       <span className="text-sm font-medium text-slate-600"> · {pct(meta.proyeccion_estimada, meta.meta_total)} de la meta</span>
                     )}
                   </p>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-slate-600">
                     Es una estimación lineal, no un dato real: supone que se mantiene el ritmo de los {num(meta.dias_transcurridos)} días
                     transcurridos de {num(meta.dias_totales)} que dura la campaña.
                   </p>
@@ -284,9 +340,9 @@ export function DashboardCampana({ campanaId }: { campanaId: string }) {
             </div>
           </Tarjeta>
 
-          <Tarjeta titulo="Embudo" accion={<span className="text-xs text-slate-500">Foto actual · % sobre la base</span>}>
+          <Tarjeta titulo="Embudo" accion={<span className="text-xs text-slate-600">Foto actual · % {notaBase}</span>}>
             <ul className="space-y-2.5">
-              {d.embudo.map((e) => (
+              {embudo.map((e) => (
                 <li key={e.etapa} className="grid grid-cols-[7.5rem_1fr_auto] items-center gap-3">
                   <span className="text-sm font-medium text-slate-700">{e.etapa}</span>
                   <span className="h-6 overflow-hidden rounded bg-slate-100">
@@ -297,7 +353,7 @@ export function DashboardCampana({ campanaId }: { campanaId: string }) {
                   </span>
                   <span className="tabular w-28 text-right text-sm">
                     <strong className="text-slate-900">{num(e.cantidad)}</strong>{" "}
-                    <span className="text-slate-500">({pct(e.cantidad, base)})</span>
+                    <span className="text-slate-600">({pct(e.cantidad, vigente)})</span>
                   </span>
                 </li>
               ))}
@@ -309,68 +365,31 @@ export function DashboardCampana({ campanaId }: { campanaId: string }) {
           <GraficaPorDia dias={d.por_dia} />
         </Tarjeta>
 
-        <Seccion titulo="Gestiones por asesor" nota={textoRango(desde, hasta)}>
+        <Seccion titulo="Gestiones por asesor" nota={`${textoRango(desde, hasta)} · contactados, compromisos y recuperados cuentan clientes`}>
           {d.por_asesor.length === 0 ? (
             <Vacio titulo="Sin gestiones en este rango" />
           ) : (
-            <Tabla>
-              <thead>
-                <tr>
-                  <Th>Asesor</Th>
-                  <Th className="text-right">Gestiones</Th>
-                  <Th className="text-right">Casos</Th>
-                  <Th className="text-right">Contactados</Th>
-                  <Th className="text-right">Compromisos</Th>
-                  <Th className="text-right">Recuperados</Th>
-                  <Th className="text-right">Q recuperado</Th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {d.por_asesor.map((a) => (
-                  <tr key={a.asesor_id}>
-                    <Td className="font-medium">{a.asesor}</Td>
-                    <Td className="tabular text-right">{num(a.gestiones)}</Td>
-                    <Td className="tabular text-right">{num(a.casos)}</Td>
-                    <Td className="tabular text-right">
-                      {num(a.contactados)} <span className="text-slate-500">({pct(a.contactados, a.casos)})</span>
-                    </Td>
-                    <Td className="tabular text-right">{num(a.compromisos)}</Td>
-                    <Td className="tabular text-right">{num(a.recuperados)}</Td>
-                    <Td className="tabular text-right">{q(a.monto_recuperado)}</Td>
-                  </tr>
-                ))}
-              </tbody>
-            </Tabla>
+            <TablaDatos corte="xl" columnas={COLUMNAS_ASESOR} filas={d.por_asesor} clave={(a) => a.asesor_id} etiqueta="Gestiones por asesor" />
           )}
         </Seccion>
 
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
           <Seccion titulo="Por resultado" nota="% del total de gestiones">
             {d.por_resultado.length === 0 ? (
               <Vacio titulo="Sin gestiones en este rango" />
             ) : (
-              <Tabla>
-                <thead>
-                  <tr>
-                    <Th>Resultado</Th>
-                    <Th>Tipo</Th>
-                    <Th className="text-right">Gestiones</Th>
-                    <Th className="text-right">%</Th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {d.por_resultado.map((r) => (
-                    <tr key={`${r.resultado}|${r.categoria}`}>
-                      <Td className="font-medium">{r.resultado}</Td>
-                      <Td>
-                        <Insignia tono={CATEGORIAS[r.categoria]?.tono ?? "gris"}>{CATEGORIAS[r.categoria]?.etiqueta ?? r.categoria}</Insignia>
-                      </Td>
-                      <Td className="tabular text-right">{num(r.cantidad)}</Td>
-                      <Td className="tabular text-right">{pct(r.cantidad, totalGestiones)}</Td>
-                    </tr>
-                  ))}
-                </tbody>
-              </Tabla>
+              <TablaDatos<FilaResultado>
+                corte="md" filas={d.por_resultado} clave={(r) => `${r.resultado}|${r.categoria}`} etiqueta="Gestiones por resultado"
+                columnas={[
+                  { titulo: "Resultado", valor: (r) => r.resultado },
+                  {
+                    titulo: "Tipo",
+                    valor: (r) => <Insignia tono={CATEGORIAS[r.categoria]?.tono ?? "gris"}>{CATEGORIAS[r.categoria]?.etiqueta ?? r.categoria}</Insignia>,
+                  },
+                  { titulo: "Gestiones", valor: (r) => num(r.cantidad), numero: true },
+                  { titulo: "%", valor: (r) => pct(r.cantidad, totalGestiones), numero: true },
+                ]}
+              />
             )}
           </Seccion>
 
@@ -378,31 +397,21 @@ export function DashboardCampana({ campanaId }: { campanaId: string }) {
             {d.por_motivo.length === 0 ? (
               <Vacio titulo="Sin motivos registrados en este rango" />
             ) : (
-              <Tabla>
-                <thead>
-                  <tr>
-                    <Th>Motivo</Th>
-                    <Th className="text-right">Veces</Th>
-                    <Th className="text-right">%</Th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {d.por_motivo.map((m) => (
-                    <tr key={m.motivo}>
-                      <Td className="font-medium">{m.motivo}</Td>
-                      <Td className="tabular text-right">{num(m.cantidad)}</Td>
-                      <Td className="tabular text-right">{pct(m.cantidad, totalMotivos)}</Td>
-                    </tr>
-                  ))}
-                </tbody>
-              </Tabla>
+              <TablaDatos<FilaMotivo>
+                corte="md" filas={d.por_motivo} clave={(m) => m.motivo} etiqueta="Motivos de no interés"
+                columnas={[
+                  { titulo: "Motivo", valor: (m) => m.motivo },
+                  { titulo: "Veces", valor: (m) => num(m.cantidad), numero: true },
+                  { titulo: "%", valor: (m) => pct(m.cantidad, totalMotivos), numero: true },
+                ]}
+              />
             )}
           </Seccion>
         </div>
 
         <BloquesCampana d={d} />
 
-        <div className="flex flex-wrap items-center gap-x-3 text-xs text-slate-500">
+        <div className="flex flex-wrap items-center gap-x-3 text-xs text-slate-600">
           <span>Actualizado: {fechaHora(d.generado_en)}.</span>
           <button type="button" className="min-h-11 px-2 font-semibold text-blue-700 underline-offset-2 hover:underline" onClick={recargar}>
             Actualizar

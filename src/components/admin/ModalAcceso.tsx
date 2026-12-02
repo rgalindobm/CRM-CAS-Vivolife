@@ -76,7 +76,10 @@ function ModalAcceso({ usuario, onCerrar }: { usuario: Usuario; onCerrar: () => 
   const mensaje = acceso
     ? `Hola ${acceso.nombre.split(" ")[0]}, este es su acceso al CRM CAS (vence en ${acceso.vence_minutos} minutos y sirve una sola vez):\n` +
       `${acceso.enlace}\n` +
-      (acceso.codigo ? `Si el enlace no abre, entre a ${window.location.origin}/login con su correo ${acceso.email} y el código ${acceso.codigo}.` : "")
+      (acceso.codigo
+        ? `Si el enlace no abre, entre a ${window.location.origin}/login con su correo ${acceso.email} y el código ${acceso.codigo}. ` +
+          "El enlace y el código son el mismo acceso: use solo uno de los dos."
+        : "")
     : "";
 
   async function copiarTexto(texto: string, que: string) {
@@ -111,7 +114,7 @@ function ModalAcceso({ usuario, onCerrar }: { usuario: Usuario; onCerrar: () => 
             Envíelos por Teams o WhatsApp directamente a esa persona.
           </p>
           <ul className="list-disc space-y-1 pl-5 text-slate-600">
-            <li>Sirven una sola vez y vencen en 1 hora.</li>
+            <li>El enlace y el código son el mismo acceso: sirve una sola vez, con cualquiera de los dos, y vence en 1 hora.</li>
             <li>Después de entrar, la sesión queda abierta en ese navegador; no hace falta repetirlo cada día.</li>
             <li>Si genera uno nuevo, el anterior deja de servir.</li>
             <li>Queda registrado en el historial quién lo generó y para quién.</li>
@@ -123,8 +126,12 @@ function ModalAcceso({ usuario, onCerrar }: { usuario: Usuario; onCerrar: () => 
       {acceso && (
         <div className="space-y-4 text-sm">
           <Aviso tipo="exito">Acceso listo. Envíelo solo a {acceso.nombre}; quien lo tenga puede entrar con su usuario.</Aviso>
+          <p className="text-slate-700">
+            El enlace y el código son el mismo acceso: sirve una sola vez, con cualquiera de los dos. Si la persona ya entró con
+            uno, el otro deja de servir.
+          </p>
           <div>
-            <p className="mb-1 font-medium text-slate-700">Enlace (un solo uso, vence en {acceso.vence_minutos} min)</p>
+            <p className="mb-1 font-medium text-slate-700">Enlace (vence en {acceso.vence_minutos} min)</p>
             <div className="flex gap-2">
               <input
                 readOnly value={acceso.enlace} onFocus={(e) => e.currentTarget.select()} aria-label="Enlace de acceso"
