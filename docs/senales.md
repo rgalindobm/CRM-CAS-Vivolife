@@ -88,9 +88,10 @@ En la ficha del contacto, el asesor ve arriba el **motivo del contacto** (segmen
 
 `scripts/prueba-senales-local.sql` prueba en una base Postgres local (con el esquema `auth` simulado) que: un usuario con sesión no puede enviar señales; una llave mala se rechaza; se crean casos con la regla correcta; el segmento específico gana; no se duplica; «No contactar» no entra; un caso cerrado se reabre según la regla; las señales sin regla se reprocesan; y que DPI y tarjeta no se guardan.
 
-## Lo que viene después (no está en esta entrega)
+## Señales que cierran casos
 
-- Canales agénticos (agente de voz, agente de WhatsApp) que tomen casos de la misma cola.
-- Escalamiento a número, WhatsApp o ticket externo.
-- Orquestador que decida el siguiente paso por objetivo.
-- Señal de «cobró» desde Fabric para cerrar el caso solo y medir cada loop.
+Una regla puede **cerrar** en vez de abrir: si Fabric envía, por ejemplo, `cobro_exitoso` con el mismo `id_externo` o `dpi_hash`, el caso abierto de esa persona en la campaña pasa a «recuperado» (con `datos.monto` si viene). Así el caso sale solo de la cola cuando la persona paga, y la señal queda marcada con si ya se le había contactado o no.
+
+## Canales agénticos y escalamiento
+
+Una regla también puede asignar el caso a un canal agéntico en vez de a la cola humana. Ver [agentes.md](agentes.md).

@@ -91,6 +91,8 @@ function Usuarios() {
     const { data, error } = await supabase()
       .from("crm_usuarios")
       .select("id, email, nombre, rol, activo, archivado, auth_user_id, creado_en")
+      // Los canales agénticos se administran en Señales → Canales y escalamiento.
+      .eq("es_sistema", false)
       .order("nombre");
     if (error) throw error;
     return data as Usuario[];

@@ -11,7 +11,7 @@ import {
 import { useDatos } from "@/lib/datos";
 import { usePerfil } from "@/lib/perfil";
 import { mensajeError, supabase } from "@/lib/supabase/client";
-import type { AsignacionRegla, Campana, Producto, Regla } from "@/lib/tipos";
+import type { AccionRegla, AsignacionRegla, Campana, Canal, Producto, Regla } from "@/lib/tipos";
 import { nombreSenal } from "./BitacoraSenales";
 
 type CampanaLista = Pick<Campana, "id" | "nombre" | "estado" | "producto_id">;
@@ -25,6 +25,8 @@ interface Borrador {
   campana_id: string;
   prioridad: string;
   asignacion: AsignacionRegla;
+  accion: AccionRegla;
+  canal_id: string;
   reabrir: boolean;
   dias_reapertura: string;
   activa: boolean;
@@ -49,12 +51,14 @@ export function ReglasSenales() {
 
   const { datos, cargando, error, recargar } = useDatos(async () => {
     const sb = supabase();
-    const [reglas, productos, campanas, tipos] = await Promise.all([
+    const [reglas, productos, campanas, tipos, canales] = await Promise.all([
       sb.from("crm_reglas").select("*").order("prioridad").order("nombre"),
       sb.from("crm_productos").select("id, clave, nombre, activo").order("nombre"),
       sb.from("crm_campanas").select("id, nombre, estado, producto_id").order("nombre"),
       sb.rpc("crm_senales_resumen", { p_dias: 90 }),
+      sb.from("crm_canales").select("id, nombre, tipo, activo").order("nombre"),
     ]);
+    if (canales.error) throw canales.error;
     if (reglas.error) throw reglas.error;
     if (productos.error) throw productos.error;
     if (campanas.error) throw campanas.error;
@@ -63,6 +67,7 @@ export function ReglasSenales() {
       reglas: reglas.data as Regla[],
       productos: productos.data as Producto[],
       campanas: campanas.data as CampanaLista[],
+      canales: canales.data as Pick<Canal, "id" | "nombre" | "tipo" | "activo">[],
       // Señales que ya llegaron alguna vez: se sugieren al escribir el tipo.
       vistas: (tipos.data ?? []) as { producto_id: string; tipo: string }[],
     };
@@ -71,7 +76,8 @@ export function ReglasSenales() {
   if (error) return <Aviso tipo="error">{error}</Aviso>;
   if (!datos || cargando) return <Cargando />;
 
-  const { reglas, productos, campanas, vistas } = datos;
+  const { reglas, productos, campanas, vistas, canales } = datos;
+  const canal = (id: string | null) => canales.find((c) => c.id === id);
   const producto = (id: string) => productos.find((p) => p.id === id);
   const campana = (id: string) => campanas.find((c) => c.id === id);
 
@@ -80,7 +86,8 @@ export function ReglasSenales() {
     setErrorForm(null);
     setBorrador({
       id: null, nombre: "", producto_id: activos.length === 1 ? activos[0].id : "", senal_tipo: "", segmento: "",
-      campana_id: "", prioridad: "100", asignacion: "cola", reabrir: true, dias_reapertura: "30", activa: true,
+      campana_id: "", prioridad: "100", asignacion: "cola", accion: "abrir", canal_id: "", reabrir: true,
+      dias_reapertura: "30", activa: true,
     });
   }
 
@@ -88,7 +95,8 @@ export function ReglasSenales() {
     setErrorForm(null);
     setBorrador({
       id: r.id, nombre: r.nombre, producto_id: r.producto_id, senal_tipo: r.senal_tipo, segmento: r.segmento ?? "",
-      campana_id: r.campana_id, prioridad: String(r.prioridad), asignacion: r.asignacion,
+      campana_id: r.campana_id, prioridad: String(r.prioridad), asignacion: r.asignacion, accion: r.accion,
+      canal_id: r.canal_id ?? "",
       reabrir: r.dias_reapertura !== null, dias_reapertura: String(r.dias_reapertura ?? 30), activa: r.activa,
     });
   }
@@ -103,16 +111,20 @@ export function ReglasSenales() {
     if (!b.nombre.trim()) return setErrorForm("Escriba un nombre para la regla.");
     if (!b.producto_id) return setErrorForm("Elija el producto.");
     if (!TIPO_VALIDO.test(tipo)) return setErrorForm("Escriba el tipo de señal (por ejemplo: cancelacion_reciente).");
-    if (!b.campana_id) return setErrorForm("Elija la campaña donde caerán los casos.");
+    if (!b.campana_id) return setErrorForm("Elija la campaña.");
+    const abre = b.accion === "abrir";
+    if (abre && b.asignacion === "canal" && !b.canal_id) return setErrorForm("Elija el canal que atenderá los casos.");
     if (!Number.isInteger(prioridad) || prioridad < 1 || prioridad > 999) return setErrorForm("La prioridad va de 1 a 999.");
-    if (b.reabrir && (!Number.isInteger(dias) || dias < 0 || dias > 3650)) return setErrorForm("Los días para reabrir van de 0 a 3650.");
+    if (abre && b.reabrir && (!Number.isInteger(dias) || dias < 0 || dias > 3650)) return setErrorForm("Los días para reabrir van de 0 a 3650.");
 
     setGuardando(true);
     const { error } = await supabase().rpc("crm_guardar_regla", {
       p: {
         ...(b.id ? { id: b.id } : {}),
         nombre: b.nombre.trim(), senal_tipo: tipo, segmento: b.segmento.trim() || null, campana_id: b.campana_id,
-        prioridad, asignacion: b.asignacion, dias_reapertura: b.reabrir ? dias : null, activa: b.activa,
+        prioridad, accion: b.accion, asignacion: abre ? b.asignacion : "cola",
+        canal_id: abre && b.asignacion === "canal" ? b.canal_id : null,
+        dias_reapertura: abre && b.reabrir ? dias : null, activa: b.activa,
       },
     });
     setGuardando(false);
@@ -133,7 +145,8 @@ export function ReglasSenales() {
     const { error } = await supabase().rpc("crm_guardar_regla", {
       p: {
         id: r.id, nombre: r.nombre, senal_tipo: r.senal_tipo, segmento: r.segmento, campana_id: r.campana_id,
-        prioridad: r.prioridad, asignacion: r.asignacion, dias_reapertura: r.dias_reapertura, activa: !r.activa,
+        prioridad: r.prioridad, asignacion: r.asignacion, accion: r.accion, canal_id: r.canal_id,
+        dias_reapertura: r.dias_reapertura, activa: !r.activa,
       },
     });
     setCambiando(null);
@@ -171,7 +184,7 @@ export function ReglasSenales() {
         ) : (
           <Tabla>
             <thead>
-              <tr><Th>Regla</Th><Th>Cuando llegue</Th><Th>Cae en</Th><Th>Prioridad</Th><Th>Estado</Th>{esAdmin && <Th />}</tr>
+              <tr><Th>Regla</Th><Th>Cuando llegue</Th><Th>Qué hace</Th><Th>Prioridad</Th><Th>Estado</Th>{esAdmin && <Th />}</tr>
             </thead>
             <tbody>
               {reglas.map((r) => {
@@ -186,11 +199,21 @@ export function ReglasSenales() {
                       </span>
                     </Td>
                     <Td>
+                      {r.accion === "cerrar" && <Insignia tono="verde" className="mr-1.5">Cierra el caso</Insignia>}
                       {c ? <Link href={`/campanas/${c.id}`} className="font-medium text-blue-700 hover:underline">{c.nombre}</Link> : "—"}
                       <span className="block text-xs text-slate-600">
-                        {r.asignacion === "reparto" ? "Se reparte entre los asesores" : "Queda en la cola del equipo"}
-                        {r.dias_reapertura !== null ? ` · reabre tras ${r.dias_reapertura} días` : " · no reabre"}
+                        {r.accion === "cerrar"
+                          ? "Cierra como recuperado el caso abierto de la persona"
+                          : <>
+                              {r.asignacion === "canal"
+                                ? `Lo atiende el canal ${canal(r.canal_id)?.nombre ?? "—"}`
+                                : r.asignacion === "reparto" ? "Se reparte entre los asesores" : "Queda en la cola del equipo"}
+                              {r.dias_reapertura !== null ? ` · reabre tras ${r.dias_reapertura} días` : " · no reabre"}
+                            </>}
                       </span>
+                      {r.accion === "abrir" && r.asignacion === "canal" && canal(r.canal_id)?.activo === false && (
+                        <Insignia tono="ambar" className="mt-1">El canal está desactivado: los casos quedan en la cola del equipo</Insignia>
+                      )}
                       {c && c.estado !== "activa" && c.estado !== "pausada" && (
                         <Insignia tono="ambar" className="mt-1">La campaña no está activa: las señales quedan sin regla</Insignia>
                       )}
@@ -247,8 +270,14 @@ export function ReglasSenales() {
             <Campo etiqueta="Segmento" ayuda="Opcional. Si lo deja vacío, la regla aplica a cualquier segmento de esa señal.">
               <Entrada value={borrador.segmento} maxLength={120} placeholder="Mes 6 lípidos" onChange={(e) => setBorrador({ ...borrador, segmento: e.target.value })} />
             </Campo>
+            <Campo etiqueta="Qué hace la señal" obligatorio>
+              <Selector value={borrador.accion} onChange={(e) => setBorrador({ ...borrador, accion: e.target.value as AccionRegla })}>
+                <option value="abrir">Abre un caso: hay que contactar a la persona</option>
+                <option value="cerrar">Cierra el caso: ya se resolvió (por ejemplo, ya pagó)</option>
+              </Selector>
+            </Campo>
             <Campo
-              etiqueta="Campaña donde caen los casos" obligatorio
+              etiqueta={borrador.accion === "cerrar" ? "Campaña cuyos casos se cierran" : "Campaña donde caen los casos"} obligatorio
               ayuda={borrador.producto_id && campanasDelProducto.length === 0 ? "Este producto no tiene campañas abiertas. Cree una primero en Campañas." : "El equipo de esta campaña atiende los casos."}
             >
               <Selector value={borrador.campana_id} disabled={!borrador.producto_id} onChange={(e) => setBorrador({ ...borrador, campana_id: e.target.value })}>
@@ -256,6 +285,7 @@ export function ReglasSenales() {
                 {campanasDelProducto.map((c) => <option key={c.id} value={c.id}>{c.nombre}{c.estado !== "activa" ? ` (${c.estado})` : ""}</option>)}
               </Selector>
             </Campo>
+            {borrador.accion === "abrir" && (<>
             <div className="grid gap-4 sm:grid-cols-2">
               <Campo etiqueta="Prioridad" ayuda="1 se atiende primero; 999 al final.">
                 <Entrada type="number" min={1} max={999} value={borrador.prioridad} onChange={(e) => setBorrador({ ...borrador, prioridad: e.target.value })} />
@@ -264,9 +294,21 @@ export function ReglasSenales() {
                 <Selector value={borrador.asignacion} onChange={(e) => setBorrador({ ...borrador, asignacion: e.target.value as AsignacionRegla })}>
                   <option value="cola">Queda en la cola del equipo</option>
                   <option value="reparto">Se reparte entre los asesores</option>
+                  <option value="canal">Un canal agéntico</option>
                 </Selector>
               </Campo>
             </div>
+            {borrador.asignacion === "canal" && (
+              <Campo
+                etiqueta="Canal" obligatorio
+                ayuda={canales.length === 0 ? "Todavía no hay canales. Créelos en la pestaña «Canales y escalamiento»." : "Si el agente no puede resolver, escala el caso a la cola del equipo."}
+              >
+                <Selector value={borrador.canal_id} onChange={(e) => setBorrador({ ...borrador, canal_id: e.target.value })}>
+                  <option value="">Seleccione…</option>
+                  {canales.filter((c) => c.activo || c.id === borrador.canal_id).map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+                </Selector>
+              </Campo>
+            )}
             <Casilla
               etiqueta="Si la persona ya tuvo un caso cerrado en esta campaña, volver a abrirlo"
               checked={borrador.reabrir} onChange={(e) => setBorrador({ ...borrador, reabrir: e.target.checked })}
@@ -276,6 +318,7 @@ export function ReglasSenales() {
                 <Entrada type="number" min={0} max={3650} value={borrador.dias_reapertura} onChange={(e) => setBorrador({ ...borrador, dias_reapertura: e.target.value })} />
               </Campo>
             )}
+            </>)}
           </form>
         )}
       </Modal>

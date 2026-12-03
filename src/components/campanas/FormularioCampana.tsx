@@ -174,7 +174,12 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
   const listaUsuarios = datos.usuarios.filter((u) => u.activo || datos.equipoCampana.includes(u.id));
   const gruposEquipo: { titulo: string; ayuda?: string; usuarios: Usuario[] }[] = [
     { titulo: "Supervisores", usuarios: listaUsuarios.filter((u) => u.rol === "supervisor") },
-    { titulo: "Asesores", usuarios: listaUsuarios.filter((u) => u.rol === "asesor") },
+    { titulo: "Asesores", usuarios: listaUsuarios.filter((u) => u.rol === "asesor" && !u.es_sistema) },
+    {
+      titulo: "Canales agénticos",
+      ayuda: "Agentes de voz o WhatsApp. Agréguelos para que el supervisor también pueda asignarles contactos a mano.",
+      usuarios: listaUsuarios.filter((u) => u.es_sistema),
+    },
     {
       titulo: "Administradores (opcional)",
       ayuda: "Ya ven y administran todas las campañas. Agréguelos solo si también van a llamar en esta.",

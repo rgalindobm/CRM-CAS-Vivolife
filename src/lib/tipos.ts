@@ -12,6 +12,8 @@ export interface Perfil {
 
 export interface Usuario extends Perfil {
   activo: boolean;
+  /** Usuario de un canal agéntico (agente de voz, WhatsApp…): no inicia sesión. */
+  es_sistema?: boolean;
   auth_user_id: string | null;
   creado_en: string;
 }
@@ -73,6 +75,9 @@ export interface Motivo {
   nombre: string;
   activo: boolean;
   orden: number;
+  /** Al registrar este motivo el caso se escala solo. */
+  escala_siempre?: boolean;
+  escala_destino_id?: string | null;
 }
 
 export type EstadoTarjeta = "con_tarjeta" | "vencida" | "sin_tarjeta";
@@ -147,6 +152,10 @@ export interface Caso {
   segmento: string | null;
   prioridad: number;
   ultima_senal_en: string | null;
+  escalado_en: string | null;
+  escalado_motivo: string | null;
+  /** El caso lo tiene un canal agéntico, no una persona. */
+  asesor_es_canal: boolean;
   tomado_hasta: string | null;
   creado_en: string;
 }
@@ -423,7 +432,7 @@ export interface Exportacion {
 
 // ---------------------------------------------------------------- productos, fuentes, reglas y señales
 
-export type OrigenCaso = "carga" | "senal";
+export type OrigenCaso = "carga" | "senal" | "escalamiento";
 
 export interface Producto {
   id: string;
@@ -446,7 +455,9 @@ export interface Fuente {
   creado_en: string;
 }
 
-export type AsignacionRegla = "cola" | "reparto";
+export type AsignacionRegla = "cola" | "reparto" | "canal";
+/** abrir: crea el caso. cerrar: la señal avisa que ya se resolvió (ej. «ya pagó») y cierra el caso abierto. */
+export type AccionRegla = "abrir" | "cerrar";
 
 /** «Señal X del producto → caso en la campaña Z». */
 export interface Regla {
@@ -458,6 +469,8 @@ export interface Regla {
   campana_id: string;
   prioridad: number;
   asignacion: AsignacionRegla;
+  accion: AccionRegla;
+  canal_id: string | null;
   dias_reapertura: number | null;
   activa: boolean;
   creado_en: string;
@@ -468,6 +481,7 @@ export type EstadoSenal =
   | "caso_creado"
   | "caso_actualizado"
   | "caso_reabierto"
+  | "caso_cerrado"
   | "sin_regla"
   | "no_contactar"
   | "descartada"
@@ -498,4 +512,55 @@ export interface ResumenSenal {
   estado: EstadoSenal;
   total: number;
   ultima: string;
+}
+
+// ---------------------------------------------------------------- canales agénticos y escalamiento
+
+export type TipoCanal = "voz_agente" | "whatsapp_agente" | "marcador" | "otro";
+
+/** Un agente (voz, WhatsApp) o marcador que atiende casos como si fuera un asesor. */
+export interface Canal {
+  id: string;
+  nombre: string;
+  tipo: TipoCanal;
+  usuario_id: string;
+  activo: boolean;
+  hora_inicio: string;
+  hora_fin: string;
+  domingos: boolean;
+  minutos_bloqueo: number;
+  llave_pista: string | null;
+  llave_generada_en: string | null;
+  ultimo_uso_en: string | null;
+}
+
+export type TipoDestino = "campana" | "telefono" | "whatsapp" | "ticket";
+
+/** A quién se escala un caso: otro equipo (campaña), un teléfono, un WhatsApp o un ticket. */
+export interface Destino {
+  id: string;
+  nombre: string;
+  tipo: TipoDestino;
+  campana_id: string | null;
+  valor: string | null;
+  activo: boolean;
+}
+
+export interface Escalamiento {
+  id: string;
+  caso_id: string;
+  campana_id: string;
+  contacto_id: string;
+  destino_id: string | null;
+  caso_destino_id: string | null;
+  campana_destino_id: string | null;
+  motivo: string;
+  resumen: string | null;
+  de_usuario_id: string | null;
+  de_canal_id: string | null;
+  estado: "pendiente" | "atendido";
+  atendido_por: string | null;
+  atendido_en: string | null;
+  nota_atencion: string | null;
+  creado_en: string;
 }

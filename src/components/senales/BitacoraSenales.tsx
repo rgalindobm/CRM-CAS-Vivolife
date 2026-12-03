@@ -14,7 +14,7 @@ import type { EstadoSenal, Producto, ResumenSenal, Senal } from "@/lib/tipos";
 
 const POR_PAGINA = 50;
 const DIAS = 30;
-const CON_CASO: EstadoSenal[] = ["caso_creado", "caso_actualizado", "caso_reabierto"];
+const CON_CASO: EstadoSenal[] = ["caso_creado", "caso_actualizado", "caso_reabierto", "caso_cerrado"];
 
 /** «cancelacion_reciente» → «cancelacion reciente». */
 export const nombreSenal = (tipo: string) => tipo.replace(/_/g, " ");
@@ -99,7 +99,7 @@ export function BitacoraSenales() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Indicador etiqueta={`Recibidas (${DIAS} días)`} valor={num(recibidas)} />
         <Indicador etiqueta="Casos creados o reabiertos" valor={num(suma(["caso_creado", "caso_reabierto"]))} tono="verde" />
-        <Indicador etiqueta="Ya tenían caso abierto" valor={num(suma(["caso_actualizado"]))} />
+        <Indicador etiqueta="Cerrados por señal (ya pagó)" valor={num(suma(["caso_cerrado"]))} tono="verde" />
         <Indicador
           etiqueta="Sin regla" valor={num(sinRegla)} tono={sinRegla > 0 ? "ambar" : undefined}
           detalle={sinRegla > 0 ? "Nadie las está atendiendo" : undefined}

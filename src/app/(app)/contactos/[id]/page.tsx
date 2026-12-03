@@ -7,6 +7,7 @@ import { useState } from "react";
 import { CuponCaso } from "@/components/asesor/CuponCaso";
 import { DatosContacto } from "@/components/asesor/DatosContacto";
 import { EnlaceBoton } from "@/components/asesor/EnlaceBoton";
+import { EscalarCaso } from "@/components/asesor/EscalarCaso";
 import { GuionColapsable } from "@/components/asesor/GuionColapsable";
 import { HistorialGestiones } from "@/components/asesor/HistorialGestiones";
 import type { Nombres } from "@/components/asesor/HistorialGestiones";
@@ -116,6 +117,7 @@ function Ficha({ id }: { id: string }) {
   const [errorCupon, setErrorCupon] = useState<string | null>(null);
   const [accion, setAccion] = useState<"reabrir" | "quitar" | null>(null);
   const [confirmar, setConfirmar] = useState<"reabrir" | "quitar" | null>(null);
+  const [escalando, setEscalando] = useState(false);
 
   if (datos === undefined) {
     if (!error) return <Cargando texto="Abriendo ficha…" />;
@@ -225,13 +227,33 @@ function Ficha({ id }: { id: string }) {
             Quitar No contactar
           </Boton>
         )}
+        {activo && !noContactar && (esGestor || caso.asesor_id === perfil.id) && (
+          <Boton variante="secundario" className="min-h-11" onClick={() => setEscalando(true)}>Escalar</Boton>
+        )}
         <EnlaceBoton href="/" variante="secundario" className="min-h-11">Volver a mi cola</EnlaceBoton>
       </Encabezado>
+      <EscalarCaso
+        caso={caso} abierto={escalando} onCerrar={() => setEscalando(false)}
+        onEscalado={() => { setEscalando(false); recargar(); }}
+      />
 
       {error && <Aviso tipo="error" className="mb-4">No se pudo actualizar la ficha: {error}</Aviso>}
       {noContactar && (
         <Aviso tipo="error" className="mb-4">
           <strong>No contactar.</strong> Este contacto pidió que no se le llame. No lo llame ni registre gestiones.
+        </Aviso>
+      )}
+      {caso.escalado_en && (
+        <Aviso tipo={activo ? "alerta" : "info"} className="mb-4">
+          <strong>{caso.origen === "escalamiento" ? "Llegó escalado" : "Escalado"}</strong> el {fechaHora(caso.escalado_en)}
+          {caso.escalado_motivo ? <>: {caso.escalado_motivo}</> : null}
+          {activo && caso.origen !== "escalamiento" && !caso.asesor_es_canal && " Necesita que lo atienda una persona."}
+        </Aviso>
+      )}
+      {caso.asesor_es_canal && activo && (
+        <Aviso tipo="info" className="mb-4">
+          Este caso lo está atendiendo el canal <strong>{caso.asesor}</strong>. Si lo va a atender una persona, reasígnelo
+          desde la campaña.
         </Aviso>
       )}
       {caso.campana_estado !== "activa" && (
