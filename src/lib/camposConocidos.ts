@@ -8,17 +8,17 @@ export type PapelColumna = "id_externo" | "nombre" | "telefono" | "telefono2" | 
 /** Nombres de columna (normalizados) que cumplen cada papel, en orden de preferencia. */
 export const PAPELES: Record<PapelColumna, string[]> = {
   id_externo: [
-    "vivo_id", "personal_id", "id_externo", "id_cliente", "subscription_id", "suscripcion_id", "id_suscripcion",
-    "no_afiliacion", "poliza", "codigo_cliente", "id",
+    "vivo_id", "personal_id", "person_id", "id_externo", "id_cliente", "subscription_id", "subscriptionsid", "suscripcion_id",
+    "id_suscripcion", "contratoid", "no_afiliacion", "poliza", "codigo_cliente", "id",
   ],
-  nombre: ["nombre_cliente", "nombre", "name", "nombres_cliente", "paciente", "cliente", "nombre_completo"],
+  nombre: ["nombre_cliente", "nombre", "name", "nombrepaciente", "nombres_cliente", "paciente", "cliente", "nombre_completo", "customer_name"],
   telefono: ["first_phone", "telefono", "contact_phone", "celular", "numero_contacto_cuenta", "telefono_1", "telefono1", "movil"],
   telefono2: ["second_phone", "telefono2", "telefono_2", "contact_phone_2", "numero_contacto_cuenta_2"],
   correo: ["email", "correo", "correo_electronico"],
 };
 
 /** Columnas que nunca se cargan: documentos de identidad y datos de tarjeta. */
-export const SENSIBLES = /(dpi|cui|identificacion|documento|pasaporte|\bnit\b|tarjeta|card|cvv|cvc|\bbin\b|fecha_nacimiento)/;
+export const SENSIBLES = /(dpi|cui|identificacion|id_document|pasaporte|^nit$|numero_?tarjeta|card|cvv|cvc|^bin$|fecha_?nacimiento|auth_?number|token)/;
 
 /** Etiquetas legibles de los campos conocidos. */
 export const ETIQUETAS: Record<string, string> = {
@@ -40,6 +40,23 @@ export const ETIQUETAS: Record<string, string> = {
   completed_at: "Fecha en que quedó completa", tiene_vivolife: "Tiene Vivolife", tiene_seguro: "Tiene seguro",
   metodo_entrega: "Método de entrega", fecha_ultimo_cobro: "Último cobro", fecha_entrega: "Próxima entrega",
   subtotal: "Monto mensual", productos_relacionados: "Medicamentos", city: "Ciudad", state: "Departamento",
+  // Vivolife · «raw data vivolife» (tabla de suscripciones): los nombres vienen pegados, sin guion bajo
+  diasmora: "Días en mora", montopendientecobro: "Monto pendiente de cobro", fvtarjetaactiva: "Vencimiento de la tarjeta activa",
+  tarjetaactiva: "Tarjeta activa", metodopago: "Método de pago", expiration_date: "Vencimiento de la suscripción",
+  preciototal: "Precio total", preciobase: "Precio del plan", nombreplanbase: "Plan", nombreplancomplemento: "Complemento",
+  estadosuscripcion: "Estado de la suscripción", estadocliente: "Estado del cliente", tipocliente: "Tipo de cliente",
+  interval: "Frecuencia de pago", fechasuscripcion: "Fecha de suscripción", fechainiciocontrato: "Inicio del contrato",
+  ultimointentocobroefetivo: "Último cobro efectivo", nombreplan: "Plan", precio: "Precio", monto: "Monto",
+  cant_recurrencias_pagadas: "Cobros pagados", suma_recurrencias_pagadas: "Total pagado", motivo_primer_rechazo: "Motivo del primer rechazo",
+  tiempoafiliadomes: "Meses afiliado", tiempoafiliadodias: "Días afiliado",
+  cancellation_reason: "Razón de cancelación", fechacancelacion: "Fecha de cancelación", edad: "Edad", sexo: "Sexo",
+  // Bluemeds · ventas, cohortes y órdenes
+  tipo_venta: "Venta nueva o reactivación", dias_entre_cobros: "Días entre cobros", estado_cliente: "Estado del cliente",
+  fecha_inicio_suscripcion: "Inicio de la suscripción", fecha_suscripcion: "Fecha de suscripción", estado: "Estado",
+  documento_seguro_cargado: "Documento del seguro cargado", preciofinal: "Precio final", fechacreacionestado: "Fecha del estado",
+  // Clínicas · facturación (ingresos)
+  fechafactura: "Fecha de la factura", totalfacturado: "Total facturado", tiposeguro: "Tipo de seguro", tipo_visita: "Tipo de visita",
+  tipologia: "Tipología", medico: "Médico", ultima_factura: "Última factura en clínica", facturado_3_meses: "Facturado en los últimos 3 meses",
   // Clínicas · recetado y efectividad
   especialidad: "Especialidad", subespecialidad: "Subespecialidad", clinica: "Clínica", doctor: "Médico",
   fecha_receta: "Fecha de la receta", producto: "Producto recetado", tipo_producto: "Tipo de producto",
