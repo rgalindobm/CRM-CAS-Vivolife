@@ -491,6 +491,12 @@ export interface Regla {
   fabric_workspace: string | null;
   fabric_modelo: string | null;
   fabric_consulta: string | null;
+  /** Loop por filtro: condiciones sobre los campos de la base del producto. */
+  filtro: CondicionFiltro[] | null;
+  /** Campo de la base que dice cuánto factura la persona. */
+  campo_monto: string | null;
+  recalculado_en: string | null;
+  recalculo_resumen: { personas?: number; salieron?: number; resumen?: Record<string, number>; error?: string } | null;
   busqueda_en: string | null;
   busqueda_resumen: { filas?: number; validas?: number; resumen?: Record<string, number>; error?: string } | null;
   dias_reapertura: number | null;
@@ -628,4 +634,47 @@ export interface LoopTablero {
   con_canal: number;
   /** Casos que el canal calificó y pasó a personas. */
   calificados: number;
+}
+
+// ---------------------------------------------------------------- base flexible por producto
+
+export type TipoCampo = "texto" | "numero" | "fecha" | "booleano";
+
+/** Columna detectada en la base de un producto. */
+export interface CampoBaseProducto {
+  producto_id: string;
+  clave: string;
+  etiqueta: string;
+  tipo: TipoCampo;
+  /** Valores distintos (si son pocos), para elegirlos en el filtro. */
+  valores: string[];
+  con_valor: number;
+  ultima_carga_id: string | null;
+  visto_en: string;
+}
+
+export interface CargaBaseProducto {
+  id: string;
+  producto_id: string;
+  archivo: string | null;
+  completa: boolean;
+  estado: "en_proceso" | "completada" | "cancelada";
+  filas: number;
+  nuevos: number;
+  actualizados: number;
+  invalidos: number;
+  ausentes: number;
+  iniciado_en: string;
+  finalizado_en: string | null;
+}
+
+export type OperadorFiltro =
+  | "igual" | "distinto" | "en" | "contiene" | "vacio" | "no_vacio" | "verdadero" | "falso"
+  | "mayor" | "menor" | "mayor_igual" | "menor_igual"
+  | "proximos_dias" | "ultimos_dias" | "hace_mas_de_dias" | "antes_de" | "despues_de";
+
+export interface CondicionFiltro {
+  campo: string;
+  op: OperadorFiltro;
+  valor?: string | string[];
 }

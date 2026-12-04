@@ -98,6 +98,9 @@ select pg_temp.exigir(:'r1'::jsonb = '{"caso_creado":4}'::jsonb
   and (select count(*) = 3 and sum(monto_pendiente) = 945.50 from public.crm_campana_contactos where regla_id = :'loop_prev'),
   'cada caso recuerda su loop y lo que factura la persona al mes');
 
+-- Llegaron en el mismo instante: se les da un orden fijo para que la prueba sea repetible (Pía primero).
+update public.crm_campana_contactos cc set creado_en = now() - make_interval(mins => 10 - right(k.telefono, 1)::int)
+from public.crm_contactos k where k.id = cc.contacto_id and cc.campana_id = :'c_blu';
 -- El asesor llama a uno; luego llega la señal de cobro de ese y de otro que nadie llamó.
 select set_config('request.jwt.claims', :'ase', false) \gset x_
 set role authenticated;

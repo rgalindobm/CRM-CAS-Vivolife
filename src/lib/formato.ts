@@ -191,6 +191,9 @@ export const ACCIONES: Record<string, string> = {
   escalar: "Escaló caso",
   roles_producto: "Cambió roles por producto",
   origen_fabric: "Cambió la consulta de Fabric de un loop",
+  filtro_loop: "Cambió el filtro de un loop",
+  recalcular_loops: "Actualizó los loops",
+  cargar_base_producto: "Cargó la base de un producto",
   recibir_senales: "Recibió señales",
   reprocesar_senales: "Reprocesó señales",
 };
