@@ -11,9 +11,10 @@ import {
 import { useDatos } from "@/lib/datos";
 import { usePerfil } from "@/lib/perfil";
 import { mensajeError, supabase } from "@/lib/supabase/client";
-import { FAMILIAS_LOOP } from "@/lib/formato";
+import { FAMILIAS_LOOP, fechaHora } from "@/lib/formato";
 import type { AccionRegla, AsignacionRegla, Campana, Canal, FamiliaLoop, Producto, Regla } from "@/lib/tipos";
 import { nombreSenal } from "./BitacoraSenales";
+import { OrigenFabric, SIN_CONECTAR, buscarEnFabric, textoResumen } from "./OrigenFabric";
 
 type CampanaLista = Pick<Campana, "id" | "nombre" | "estado" | "producto_id">;
 
@@ -53,6 +54,8 @@ export function ReglasSenales() {
   const [errorForm, setErrorForm] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [cambiando, setCambiando] = useState<string | null>(null);
+  const [origenDe, setOrigenDe] = useState<Regla | null>(null);
+  const [buscando, setBuscando] = useState<string | null>(null);
 
   const { datos, cargando, error, recargar } = useDatos(async () => {
     const sb = supabase();
@@ -120,6 +123,9 @@ export function ReglasSenales() {
     if (!TIPO_VALIDO.test(tipo)) return setErrorForm("Escriba el tipo de señal (por ejemplo: cancelacion_reciente).");
     if (!b.campana_id) return setErrorForm("Elija la campaña.");
     const abre = b.accion === "abrir";
+    if (abre && b.descripcion.trim().length < 10) {
+      return setErrorForm("Escriba la descripción del loop: a quién se llama y para qué. Es lo que ve el equipo en el tablero.");
+    }
     if (abre && b.asignacion === "canal" && !b.canal_id) return setErrorForm("Elija el canal que atenderá los casos.");
     if (!Number.isInteger(prioridad) || prioridad < 1 || prioridad > 999) return setErrorForm("La prioridad va de 1 a 999.");
     if (abre && b.reabrir && (!Number.isInteger(dias) || dias < 0 || dias > 3650)) return setErrorForm("Los días para reabrir van de 0 a 3650.");
@@ -147,6 +153,28 @@ export function ReglasSenales() {
     }
     avisar("Regla guardada", "exito");
     setBorrador(null);
+    recargar();
+  }
+
+  /** Corre en Fabric la consulta de un loop (o de todos) y trae a las personas. */
+  async function buscar(r: Regla | null) {
+    setBuscando(r?.id ?? "todos");
+    const res = await buscarEnFabric(r ? { regla_id: r.id } : {});
+    setBuscando(null);
+    if (res.estado === "sin_conectar") return avisar(SIN_CONECTAR, "error");
+    if (res.estado === "error") return avisar(res.mensaje, "error");
+    if (res.loops.length === 0) return avisar(res.aviso ?? "No hay loops con consulta de Fabric", "info");
+    const conError = res.loops.filter((l) => l.error);
+    if (r) {
+      const uno = res.loops[0];
+      avisar(uno.error ? `${uno.nombre}: ${uno.error}` : `${uno.nombre}: ${textoResumen(uno.resumen)}`, uno.error ? "error" : "exito");
+    } else {
+      const nuevos = res.loops.reduce((t, l) => t + (l.resumen?.caso_creado ?? 0) + (l.resumen?.caso_reabierto ?? 0), 0);
+      avisar(
+        `Se buscó en ${res.loops.length} loops: ${nuevos} casos nuevos${conError.length ? `, ${conError.length} con error (vea cada loop)` : ""}`,
+        conError.length ? "error" : "exito",
+      );
+    }
     recargar();
   }
 
@@ -184,7 +212,16 @@ export function ReglasSenales() {
 
       <Tarjeta
         titulo="Reglas"
-        accion={esAdmin ? <Boton tamano="sm" onClick={abrirNueva}>Agregar regla</Boton> : undefined}
+        accion={esAdmin ? (
+          <span className="flex flex-wrap justify-end gap-2">
+            {reglas.some((r) => r.fabric_consulta && r.activa) && (
+              <Boton variante="secundario" tamano="sm" cargando={buscando === "todos"} disabled={buscando !== null} onClick={() => void buscar(null)}>
+                Buscar señales en Fabric
+              </Boton>
+            )}
+            <Boton tamano="sm" onClick={abrirNueva}>Agregar regla</Boton>
+          </span>
+        ) : undefined}
       >
         {reglas.length === 0 ? (
           <Vacio titulo="Todavía no hay reglas">
@@ -227,6 +264,17 @@ export function ReglasSenales() {
                               {r.dias_reapertura !== null ? ` · reabre tras ${r.dias_reapertura} días` : " · no reabre"}
                             </>}
                       </span>
+                      {r.accion === "abrir" && (
+                        <span className="mt-1 block text-xs text-slate-600">
+                          {r.fabric_consulta
+                            ? <>Personas: consulta de Fabric{r.busqueda_en
+                                ? <> · última búsqueda {fechaHora(r.busqueda_en)}: {r.busqueda_resumen?.error
+                                    ? <span className="font-semibold text-red-700">{r.busqueda_resumen.error}</span>
+                                    : textoResumen(r.busqueda_resumen?.resumen)}</>
+                                : " · todavía no se ha buscado"}</>
+                            : "Personas: llegan por notebook o Excel (sin consulta de Fabric)"}
+                        </span>
+                      )}
                       {r.accion === "abrir" && r.asignacion === "canal" && canal(r.canal_id)?.activo === false && (
                         <Insignia tono="ambar" className="mt-1">El canal está desactivado: los casos quedan en la cola del equipo</Insignia>
                       )}
@@ -239,6 +287,18 @@ export function ReglasSenales() {
                     {esAdmin && (
                       <Td className="whitespace-nowrap text-right">
                         <Boton variante="secundario" tamano="sm" onClick={() => abrirEditar(r)}>Editar</Boton>{" "}
+                        {r.accion === "abrir" && (
+                          <>
+                            <Boton variante="secundario" tamano="sm" onClick={() => setOrigenDe(r)}>Origen</Boton>{" "}
+                            {r.fabric_consulta && (
+                              <>
+                                <Boton variante="secundario" tamano="sm" cargando={buscando === r.id} disabled={buscando !== null} onClick={() => void buscar(r)}>
+                                  Buscar ahora
+                                </Boton>{" "}
+                              </>
+                            )}
+                          </>
+                        )}
                         <Boton variante="fantasma" tamano="sm" cargando={cambiando === r.id} onClick={() => cambiarActiva(r)}>
                           {r.activa ? "Pausar" : "Activar"}
                         </Boton>
@@ -251,6 +311,13 @@ export function ReglasSenales() {
           </Tabla>
         )}
       </Tarjeta>
+
+      {origenDe && (
+        <OrigenFabric
+          key={origenDe.id} regla={origenDe} onCerrar={() => setOrigenDe(null)}
+          onGuardado={() => { setOrigenDe(null); recargar(); }}
+        />
+      )}
 
       <Modal
         abierto={borrador !== null} titulo={borrador?.id ? "Editar regla" : "Nueva regla"} onCerrar={() => setBorrador(null)}
@@ -307,7 +374,7 @@ export function ReglasSenales() {
                 {(Object.keys(FAMILIAS_LOOP) as FamiliaLoop[]).map((f) => <option key={f} value={f}>{FAMILIAS_LOOP[f].etiqueta}</option>)}
               </Selector>
             </Campo>
-            <Campo etiqueta="Descripción" ayuda="Opcional. Qué se busca con este loop; se muestra en el tablero de Loops.">
+            <Campo etiqueta="Descripción" obligatorio ayuda="A quién se llama y para qué. Se muestra en el tablero de Loops.">
               <Entrada value={borrador.descripcion} maxLength={300} onChange={(e) => setBorrador({ ...borrador, descripcion: e.target.value })} />
             </Campo>
             <div className="grid gap-4 sm:grid-cols-2">

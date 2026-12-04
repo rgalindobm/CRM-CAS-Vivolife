@@ -40,6 +40,7 @@ Las migraciones están en `supabase/migrations/` y se aplican en orden. Todo usa
 | `crm_15_correcciones_qa` | Correcciones de la prueba de QA: cupón solo con pago, compromiso con monto, dashboard por cliente, búsqueda sin tildes, bloqueo de 5 min, supervisor limitado a su equipo, nadie cambia su propio rol, resumen completo de cargas, nombres en el historial |
 | `crm_16_sesion_cerrada` | Una sesión cerrada o revocada pierde el acceso y el rol al instante |
 | `crm_17_productos_senales` | Productos, hash de DPI, fuentes con llave, reglas (señal → campaña), bitácora de señales, prioridad en la cola |
+| `crm_22_fabric_directo` | Cada loop guarda su consulta de Fabric; el CRM la corre con un botón y crea los casos |
 | `crm_21_rutas_canal` | Ruta de atención por loop (solo personas, solo canal, canal primero y personas después), traspaso de exitosos a la bandeja humana y lotes para proveedores por campañas |
 | `crm_20_solo_servidor` | Quita a los usuarios con sesión el permiso de ejecutar las funciones solo servidor (señales y API de agentes) |
 | `crm_19_roles_producto_loops` | Rol por producto (asesor o supervisor), producto activo, loops con familia, valor mensual por caso y tablero de loops |
@@ -173,6 +174,7 @@ src/components/                       Interfaz compartida y componentes por áre
 src/lib/                              Cliente Supabase, tipos, formatos, Excel, validación de cargas
 supabase/migrations/                  Esquema, seguridad y reglas
 supabase/functions/crm-senales/       Entrada de señales (servidor a servidor, con llave de fuente)
+supabase/functions/crm-fabric/        Corre en Fabric la consulta de cada loop y trae a las personas (ver docs/fabric-directo.md)
 supabase/functions/crm-agentes/       API para agentes de voz, de WhatsApp y marcadores (con llave de canal)
 docs/                                 Análisis, guía de señales y notebook de Fabric
 public/plantillas/                    Plantilla y Excel de ejemplo para cargar bases

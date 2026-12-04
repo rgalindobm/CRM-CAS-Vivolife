@@ -190,6 +190,7 @@ export const ACCIONES: Record<string, string> = {
   generar_llave: "Generó llave",
   escalar: "Escaló caso",
   roles_producto: "Cambió roles por producto",
+  origen_fabric: "Cambió la consulta de Fabric de un loop",
   recibir_senales: "Recibió señales",
   reprocesar_senales: "Reprocesó señales",
 };

@@ -487,6 +487,12 @@ export interface Regla {
   traspaso_a_humano: boolean;
   /** Lo que el canal agota sin contacto pasa a personas. */
   agotados_a_humano: boolean;
+  /** De dónde salen las personas: modelo de Fabric y consulta que corre el CRM. */
+  fabric_workspace: string | null;
+  fabric_modelo: string | null;
+  fabric_consulta: string | null;
+  busqueda_en: string | null;
+  busqueda_resumen: { filas?: number; validas?: number; resumen?: Record<string, number>; error?: string } | null;
   dias_reapertura: number | null;
   activa: boolean;
   creado_en: string;
