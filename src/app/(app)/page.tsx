@@ -38,7 +38,7 @@ const VACIOS: Record<Pestana, { titulo: string; texto: string }> = {
   tarde: { titulo: "Nada para más tarde", texto: "Aquí verá los contactos con llamada programada a futuro." },
 };
 
-/** Filtro de la cola: el asesor y, si eligió una, la campaña. */
+/** Filtro de la cola: el ejecutivo y, si eligió una, la campaña. */
 interface Filtro {
   asesorId: string;
   campana: string | null;
@@ -48,7 +48,7 @@ type Grupo = Pestana | "compromisos_vencidos";
 /** conteo: solo cuenta · filas: todas las columnas y el total · primero: columnas mínimas, sin conteo. */
 type Modo = "conteo" | "filas" | "primero";
 
-/** Casos en cola del asesor para una pestaña. `ahora` es ISO y `hoy` es AAAA-MM-DD de Guatemala. */
+/** Casos en cola del ejecutivo para una pestaña. `ahora` es ISO y `hoy` es AAAA-MM-DD de Guatemala. */
 function consultaCola(grupo: Grupo, filtro: Filtro, ahora: string, hoy: string, modo: Modo) {
   const columnas = modo === "conteo" ? "id" : modo === "filas" ? "*" : "id, nombre, campana, proximo_contacto_en, compromiso_fecha";
   let base = supabase()

@@ -105,8 +105,8 @@ function Ficha({ id }: { id: string }) {
   const { datos, cargando, error, recargar } = useDatos(() => cargarFicha(id), [id]);
   const caso = datos?.caso ?? null;
   const activo = !!caso && ESTADOS_ACTIVOS.includes(caso.estado);
-  // Supervisor o administrador que no es el asesor asignado: abre la ficha en modo lectura y
-  // toma el bloqueo solo al empezar a registrar (al elegir un resultado), para no frenar al asesor.
+  // Supervisor o administrador que no es el ejecutivo asignado: abre la ficha en modo lectura y
+  // toma el bloqueo solo al empezar a registrar (al elegir un resultado), para no frenar al ejecutivo.
   const lectura = esGestor && !!caso && caso.asesor_id !== perfil.id;
   const { bloqueo, liberar, reintentar, solicitar } = useBloqueo(id, activo, !lectura);
 
@@ -131,7 +131,7 @@ function Ficha({ id }: { id: string }) {
   if (datos === null || !caso) {
     return (
       <Vacio titulo="Contacto no encontrado o no asignado a usted">
-        <p>Es posible que lo hayan reasignado a otro asesor.</p>
+        <p>Es posible que lo hayan reasignado a otro ejecutivo.</p>
         <div className="mt-4 flex flex-wrap justify-center gap-2">
           <EnlaceBoton href="/">Volver a mi cola</EnlaceBoton>
           <EnlaceBoton href="/contactos" variante="secundario">Ver contactos</EnlaceBoton>
@@ -304,7 +304,7 @@ function Ficha({ id }: { id: string }) {
                 {lectura && activo && !guardada && !noContactar && bloqueo.fase === "ninguno" && (
                   <Aviso tipo="info">
                     {caso.asesor_id
-                      ? <>Está revisando un contacto de <strong>{caso.asesor ?? "otro asesor"}</strong>. Mientras solo mire la ficha, el asesor puede seguir gestionándolo.</>
+                      ? <>Está revisando un contacto de <strong>{caso.asesor ?? "otro ejecutivo"}</strong>. Mientras solo mire la ficha, el ejecutivo puede seguir gestionándolo.</>
                       : <>Está revisando un contacto sin asignar.</>}
                     {" "}El contacto se bloqueará para usted solo cuando elija un resultado.
                   </Aviso>
@@ -442,7 +442,7 @@ function Ficha({ id }: { id: string }) {
         }
       >
         <p className="text-sm text-slate-800">
-          <strong>{caso.nombre}</strong> pasará de «{estado.etiqueta}» a la cola de {caso.asesor ?? "su asesor"} para llamarlo de nuevo.
+          <strong>{caso.nombre}</strong> pasará de «{estado.etiqueta}» a la cola de {caso.asesor ?? "su ejecutivo"} para llamarlo de nuevo.
         </p>
       </Modal>
 
@@ -458,7 +458,7 @@ function Ficha({ id }: { id: string }) {
         }
       >
         <p className="text-sm text-slate-800">
-          <strong>{caso.nombre}</strong> volverá a las colas de todas sus campañas y los asesores podrán llamarlo otra vez.
+          <strong>{caso.nombre}</strong> volverá a las colas de todas sus campañas y los ejecutivos podrán llamarlo otra vez.
           Hágalo solo si el cliente lo pidió.
         </p>
       </Modal>

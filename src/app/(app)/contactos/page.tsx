@@ -1,6 +1,6 @@
 "use client";
 
-// Lista de contactos (casos): búsqueda y filtros paginados en el servidor. El asesor solo ve los suyos (lo decide la base de datos).
+// Lista de contactos (casos): búsqueda y filtros paginados en el servidor. El ejecutivo solo ve los suyos (lo decide la base de datos).
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -104,7 +104,7 @@ export default function PaginaContactos() {
           </Selector>
         </Campo>
         {esGestor && (
-          <Campo etiqueta="Asesor" className="lg:col-span-3">
+          <Campo etiqueta="Ejecutivo" className="lg:col-span-3">
             <Selector value={asesor} onChange={(e) => setAsesor(e.target.value)} className="min-h-11">
               <option value="">Todos</option>
               <option value={SIN_ASIGNAR}>Sin asignar</option>
@@ -156,7 +156,7 @@ export default function PaginaContactos() {
                 <Th>Intentos</Th>
                 <Th>Último resultado</Th>
                 <Th>Próximo contacto</Th>
-                {esGestor && <Th>Asesor</Th>}
+                {esGestor && <Th>Ejecutivo</Th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">

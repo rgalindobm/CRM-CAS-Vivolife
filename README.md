@@ -49,7 +49,7 @@ Las migraciones están en `supabase/migrations/` y se aplican en orden. Todo usa
 ### Reglas que hace cumplir la base de datos
 
 1. Solo correos `@mibluemedical.com` pueden tener cuenta (trigger en `auth.users`, aplica a todo el proyecto).
-2. Solo entra al CRM quien esté en `crm_usuarios` y activo. Roles: asesor, supervisor, admin.
+2. Solo entra al CRM quien esté en `crm_usuarios` y activo. Roles: ejecutivo (el que llama; en la base se llama `asesor`), supervisor y administrador.
 3. El asesor solo ve sus contactos asignados (RLS). Exportar es solo para supervisor y admin, y queda en el historial.
 4. Cada gestión exige resultado y comentario; sube el contador de intentos; al llegar al tope el caso pasa a "agotado" sin borrarse.
 5. Las gestiones no se editan ni se borran.

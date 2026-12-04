@@ -1,6 +1,6 @@
 "use client";
 
-// Dashboard de una campaña. Los datos vienen de crm_dashboard (al asesor el servidor le devuelve solo lo suyo).
+// Dashboard de una campaña. Los datos vienen de crm_dashboard (al ejecutivo el servidor le devuelve solo lo suyo).
 import { useState } from "react";
 import type { ReactNode } from "react";
 import {
@@ -23,7 +23,7 @@ type FilaResultado = Dashboard["por_resultado"][number];
 type FilaMotivo = Dashboard["por_motivo"][number];
 
 const COLUMNAS_ASESOR: ColumnaDatos<FilaAsesor>[] = [
-  { titulo: "Asesor", valor: (a) => a.asesor },
+  { titulo: "Ejecutivo", valor: (a) => a.asesor },
   { titulo: "Gestiones", valor: (a) => num(a.gestiones), numero: true },
   { titulo: "Clientes llamados", valor: (a) => num(a.casos), numero: true },
   {
@@ -123,7 +123,7 @@ export function DashboardCampana({ campanaId }: { campanaId: string }) {
     <div className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
       <div className="flex flex-wrap items-end gap-3">
         {esGestor && (
-          <Campo etiqueta="Asesor" className="w-full sm:mb-5 sm:w-56">
+          <Campo etiqueta="Ejecutivo" className="w-full sm:mb-5 sm:w-56">
             <Selector value={asesor} onChange={(e) => setAsesor(e.target.value)}>
               <option value="">Todos</option>
               {(asesores.datos ?? []).map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
@@ -365,11 +365,11 @@ export function DashboardCampana({ campanaId }: { campanaId: string }) {
           <GraficaPorDia dias={d.por_dia} />
         </Tarjeta>
 
-        <Seccion titulo="Gestiones por asesor" nota={`${textoRango(desde, hasta)} · contactados, compromisos y recuperados cuentan clientes`}>
+        <Seccion titulo="Gestiones por ejecutivo" nota={`${textoRango(desde, hasta)} · contactados, compromisos y recuperados cuentan clientes`}>
           {d.por_asesor.length === 0 ? (
             <Vacio titulo="Sin gestiones en este rango" />
           ) : (
-            <TablaDatos corte="xl" columnas={COLUMNAS_ASESOR} filas={d.por_asesor} clave={(a) => a.asesor_id} etiqueta="Gestiones por asesor" />
+            <TablaDatos corte="xl" columnas={COLUMNAS_ASESOR} filas={d.por_asesor} clave={(a) => a.asesor_id} etiqueta="Gestiones por ejecutivo" />
           )}
         </Seccion>
 

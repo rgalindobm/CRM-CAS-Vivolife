@@ -1,6 +1,6 @@
 "use client";
 
-// Bandeja de escalamientos: casos que un agente (o un asesor) pasó a una persona.
+// Bandeja de escalamientos: casos que un agente (o un ejecutivo) pasó a una persona.
 // Cada quien ve los de sus casos y, si es supervisor o administrador, los de sus campañas.
 import Link from "next/link";
 import { useState } from "react";
@@ -111,7 +111,7 @@ export default function PaginaEscalamientos() {
     <>
       <Encabezado
         titulo="Escalamientos"
-        descripcion="Casos que un agente o un asesor pasó a una persona. Al registrar una llamada en el caso, el escalamiento se marca atendido solo."
+        descripcion="Casos que un agente o un ejecutivo pasó a una persona. Al registrar una llamada en el caso, el escalamiento se marca atendido solo."
       />
       <Pestanas
         opciones={[

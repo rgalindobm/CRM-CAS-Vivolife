@@ -79,7 +79,7 @@ export function TarjetaCaso({ caso, detalle, mostrarAsesor, seleccion, resaltar,
         {detalle && <div>{detalle}</div>}
         {mostrarAsesor && (
           <div>
-            <dt className="inline">Asesor: </dt>
+            <dt className="inline">Ejecutivo: </dt>
             <dd className="inline">{caso.asesor ?? <span className="font-medium text-amber-700">Sin asignar</span>}</dd>
           </div>
         )}

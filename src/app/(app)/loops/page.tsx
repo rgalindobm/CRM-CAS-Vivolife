@@ -212,7 +212,7 @@ function PersonasLoop({ reglaId }: { reglaId: string }) {
   return (
     <div className="mt-2">
       <Tabla>
-        <thead><tr><Th>Persona</Th><Th>Teléfono</Th><Th className="hidden sm:table-cell">Al mes</Th><Th>Estado</Th><Th className="hidden md:table-cell">Asesor</Th><Th /></tr></thead>
+        <thead><tr><Th>Persona</Th><Th>Teléfono</Th><Th className="hidden sm:table-cell">Al mes</Th><Th>Estado</Th><Th className="hidden md:table-cell">Ejecutivo</Th><Th /></tr></thead>
         <tbody>
           {datos.filas.map((c) => (
             <tr key={c.id}>

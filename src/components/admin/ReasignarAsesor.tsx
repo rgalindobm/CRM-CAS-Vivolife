@@ -1,6 +1,6 @@
 "use client";
 
-// «Reasignar de un asesor a otros» (supervisor o administrador que gestiona la campaña).
+// «Reasignar de un ejecutivo a otros» (supervisor o administrador que gestiona la campaña).
 // Tres pasos: origen, destinos y vista previa automática. No se ejecuta nada hasta confirmar.
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -261,7 +261,7 @@ export function ReasignarAsesor({ campanaId, usuarios, equipo, alTerminar }: {
   );
 
   return (
-    <Tarjeta titulo="Reasignar de un asesor a otros" className="lg:col-span-2">
+    <Tarjeta titulo="Reasignar de un ejecutivo a otros" className="lg:col-span-2">
       <p className="text-sm text-slate-600">
         Pase los casos pendientes de una persona a otras, por ejemplo cuando alguien sale o se archiva. Primero verá cómo
         quedaría; no se cambia nada hasta que confirme. La acción queda en el Historial.

@@ -199,7 +199,7 @@ export function CanalesEscalamiento() {
         }
       >
         <p className="mb-3 text-sm text-slate-700">
-          Un canal es un agente de voz, un agente de WhatsApp o un marcador que atiende casos igual que un asesor: pide el
+          Un canal es un agente de voz, un agente de WhatsApp o un marcador que atiende casos igual que un ejecutivo: pide el
           siguiente, registra el resultado y, si no puede resolver, escala a una persona. Se conecta a:
         </p>
         <Copiable texto={URL_AGENTES} etiqueta="Dirección" />
@@ -343,7 +343,7 @@ export function CanalesEscalamiento() {
         {canal && (
           <form id="form-canal" onSubmit={guardarCanal} noValidate className="space-y-4">
             {errorForm && <Aviso tipo="error">{errorForm}</Aviso>}
-            <Campo etiqueta="Nombre" obligatorio ayuda="Así aparece en el historial y los reportes, junto a los asesores.">
+            <Campo etiqueta="Nombre" obligatorio ayuda="Así aparece en el historial y los reportes, junto a los ejecutivos.">
               <Entrada value={canal.nombre} maxLength={80} autoFocus placeholder="Agente de voz Bluemeds" onChange={(e) => setCanal({ ...canal, nombre: e.target.value })} />
             </Campo>
             {!canal.id && (

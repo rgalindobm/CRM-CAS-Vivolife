@@ -16,7 +16,7 @@ export interface FiltroCasos {
   campana: string;
   /** Estado del caso, PENDIENTES (los que siguen en cola) o "" para todos. */
   estado: string;
-  /** Id de asesor, SIN_ASIGNAR o "" para todos. */
+  /** Id de ejecutivo, SIN_ASIGNAR o "" para todos. */
   asesor: string;
   texto: string;
   pagina: number;

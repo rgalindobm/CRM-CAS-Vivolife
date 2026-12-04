@@ -540,7 +540,7 @@ export interface ResumenSenal {
 
 export type TipoCanal = "voz_agente" | "whatsapp_agente" | "marcador" | "otro";
 
-/** Un agente (voz, WhatsApp) o marcador que atiende casos como si fuera un asesor. */
+/** Un agente (voz, WhatsApp) o marcador que atiende casos como si fuera un ejecutivo. */
 export interface Canal {
   id: string;
   nombre: string;

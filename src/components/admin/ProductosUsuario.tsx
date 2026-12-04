@@ -63,14 +63,14 @@ export function ProductosUsuario({ usuario, onCerrar, onGuardado }: {
         <div className="space-y-4">
           <p className="text-sm text-slate-700">
             Elija qué hace esta persona en cada producto. Un <strong>supervisor</strong> gestiona las campañas del producto
-            donde esté en el equipo; un <strong>asesor</strong> atiende sus contactos. Sin acceso, no ve nada de ese producto.
+            donde esté en el equipo; un <strong>ejecutivo</strong> atiende sus contactos. Sin acceso, no ve nada de ese producto.
           </p>
           {errorGuardar && <Aviso tipo="error">{errorGuardar}</Aviso>}
           {datos.productos.filter((p) => p.activo || actual(p.id) !== "").map((p) => (
             <Campo key={p.id} etiqueta={p.nombre}>
               <Selector value={elegido(p.id)} onChange={(e) => setCambios({ ...cambios, [p.id]: e.target.value as Eleccion })}>
                 <option value="">Sin acceso</option>
-                <option value="asesor">Asesor</option>
+                <option value="asesor">Ejecutivo</option>
                 <option value="supervisor">Supervisor</option>
               </Selector>
             </Campo>

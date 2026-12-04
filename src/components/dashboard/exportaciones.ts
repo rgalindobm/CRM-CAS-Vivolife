@@ -45,7 +45,7 @@ export const COLUMNAS_GESTIONES: Columna[] = [
   { titulo: "ID de suscripción", clave: "id_suscripcion", ancho: 20, formato: "texto" },
   { titulo: "Contacto", clave: "contacto", ancho: 32 },
   { titulo: "Teléfono", clave: "telefono", ancho: 14, formato: "texto" },
-  { titulo: "Asesor", clave: "asesor", ancho: 24 },
+  { titulo: "Ejecutivo", clave: "asesor", ancho: 24 },
   { titulo: "Resultado", clave: "resultado", ancho: 28 },
   { titulo: "Motivo", clave: "motivo", ancho: 24 },
   { titulo: "Comentario", clave: "comentario", ancho: 50 },
@@ -72,7 +72,7 @@ const COLUMNAS_CASOS: Columna[] = [
   { titulo: "Plan", clave: "plan", ancho: 22 },
   { titulo: "Vencimiento", clave: "vencimiento", ancho: 14, formato: "fecha" },
   { titulo: "Estado de tarjeta", clave: "estado_tarjeta", ancho: 18 },
-  { titulo: "Asesor", clave: "asesor", ancho: 24 },
+  { titulo: "Ejecutivo", clave: "asesor", ancho: 24 },
   { titulo: "Estado", clave: "estado", ancho: 20 },
   { titulo: "Intentos", clave: "intentos", ancho: 10, formato: "numero" },
   { titulo: "Última gestión", clave: "ultima_gestion", ancho: 18, formato: "fechaHora" },
@@ -162,7 +162,7 @@ export function hojaCupones(filas: Fila[]): HojaExcel {
 type FilaResumen = { indicador: string; valor: string | number | null; formato?: FormatoExcel };
 
 /**
- * Hojas del reporte diario: Resumen, Gestiones del día y Por asesor.
+ * Hojas del reporte diario: Resumen, Gestiones del día y Por ejecutivo.
  * El Resumen usa los mismos números y nombres que la pantalla de Reportes: las recuperaciones y los
  * compromisos cuentan clientes (casos) distintos; el número de gestiones va aparte.
  */
@@ -260,9 +260,9 @@ export function hojasReporteDiario(exp: Exportacion, dia: string): HojaExcel[] {
     },
     hojaGestiones(exp.filas, "Gestiones del día"),
     {
-      nombre: "Por asesor",
+      nombre: "Por ejecutivo",
       columnas: [
-        { titulo: "Asesor", clave: "asesor", ancho: 28 },
+        { titulo: "Ejecutivo", clave: "asesor", ancho: 28 },
         { titulo: "Gestiones", clave: "gestiones", ancho: 12, formato: "numero" },
         { titulo: "Clientes llamados", clave: "casos", ancho: 16, formato: "numero" },
         { titulo: "Clientes contactados", clave: "contactados", ancho: 18, formato: "numero" },

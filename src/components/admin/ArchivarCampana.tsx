@@ -17,7 +17,7 @@ export async function archivarCampana(campanaId: string, archivar: boolean): Pro
 /** Texto tras restaurar: archivar deja la campaña cerrada, y restaurar no la vuelve a activar. */
 export function mensajeRestaurada(estado: EstadoCampana | undefined): string {
   if (!estado || estado === "activa") return "La campaña se restauró.";
-  return `La campaña se restauró como ${ESTADOS_CAMPANA[estado].etiqueta}. Edítela y cambie el estado a Activa para que los asesores vuelvan a recibir contactos.`;
+  return `La campaña se restauró como ${ESTADOS_CAMPANA[estado].etiqueta}. Edítela y cambie el estado a Activa para que los ejecutivos vuelvan a recibir contactos.`;
 }
 
 /** Aviso que queda en pantalla después de restaurar, con enlace a Editar si la campaña no quedó activa. */

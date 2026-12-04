@@ -228,7 +228,7 @@ export function DatosContacto({ caso, campana, hoy, mostrarAsesor, onCambio }: {
         {Number(caso.monto_recuperado) > 0 && (
           <Dato etiqueta="Monto recuperado"><span className="tabular text-emerald-700">{q(caso.monto_recuperado)}</span></Dato>
         )}
-        {mostrarAsesor && <Dato etiqueta="Asesor">{caso.asesor ?? "Sin asignar"}</Dato>}
+        {mostrarAsesor && <Dato etiqueta="Ejecutivo">{caso.asesor ?? "Sin asignar"}</Dato>}
         {definidos.map((c) => (
           <Dato key={c.clave} etiqueta={c.etiqueta || c.clave}>{valorExtra(c, extra[c.clave])}</Dato>
         ))}

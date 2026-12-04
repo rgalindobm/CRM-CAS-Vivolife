@@ -174,7 +174,7 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
   const listaUsuarios = datos.usuarios.filter((u) => u.activo || datos.equipoCampana.includes(u.id));
   const gruposEquipo: { titulo: string; ayuda?: string; usuarios: Usuario[] }[] = [
     { titulo: "Supervisores", usuarios: listaUsuarios.filter((u) => u.rol === "supervisor") },
-    { titulo: "Asesores", usuarios: listaUsuarios.filter((u) => u.rol === "asesor" && !u.es_sistema) },
+    { titulo: "Ejecutivos", usuarios: listaUsuarios.filter((u) => u.rol === "asesor" && !u.es_sistema) },
     {
       titulo: "Canales agénticos",
       ayuda: "Agentes de voz o WhatsApp. Agréguelos para que el supervisor también pueda asignarles contactos a mano.",
@@ -344,7 +344,7 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
                 {(Object.keys(TIPOS_CAMPANA) as TipoCampana[]).map((t) => <option key={t} value={t}>{TIPOS_CAMPANA[t]}</option>)}
               </Selector>
             </Campo>
-            <Campo etiqueta="Estado" ayuda="Los asesores solo reciben contactos de campañas activas.">
+            <Campo etiqueta="Estado" ayuda="Los ejecutivos solo reciben contactos de campañas activas.">
               <Selector id={idCampo("estado")} name="estado" value={v.estado} onChange={(e) => cambiar("estado", e.target.value as EstadoCampana)}>
                 {(Object.keys(ESTADOS_CAMPANA) as EstadoCampana[]).map((s) => <option key={s} value={s}>{ESTADOS_CAMPANA[s].etiqueta}</option>)}
               </Selector>
@@ -397,7 +397,7 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
         </Tarjeta>
 
         <Tarjeta titulo="Guion de llamada">
-          <Campo etiqueta="Guion" ayuda="El asesor lo ve durante la llamada. Nunca pida ni anote números de tarjeta.">
+          <Campo etiqueta="Guion" ayuda="El ejecutivo lo ve durante la llamada. Nunca pida ni anote números de tarjeta.">
             <AreaTexto id={idCampo("guion")} name="guion" value={v.guion} onChange={(e) => cambiar("guion", e.target.value)} rows={12} className="min-h-64" />
           </Campo>
           <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:gap-8">
@@ -423,7 +423,7 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
           <p
             id={idCampo("resultados")} tabIndex={-1} className="mb-3 rounded text-sm text-slate-600 outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           >
-            Lo que el asesor puede elegir al registrar una llamada de esta campaña.
+            Lo que el ejecutivo puede elegir al registrar una llamada de esta campaña.
           </p>
           {listaResultados.length === 0 ? (
             <Aviso tipo="alerta">No hay resultados activos. Créelos en Configuración antes de guardar la campaña.</Aviso>
@@ -501,7 +501,7 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
         <Tarjeta titulo="Equipo de la campaña (asesores y supervisores)">
           <p className="mb-1 text-sm text-slate-600">Quiénes trabajan esta campaña. Podrá repartirles los contactos después de subir la base.</p>
           <p className="mb-4 text-sm text-slate-600">
-            Los supervisores solo ven y administran las campañas donde están en el equipo. Los asesores solo ven las campañas de su equipo.
+            Los supervisores solo ven y administran las campañas donde están en el equipo. Los ejecutivos solo ven las campañas de su equipo.
           </p>
           {listaUsuarios.length === 0 ? (
             <p className="text-sm text-slate-500">No hay usuarios activos.</p>

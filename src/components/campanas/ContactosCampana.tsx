@@ -116,12 +116,12 @@ export function ContactosCampana({ campanaId, usuarios, equipo = [], alCambiar }
     const nombre = usuarios.find((u) => u.id === asesorId)?.nombre;
     avisar(
       asesorId
-        ? `${n} ${n === 1 ? "contacto asignado" : "contactos asignados"} a ${nombre ?? "el asesor"}`
+        ? `${n} ${n === 1 ? "contacto asignado" : "contactos asignados"} a ${nombre ?? "el ejecutivo"}`
         : `Se quitó la asignación de ${n} ${n === 1 ? "contacto" : "contactos"}`,
       "exito",
     );
     setSeleccion(new Set());
-    // Con el filtro por asesor, los contactos reasignados salen de la lista: se vuelve al inicio.
+    // Con el filtro por ejecutivo, los contactos reasignados salen de la lista: se vuelve al inicio.
     if (asesor && pagina !== 1) setPagina(1);
     else recargar();
     alCambiar();
@@ -147,7 +147,7 @@ export function ContactosCampana({ campanaId, usuarios, equipo = [], alCambiar }
         </label>
         {esGestor && (
           <label className="w-full sm:w-56">
-            <span className="mb-1 block text-sm font-medium text-slate-700">Asesor</span>
+            <span className="mb-1 block text-sm font-medium text-slate-700">Ejecutivo</span>
             <Selector value={asesor} className="min-h-11" onChange={(e) => alFiltrar(() => setAsesor(e.target.value))}>
               <option value="">Todos</option>
               <option value={SIN_ASIGNAR}>Sin asignar</option>
@@ -177,7 +177,7 @@ export function ContactosCampana({ campanaId, usuarios, equipo = [], alCambiar }
             >
               <option value="">{activos.length === 0 ? "El equipo no tiene personas activas" : "Asignar a…"}</option>
               {asesores.length > 0 && (
-                <optgroup label="Asesores">
+                <optgroup label="Ejecutivos">
                   {asesores.map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}
                 </optgroup>
               )}
@@ -223,7 +223,7 @@ export function ContactosCampana({ campanaId, usuarios, equipo = [], alCambiar }
         <div aria-busy={cargando}>
           <ResumenLista total={total} pagina={pagina} porPagina={POR_PAGINA} cargando={cargando} />
 
-          {/* Celular y tablet: tarjetas (toda la tarjeta abre el contacto); se ve el asesor sin desplazar. */}
+          {/* Celular y tablet: tarjetas (toda la tarjeta abre el contacto); se ve el ejecutivo sin desplazar. */}
           <ul className={cx("space-y-3 transition-opacity md:grid md:grid-cols-2 md:gap-3 md:space-y-0 lg:hidden", cargando && "opacity-60")}>
             {filas.map((c) => {
               const p = proximo(c);
@@ -257,7 +257,7 @@ export function ContactosCampana({ campanaId, usuarios, equipo = [], alCambiar }
                 <Th>Intentos</Th>
                 <Th>Último resultado</Th>
                 <Th>Próximo contacto</Th>
-                {esGestor && <Th>Asesor</Th>}
+                {esGestor && <Th>Ejecutivo</Th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -334,12 +334,12 @@ export function ContactosCampana({ campanaId, usuarios, equipo = [], alCambiar }
           {confirmar.asesor ? (
             <p className="text-sm text-slate-800">
               ¿Asignar <strong>{seleccion.size} {seleccion.size === 1 ? "contacto" : "contactos"}</strong> a{" "}
-              <strong>{usuarios.find((u) => u.id === confirmar.asesor)?.nombre ?? "la persona elegida"}</strong>? Si ya tenían asesor,
+              <strong>{usuarios.find((u) => u.id === confirmar.asesor)?.nombre ?? "la persona elegida"}</strong>? Si ya tenían ejecutivo,
               pasan a esta persona. El historial de llamadas no cambia.
             </p>
           ) : (
             <p className="text-sm text-slate-800">
-              ¿Quitar el asesor a <strong>{seleccion.size} {seleccion.size === 1 ? "contacto" : "contactos"}</strong>? Quedarán
+              ¿Quitar el ejecutivo a <strong>{seleccion.size} {seleccion.size === 1 ? "contacto" : "contactos"}</strong>? Quedarán
               sin asignar hasta que los reparta de nuevo. El historial de llamadas no cambia.
             </p>
           )}

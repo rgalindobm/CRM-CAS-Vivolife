@@ -260,7 +260,7 @@ export function ReglasSenales() {
                           : <>
                               {r.asignacion === "canal"
                                 ? `${r.traspaso_a_humano ? "Primero el canal" : "Solo el canal"} ${canal(r.canal_id)?.nombre ?? "—"}${r.traspaso_a_humano ? "; los exitosos pasan a personas" : ""}`
-                                : r.asignacion === "reparto" ? "Se reparte entre los asesores" : "Queda en la cola del equipo"}
+                                : r.asignacion === "reparto" ? "Se reparte entre los ejecutivos" : "Queda en la cola del equipo"}
                               {r.dias_reapertura !== null ? ` · reabre tras ${r.dias_reapertura} días` : " · no reabre"}
                             </>}
                       </span>

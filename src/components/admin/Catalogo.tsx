@@ -71,7 +71,7 @@ const CATEGORIAS_ORDEN = Object.keys(CATEGORIAS) as Categoria[];
 const SIN_FECHA_PROXIMA: Categoria[] = ["compromiso", "exito", "actualizo_pago", "no_interesado", "cancelado", "no_contactar"];
 
 const AYUDA_FECHA =
-  "Si está marcada, el asesor debe indicar fecha y hora del próximo contacto al registrar este resultado. " +
+  "Si está marcada, el ejecutivo debe indicar fecha y hora del próximo contacto al registrar este resultado. " +
   "Los resultados finales (pagó, no interesado, cancelado, no contactar) nunca la piden.";
 
 /** Lo que se muestra en la columna «Exige fecha de próximo contacto». */
@@ -314,7 +314,7 @@ function ModalEdicion({ tipo, inicial, existentes, onCerrar, onGuardado }: {
       }
     >
       <form id={idForm} onSubmit={guardar} className="space-y-4" noValidate>
-        <Campo etiqueta="Nombre" obligatorio ayuda={esResultados ? "Así lo ve el asesor al registrar la llamada." : undefined}>
+        <Campo etiqueta="Nombre" obligatorio ayuda={esResultados ? "Así lo ve el ejecutivo al registrar la llamada." : undefined}>
           <Entrada
             value={b.nombre} onChange={(e) => setB({ ...b, nombre: e.target.value })}
             maxLength={80} autoComplete="off" autoFocus required
@@ -329,7 +329,7 @@ function ModalEdicion({ tipo, inicial, existentes, onCerrar, onGuardado }: {
               </Selector>
             </Campo>
             <Casilla
-              etiqueta="Requiere motivo (el asesor debe elegir un motivo al usar este resultado)"
+              etiqueta="Requiere motivo (el ejecutivo debe elegir un motivo al usar este resultado)"
               checked={b.requiere_motivo}
               onChange={(e) => setB({ ...b, requiere_motivo: e.target.checked })}
             />

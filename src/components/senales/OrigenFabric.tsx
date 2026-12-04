@@ -128,7 +128,7 @@ export function OrigenFabric({ regla, onCerrar, onGuardado }: { regla: Regla; on
           El CRM corre esta consulta en Fabric y cada fila que devuelve es una persona del loop. Debe devolver las
           columnas <code>nombre</code> y <code>telefono</code>; son opcionales <code>id_externo</code>, <code>dpi</code>{" "}
           (se guarda solo como hash), <code>monto</code> (lo que factura al mes), <code>telefono2</code>, <code>correo</code>{" "}
-          y <code>ocurrida_en</code>. Cualquier otra columna la ve el asesor en la ficha.
+          y <code>ocurrida_en</code>. Cualquier otra columna la ve el ejecutivo en la ficha.
         </p>
         {error && <Aviso tipo="error">{error}</Aviso>}
         {prueba && (

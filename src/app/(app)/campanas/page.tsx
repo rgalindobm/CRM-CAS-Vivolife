@@ -53,7 +53,7 @@ function TarjetaCampana({ campana, esAsesor, mia, misCargando, alRestaurar }: {
 
   const estado = ESTADOS_CAMPANA[campana.estado];
   const pendiente = cargando && !datos ? "…" : "—";
-  // El asesor ve de un vistazo cuánto le falta; también quien tenga contactos asignados en la campaña.
+  // El ejecutivo ve de un vistazo cuánto le falta; también quien tenga contactos asignados en la campaña.
   const verPendientes = esAsesor || (mia?.asignados ?? 0) > 0;
   const misPendientes = mia ? num(mia.pendientes) : misCargando ? "…" : "0";
 
@@ -137,7 +137,7 @@ export default function PaginaCampanas() {
     </Aviso>
   );
 
-  // Asesor y supervisor: la base de datos ya devuelve solo sus campañas.
+  // Ejecutivo y supervisor: la base de datos ya devuelve solo sus campañas.
   if (!esAdmin) {
     return (
       <>

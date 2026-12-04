@@ -101,7 +101,7 @@ export default function PaginaCampana() {
   }
 
   // La gestión depende de la campaña (crm_puede_gestionar), no solo del rol:
-  // un supervisor que no está en el equipo la ve como asesor.
+  // un supervisor que no está en el equipo la ve como ejecutivo.
   const { usuarios, equipo, puedeGestionar: gestiona } = datos;
   const campana: CampanaArchivable = datos.campana;
   const estado = ESTADOS_CAMPANA[campana.estado];
@@ -154,7 +154,7 @@ export default function PaginaCampana() {
 
       <Pestanas opciones={opciones} valor={pestana} onCambio={setElegida} className="mb-5" />
 
-      {/* Sin permiso de gestión, el tablero y los contactos se muestran como los ve un asesor (solo lo suyo). */}
+      {/* Sin permiso de gestión, el tablero y los contactos se muestran como los ve un ejecutivo (solo lo suyo). */}
       <ProveedorPerfil perfil={gestiona || perfil.rol === "asesor" ? perfil : { ...perfil, rol: "asesor" }}>
         {pestana === "dashboard" && <DashboardCampana campanaId={campana.id} />}
         {pestana === "contactos" && (

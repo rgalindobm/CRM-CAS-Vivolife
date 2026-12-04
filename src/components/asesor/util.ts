@@ -1,4 +1,4 @@
-// Ayudas del flujo del asesor (cola, lista de contactos y ficha).
+// Ayudas del flujo del ejecutivo (cola, lista de contactos y ficha).
 import { fechaHora } from "@/lib/formato";
 import type { Categoria, EstadoCaso, Resultado } from "@/lib/tipos";
 

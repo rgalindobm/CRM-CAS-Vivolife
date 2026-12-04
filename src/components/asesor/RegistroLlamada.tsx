@@ -149,7 +149,7 @@ export function RegistroLlamada({ caso, campana, resultados, motivos, deshabilit
   const [resultadoId, setResultadoId] = useState<string | null>(null);
   const [motivoId, setMotivoId] = useState("");
   const [comentario, setComentario] = useState("");
-  // Último comentario puesto automáticamente: si el asesor no lo cambió, se reemplaza al cambiar de resultado.
+  // Último comentario puesto automáticamente: si el ejecutivo no lo cambió, se reemplaza al cambiar de resultado.
   const [sugerido, setSugerido] = useState<string | null>(null);
   const [proximaAccion, setProximaAccion] = useState("");
   const [proximaFecha, setProximaFecha] = useState("");

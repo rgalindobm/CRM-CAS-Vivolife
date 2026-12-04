@@ -26,7 +26,7 @@ function Configuracion() {
     <>
       <Encabezado
         titulo="Configuración"
-        descripcion="Las opciones que el asesor elige al registrar una llamada."
+        descripcion="Las opciones que el ejecutivo elige al registrar una llamada."
       />
 
       <Pestanas opciones={OPCIONES} valor={seccion} onCambio={setSeccion} className="mb-4 w-full sm:w-fit" />
@@ -40,7 +40,7 @@ function Configuracion() {
             reportes.
           </p>
           <p className="mt-1">
-            <strong>Exige fecha de próximo contacto:</strong> si está marcada, el asesor debe indicar fecha y hora del
+            <strong>Exige fecha de próximo contacto:</strong> si está marcada, el ejecutivo debe indicar fecha y hora del
             próximo contacto al registrar este resultado. Los resultados finales (pagó, no interesado, cancelado, no
             contactar) nunca la piden. El comentario es siempre obligatorio.
           </p>

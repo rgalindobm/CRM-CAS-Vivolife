@@ -17,7 +17,7 @@ export const CAMPOS_BASE: { campo: CampoBase; etiqueta: string; alias: string[] 
   { campo: "vencimiento", etiqueta: "Vencimiento", alias: ["vencimiento", "fechavencimiento", "fechadevencimiento", "vence", "fechavence", "fechafin", "finsuscripcion"] },
   { campo: "estado_tarjeta", etiqueta: "Estado de tarjeta", alias: ["estadotarjeta", "estadodetarjeta", "estadodelatarjeta", "tarjeta", "metododepago", "metodopago"] },
   { campo: "monto_pendiente", etiqueta: "Monto pendiente", alias: ["montopendiente", "monto", "saldo", "saldopendiente", "montomora", "mora", "montoadeudado", "deuda", "pendiente", "totalpendiente"] },
-  { campo: "asesor_email", etiqueta: "Correo del asesor", alias: ["asesor", "correoasesor", "emailasesor", "asesoremail", "asignadoa", "correodelasesor"] },
+  { campo: "asesor_email", etiqueta: "Correo del ejecutivo", alias: ["asesor", "correoasesor", "emailasesor", "asesoremail", "asignadoa", "correodelasesor"] },
 ];
 
 /** Encabezados que nunca se cargan (datos de tarjeta). */

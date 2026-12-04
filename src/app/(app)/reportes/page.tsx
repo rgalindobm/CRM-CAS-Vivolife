@@ -93,7 +93,7 @@ function ReporteDiario({ campanas, mias, campanaInicial }: {
         </Boton>
       </div>
       <p className="mt-2 text-xs text-slate-500">
-        El archivo trae tres hojas: Resumen (los mismos números de esta pantalla), Gestiones del día y Por asesor. Cada
+        El archivo trae tres hojas: Resumen (los mismos números de esta pantalla), Gestiones del día y Por ejecutivo. Cada
         descarga queda registrada en el historial.
       </p>
 
@@ -265,7 +265,7 @@ function Exportar({ campanas, mias, asesores, campanaInicial }: {
             <Campo etiqueta="Hasta (opcional)" ayuda={hasta ? fecha(hasta) : undefined}>
               <Entrada type="date" value={hasta} min={desde || undefined} onChange={(e) => setHasta(e.target.value)} />
             </Campo>
-            <Campo etiqueta="Asesor (opcional)">
+            <Campo etiqueta="Ejecutivo (opcional)">
               <Selector value={asesor} onChange={(e) => setAsesor(e.target.value)}>
                 <option value="">Todos</option>
                 {asesores.map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
@@ -312,7 +312,7 @@ function Exportar({ campanas, mias, asesores, campanaInicial }: {
           Va a exportar <strong>{(TIPOS.find((t) => t.valor === tipo)?.etiqueta ?? "datos").toLowerCase()}</strong> de{" "}
           <strong>todas las campañas</strong>
           {desde || hasta ? ` (${[desde && `desde ${fecha(desde)}`, hasta && `hasta ${fecha(hasta)}`].filter(Boolean).join(" ")})` : " sin filtro de fechas"}
-          {asesor ? `, solo de ${asesores.find((a) => a.id === asesor)?.nombre ?? "el asesor elegido"}` : ""}.
+          {asesor ? `, solo de ${asesores.find((a) => a.id === asesor)?.nombre ?? "el ejecutivo elegido"}` : ""}.
         </p>
         <p className="mt-2 text-sm text-slate-700">
           El archivo puede ser grande y trae datos personales de clientes (nombres y teléfonos). La exportación queda

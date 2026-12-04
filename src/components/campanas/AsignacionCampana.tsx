@@ -1,6 +1,6 @@
 "use client";
 
-// Pestaña Asignación (gestor): resumen por asesor y reparto parejo de pendientes.
+// Pestaña Asignación (gestor): resumen por ejecutivo y reparto parejo de pendientes.
 import { useState } from "react";
 import { ReasignarAsesor } from "@/components/admin/ReasignarAsesor";
 import type { UsuarioArchivable } from "@/components/admin/tiposArchivado";
@@ -65,7 +65,7 @@ export function AsignacionCampana({ campanaId, usuarios, equipo, alCambiar }: {
     };
   }, [campanaId, equipo.join(",")]);
 
-  // Reparto: por defecto, los asesores activos del equipo.
+  // Reparto: por defecto, los ejecutivos activos del equipo.
   const [marcados, setMarcados] = useState<Set<string>>(
     () => new Set(miembros.filter((u) => u.activo && !u.archivado && u.rol === "asesor").map((u) => u.id)),
   );
@@ -137,14 +137,14 @@ export function AsignacionCampana({ campanaId, usuarios, equipo, alCambiar }: {
   return (
     <div className="grid gap-5 lg:grid-cols-2">
       <div>
-        <h2 className="mb-2 text-base font-semibold text-slate-900">Resumen por asesor</h2>
+        <h2 className="mb-2 text-base font-semibold text-slate-900">Resumen por ejecutivo</h2>
         {error && <Aviso tipo="error" className="mb-3">{error}</Aviso>}
         {!datos && cargando && <Cargando />}
         {datos && (
           <Tabla className={cargando ? "opacity-60" : undefined}>
             <thead>
               <tr>
-                <Th>Asesor</Th>
+                <Th>Ejecutivo</Th>
                 <Th className="text-right">Casos</Th>
                 <Th className="text-right">Pendientes</Th>
               </tr>
@@ -229,19 +229,19 @@ export function AsignacionCampana({ campanaId, usuarios, equipo, alCambiar }: {
         )}
 
         <Casilla
-          className="mt-4" etiqueta="Solo los que no tienen asesor" checked={soloSinAsignar} disabled={repartiendo}
+          className="mt-4" etiqueta="Solo los que no tienen ejecutivo" checked={soloSinAsignar} disabled={repartiendo}
           onChange={(e) => { setSoloSinAsignar(e.target.checked); setResultado(null); }}
         />
         {!soloSinAsignar && (
           <Aviso tipo="alerta" className="mt-3">
-            Se reasignarán todos los pendientes, también los que ya tienen asesor. El historial de llamadas no cambia.
+            Se reasignarán todos los pendientes, también los que ya tienen ejecutivo. El historial de llamadas no cambia.
           </Aviso>
         )}
 
         {porRepartir !== null && (
           <p className="mt-4 text-sm text-slate-700">
             {porRepartir === 0
-              ? soloSinAsignar ? "No hay contactos pendientes sin asesor." : "No hay contactos pendientes."
+              ? soloSinAsignar ? "No hay contactos pendientes sin ejecutivo." : "No hay contactos pendientes."
               : <>
                   Se repartirán <strong>{num(porRepartir)}</strong> {porRepartir === 1 ? "contacto" : "contactos"}
                   {elegidos.length > 0 && <> (unos {num(Math.ceil(porRepartir / elegidos.length))} por persona)</>}.
@@ -276,7 +276,7 @@ export function AsignacionCampana({ campanaId, usuarios, equipo, alCambiar }: {
           <div className="space-y-3 text-sm text-slate-800">
             <p>
               Se repartirán <strong>{num(porRepartir)} {porRepartir === 1 ? "contacto pendiente" : "contactos pendientes"}</strong>
-              {soloSinAsignar ? " que no tienen asesor" : ", incluidos los que ya tienen asesor,"} entre{" "}
+              {soloSinAsignar ? " que no tienen ejecutivo" : ", incluidos los que ya tienen ejecutivo,"} entre{" "}
               {elegidos.length} {elegidos.length === 1 ? "persona" : "personas"}:
             </p>
             <ul className="divide-y divide-slate-100 rounded-lg ring-1 ring-slate-200">
@@ -290,7 +290,7 @@ export function AsignacionCampana({ campanaId, usuarios, equipo, alCambiar }: {
               ))}
             </ul>
             {!soloSinAsignar && (
-              <Aviso tipo="alerta">Los casos que ya tenían asesor también cambian de persona. El historial de llamadas no cambia.</Aviso>
+              <Aviso tipo="alerta">Los casos que ya tenían ejecutivo también cambian de persona. El historial de llamadas no cambia.</Aviso>
             )}
             {errorRepartir && <Aviso tipo="error">{errorRepartir}</Aviso>}
           </div>

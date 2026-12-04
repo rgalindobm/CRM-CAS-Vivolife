@@ -92,7 +92,7 @@ const DESCRIPCIONES: Record<CampoBase, string> = {
   vencimiento: "Vencimiento de la suscripción o del pago. NO el vencimiento de la tarjeta.",
   estado_tarjeta: "Método de pago: con tarjeta vigente, tarjeta vencida o sin tarjeta.",
   monto_pendiente: "Monto adeudado, en quetzales.",
-  asesor_email: "Correo del asesor del contact center al que se asigna el caso.",
+  asesor_email: "Correo del ejecutivo del contact center al que se asigna el caso.",
 };
 
 // ---------------------------------------------------------------- enmascarado

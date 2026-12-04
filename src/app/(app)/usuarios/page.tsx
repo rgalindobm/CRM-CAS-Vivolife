@@ -22,7 +22,7 @@ const ROLES_ORDEN: Rol[] = ["asesor", "supervisor", "admin"];
 
 const DESCRIPCION_ROLES: Record<Rol, string> = {
   asesor: "ve y registra solo sus contactos asignados.",
-  supervisor: "ve y gestiona sus campañas y a su equipo: carga bases, asigna, exporta, maneja cupones y ve el avance por asesor.",
+  supervisor: "ve y gestiona sus campañas y a su equipo: carga bases, asigna, exporta, maneja cupones y ve el avance por ejecutivo.",
   admin: "ve y gestiona todas las campañas, y además administra campañas, usuarios, resultados y motivos.",
 };
 
@@ -244,7 +244,7 @@ function Usuarios() {
         descripcion={
           esAdmin
             ? "Quién puede entrar al CRM y qué puede hacer. Solo se aceptan correos @mibluemedical.com."
-            : "Genere aquí el acceso de los asesores. Solo un administrador agrega usuarios o cambia roles."
+            : "Genere aquí el acceso de los ejecutivos. Solo un administrador agrega usuarios o cambia roles."
         }
       />
 

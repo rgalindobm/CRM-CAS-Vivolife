@@ -148,7 +148,7 @@ export const ESTADOS_CAMPANA: Record<EstadoCampana, { etiqueta: string; tono: To
 };
 
 export const ROLES: Record<Rol, string> = {
-  asesor: "Asesor",
+  asesor: "Ejecutivo",
   supervisor: "Supervisor",
   admin: "Administrador",
 };

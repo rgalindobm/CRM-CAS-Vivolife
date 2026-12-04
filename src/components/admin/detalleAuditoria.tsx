@@ -112,7 +112,7 @@ const CAMPOS: Record<string, string> = {
   archivado: "Archivado",
   archivada_en: "Archivada el",
   archivado_en: "Archivado el",
-  origen_nombre: "Asesor de origen",
+  origen_nombre: "Ejecutivo de origen",
   destinos: "Destinos",
   reparto: "Reparto",
   ya_tiene: "Ya tenía",
@@ -163,8 +163,8 @@ const CAMPOS: Record<string, string> = {
   desde: "Desde",
   hasta: "Hasta",
   filas: "Filas",
-  asesor_id: "Asesor",
-  asesores: "Asesores",
+  asesor_id: "Ejecutivo",
+  asesores: "Ejecutivos",
   casos: "Casos",
   solo_sin_asignar: "Solo sin asignar",
   carga_id: "Carga",
@@ -366,7 +366,7 @@ export function ResumenDetalle({ fila, nombres }: { fila: Auditoria; nombres: No
     const casos = plural(numero(d.casos) ?? 0, "caso", "casos");
     const origen = typeof d.origen_nombre === "string" && d.origen_nombre
       ? d.origen_nombre
-      : typeof d.origen === "string" ? (nombres[d.origen] ?? "un asesor") : "un asesor";
+      : typeof d.origen === "string" ? (nombres[d.origen] ?? "un ejecutivo") : "un ejecutivo";
     const destinos = nombresDestinos(d);
     return <>{casos} de {origen}{destinos ? ` a ${destinos}` : ""}</>;
   }
@@ -389,8 +389,8 @@ export function ResumenDetalle({ fila, nombres }: { fila: Auditoria; nombres: No
       const asesores = Array.isArray(d.asesores) ? d.asesores.length : 0;
       return <>{casos} entre {plural(asesores, "asesor", "asesores")}</>;
     }
-    const asesor = typeof d.asesor_id === "string" ? (nombres[d.asesor_id] ?? "un asesor") : null;
-    return <>{casos} {asesor ? `para ${asesor}` : "quedaron sin asesor"}</>;
+    const asesor = typeof d.asesor_id === "string" ? (nombres[d.asesor_id] ?? "un ejecutivo") : null;
+    return <>{casos} {asesor ? `para ${asesor}` : "quedaron sin ejecutivo"}</>;
   }
 
   return <>{pares(d, entidad, nombres, 4)}</>;
