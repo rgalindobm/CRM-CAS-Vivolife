@@ -57,6 +57,17 @@ No encontré en estos modelos la clasificación de medicamento crónico ni la as
 | SCGT · Conversión | por boleta: `conversion_status`, `rx_typification`, `rx_specialty_id`, `inv_total`, `inv_payer_types`; productos: `therapeutic_group_name`, `active_ingredient`, `needs_prescription` |
 | SCGT · Efectividad | agendas por médico: `espacios_disponibles`, `espacios_agendados`, `citas_efectivas` (no es por paciente) |
 
+## Antigüedad del cliente
+
+Se puede filtrar de dos formas, y ambas funcionan hoy:
+
+- **Por fecha de alta**, con las condiciones de fecha del filtro («fue hace más de 180 días», «fue en los últimos 90 días»). Columnas: Vivolife `fecha_creacion_suscripcion`, `fechaSuscripcion` o `fechaInicioContrato`; Bluemeds `fecha_suscripcion`, `completed_at` o `fecha_inicio_suscripcion`. Se calcula al día en que se actualiza el loop, así que no envejece entre cargas.
+- **Por una columna ya calculada**, como número: Vivolife `tiempoAfiliadoMes`, `tiempoAfiliadoDias` o `total_recurrencias` (cobros exitosos); Bluemeds `MesIndice` (mes de vida). Queda fija hasta la siguiente carga.
+
+Para un rango (por ejemplo, entre 6 y 12 meses) se usan dos condiciones sobre la misma fecha: «fue hace más de 180 días» y «fue en los últimos 365 días».
+
+En clínicas no hay una columna de antigüedad del paciente; se puede derivar de la fecha de su primera factura si el reporte la trae.
+
 ## Loops que cruzan productos
 
 Ejemplo: **«facturó en clínicas en los últimos 3 meses y tiene Vivolife activo»**.
