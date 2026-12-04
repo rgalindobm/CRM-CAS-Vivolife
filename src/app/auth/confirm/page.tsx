@@ -2,6 +2,7 @@
 
 // Llegada desde el correo. Con token_hash pide un clic ("Entrar") para que los
 // filtros de correo que abren enlaces no gasten el acceso. Con ?code= canjea la sesión.
+import { Marca } from "@/components/marca/Marca";
 import { useEffect, useState } from "react";
 import { Aviso, Boton, Cargando } from "@/components/ui";
 import { supabase } from "@/lib/supabase/client";
@@ -70,7 +71,7 @@ export default function Confirmar() {
   return (
     <main className="flex min-h-screen items-center justify-center p-6">
       <div className="w-full max-w-sm rounded-2xl bg-white p-8 text-center shadow-sm ring-1 ring-slate-200">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">CRM CAS</h1>
+        <h1 aria-label="Blue Medical · CRM CAS"><Marca className="scale-125 origin-left" /></h1>
         {fase === "revisando" && <Cargando texto="Verificando enlace…" />}
         {(fase === "confirmar" || fase === "entrando") && (
           <>

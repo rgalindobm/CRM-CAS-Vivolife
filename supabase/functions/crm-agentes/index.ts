@@ -16,6 +16,13 @@
 //     "escalar": true, "escalar_motivo": "…", "escalar_a": "Nombre del destino (vacío = cola del equipo)" }
 //       → { "gestion_id": "…", "estado": "en_gestion", "escalado": false }
 //
+//   { "accion": "lote", "loop_id": "…opcional…", "campana_id": "…opcional…", "max": 200 }
+//       Para proveedores que trabajan por campañas (suben una audiencia y llaman en su horario).
+//       → { "casos": [ { caso_id, nombre, telefono, producto, loop, segmento, monto_mensual, datos } ],
+//           "reservado_hasta": "…", "horario": { desde, hasta, domingos, zona } }
+//       Cada resultado se devuelve después con "accion": "resultado" y el mismo caso_id.
+//       "detalle": { "exitoso": true } pasa el caso a la bandeja humana si el loop así lo define.
+//
 //   { "accion": "soltar", "caso_id": "…" }     (falló por un problema técnico: vuelve a la fila)
 //       → { "soltado": true }
 //
@@ -50,11 +57,14 @@ Deno.serve(async (req: Request) => {
   }
   if (!cuerpo || typeof cuerpo !== "object" || Array.isArray(cuerpo)) return responder({ error: "Solicitud no válida" }, 400);
 
-  const { accion, caso_id: caso, campana_id: campana, ...resto } = cuerpo;
+  const { accion, caso_id: caso, campana_id: campana, loop_id: loop, max, ...resto } = cuerpo;
+  if (loop !== undefined && loop !== null && !(typeof loop === "string" && UUID.test(loop))) {
+    return responder({ error: "loop_id no es válido" }, 400);
+  }
   if (campana !== undefined && campana !== null && !(typeof campana === "string" && UUID.test(campana))) {
     return responder({ error: "campana_id no es válido" }, 400);
   }
-  if (accion !== "siguiente" && !(typeof caso === "string" && UUID.test(caso))) {
+  if (accion !== "siguiente" && accion !== "lote" && !(typeof caso === "string" && UUID.test(caso))) {
     return responder({ error: accion === "resultado" || accion === "soltar" ? "Falta caso_id" : "Acción no reconocida" }, 400);
   }
 
@@ -65,12 +75,17 @@ Deno.serve(async (req: Request) => {
   const consulta =
     accion === "siguiente"
       ? admin.rpc("crm_agente_siguiente", { p_llave: llave, p_campana: campana ?? null })
+      : accion === "lote"
+        ? admin.rpc("crm_agente_lote", {
+            p_llave: llave, p_campana: campana ?? null, p_regla: loop ?? null,
+            p_max: typeof max === "number" && Number.isInteger(max) ? max : 200,
+          })
       : accion === "resultado"
         ? admin.rpc("crm_agente_resultado", { p_llave: llave, p_caso: caso, p: resto })
         : accion === "soltar"
           ? admin.rpc("crm_agente_soltar", { p_llave: llave, p_caso: caso })
           : null;
-  if (!consulta) return responder({ error: "Acción no reconocida (siguiente, resultado o soltar)" }, 400);
+  if (!consulta) return responder({ error: "Acción no reconocida (siguiente, lote, resultado o soltar)" }, 400);
 
   const { data, error } = await consulta;
   if (error) {

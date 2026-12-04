@@ -13,7 +13,7 @@ type Variante = "primario" | "secundario" | "peligro" | "exito" | "fantasma";
 type Tamano = "sm" | "md" | "lg";
 
 const VARIANTES: Record<Variante, string> = {
-  primario: "bg-blue-600 text-white hover:bg-blue-700 focus-visible:outline-blue-600",
+  primario: "bg-blue-600 text-white hover:bg-blue-700 active:bg-blue-800 focus-visible:outline-sky-500",
   secundario: "bg-white text-slate-800 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus-visible:outline-slate-400",
   peligro: "bg-red-600 text-white hover:bg-red-700 focus-visible:outline-red-600",
   exito: "bg-emerald-700 text-white hover:bg-emerald-800 focus-visible:outline-emerald-700",
@@ -35,7 +35,8 @@ export function Boton({
       type={type}
       disabled={disabled || cargando}
       className={cx(
-        "inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors",
+        "inline-flex items-center justify-center gap-2 rounded-full font-bold transition-colors",
+        variante === "primario" && !disabled && !cargando && "sombra-cta",
         "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2",
         "disabled:cursor-not-allowed disabled:opacity-50",
         VARIANTES[variante], TAMANOS[tamano], className,
@@ -71,7 +72,7 @@ export function Encabezado({ titulo, descripcion, children }: {
   return (
     <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">{titulo}</h1>
+        <h1 className="text-2xl font-black tracking-tight text-blue-800">{titulo}</h1>
         {descripcion && <p className="mt-1 text-sm text-slate-600">{descripcion}</p>}
       </div>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}

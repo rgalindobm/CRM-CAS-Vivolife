@@ -87,6 +87,26 @@ Sin caso: `{ "caso": null, "motivo": "sin_casos" }` o `{ "caso": null, "motivo":
 - `escalar_a` vacío = a la cola del equipo de la campaña.
 - Respuesta: `{ "gestion_id": "…", "estado": "en_gestion", "escalado": false }`.
 
+### Pedir un lote (proveedores por campañas, como Markalo)
+
+```json
+{ "accion": "lote", "loop_id": "…opcional…", "campana_id": "…opcional…", "max": 200 }
+```
+
+Devuelve hasta `max` casos (tope 1,000) del canal y los reserva durante los minutos configurados en el canal (hasta 3 días):
+
+```json
+{ "casos": [ { "caso_id": "…", "nombre": "…", "telefono": "55551234", "producto": "Vivolife", "loop": "Mora 30 días",
+               "familia": "reactivo", "segmento": "…", "monto_mensual": 150, "intentos": 0, "max_intentos": 5, "datos": {} } ],
+  "reservado_hasta": "…", "horario": { "desde": "08:00:00", "hasta": "18:00:00", "domingos": false, "zona": "America/Guatemala" } }
+```
+
+El proveedor carga esos contactos como audiencia y devuelve cada llamada con `"accion": "resultado"` y el mismo `caso_id`. Un caso ya entregado no vuelve a salir en otro lote mientras esté reservado.
+
+### Ruta «canal primero, personas después»
+
+Si el loop lo define, un resultado **exitoso** pasa el caso a la bandeja humana, de primero, con el comentario como resumen. Cuenta como exitoso un resultado de categoría contactado, seguimiento o compromiso, o cualquier resultado con `"detalle": { "exitoso": true }`.
+
 ### Soltar el caso
 
 ```json

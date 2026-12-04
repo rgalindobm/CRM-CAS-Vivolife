@@ -3,6 +3,7 @@
 // Acceso sin contraseña. El camino principal es el acceso que genera el administrador o el
 // supervisor en Usuarios (enlace o código de un solo uso, enviado por Teams o WhatsApp).
 // El enlace por correo queda como alternativa: solo funciona si Supabase tiene correo configurado.
+import { Marca } from "@/components/marca/Marca";
 import { useEffect, useState } from "react";
 import { Aviso, Boton, Campo, Entrada } from "@/components/ui";
 import { mensajeError, supabase } from "@/lib/supabase/client";
@@ -114,7 +115,7 @@ export default function Login() {
   return (
     <main className="flex min-h-screen items-center justify-center p-6">
       <div className="w-full max-w-sm rounded-2xl bg-white p-8 shadow-sm ring-1 ring-slate-200">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">CRM CAS</h1>
+        <h1 aria-label="Blue Medical · CRM CAS"><Marca className="scale-125 origin-left" /></h1>
         <p className="mt-1 text-sm text-slate-600">Contact center · Blue Medical</p>
 
         {modo === "codigo" && (

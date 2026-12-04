@@ -30,6 +30,8 @@ interface Borrador {
   canal_id: string;
   familia: FamiliaLoop;
   descripcion: string;
+  traspaso: boolean;
+  agotados: boolean;
   reabrir: boolean;
   dias_reapertura: string;
   activa: boolean;
@@ -90,7 +92,7 @@ export function ReglasSenales() {
     setBorrador({
       id: null, nombre: "", producto_id: activos.length === 1 ? activos[0].id : "", senal_tipo: "", segmento: "",
       campana_id: "", prioridad: "100", asignacion: "cola", accion: "abrir", canal_id: "", familia: "reactivo",
-      descripcion: "", reabrir: true,
+      descripcion: "", traspaso: true, agotados: false, reabrir: true,
       dias_reapertura: "30", activa: true,
     });
   }
@@ -101,6 +103,7 @@ export function ReglasSenales() {
       id: r.id, nombre: r.nombre, producto_id: r.producto_id, senal_tipo: r.senal_tipo, segmento: r.segmento ?? "",
       campana_id: r.campana_id, prioridad: String(r.prioridad), asignacion: r.asignacion, accion: r.accion,
       canal_id: r.canal_id ?? "", familia: r.familia, descripcion: r.descripcion ?? "",
+      traspaso: r.traspaso_a_humano, agotados: r.agotados_a_humano,
       reabrir: r.dias_reapertura !== null, dias_reapertura: String(r.dias_reapertura ?? 30), activa: r.activa,
     });
   }
@@ -128,6 +131,8 @@ export function ReglasSenales() {
         nombre: b.nombre.trim(), senal_tipo: tipo, segmento: b.segmento.trim() || null, campana_id: b.campana_id,
         prioridad, accion: b.accion, asignacion: abre ? b.asignacion : "cola",
         familia: b.familia, descripcion: b.descripcion.trim() || null,
+        traspaso_a_humano: abre && b.asignacion === "canal" && b.traspaso,
+        agotados_a_humano: abre && b.asignacion === "canal" && b.agotados,
         canal_id: abre && b.asignacion === "canal" ? b.canal_id : null,
         dias_reapertura: abre && b.reabrir ? dias : null, activa: b.activa,
       },
@@ -151,6 +156,7 @@ export function ReglasSenales() {
       p: {
         id: r.id, nombre: r.nombre, senal_tipo: r.senal_tipo, segmento: r.segmento, campana_id: r.campana_id,
         prioridad: r.prioridad, asignacion: r.asignacion, accion: r.accion, canal_id: r.canal_id,
+        traspaso_a_humano: r.traspaso_a_humano, agotados_a_humano: r.agotados_a_humano,
         dias_reapertura: r.dias_reapertura, activa: !r.activa,
       },
     });
@@ -216,7 +222,7 @@ export function ReglasSenales() {
                           ? "Cierra como recuperado el caso abierto de la persona"
                           : <>
                               {r.asignacion === "canal"
-                                ? `Lo atiende el canal ${canal(r.canal_id)?.nombre ?? "—"}`
+                                ? `${r.traspaso_a_humano ? "Primero el canal" : "Solo el canal"} ${canal(r.canal_id)?.nombre ?? "—"}${r.traspaso_a_humano ? "; los exitosos pasan a personas" : ""}`
                                 : r.asignacion === "reparto" ? "Se reparte entre los asesores" : "Queda en la cola del equipo"}
                               {r.dias_reapertura !== null ? ` · reabre tras ${r.dias_reapertura} días` : " · no reabre"}
                             </>}
@@ -308,24 +314,39 @@ export function ReglasSenales() {
               <Campo etiqueta="Prioridad" ayuda="1 se atiende primero; 999 al final.">
                 <Entrada type="number" min={1} max={999} value={borrador.prioridad} onChange={(e) => setBorrador({ ...borrador, prioridad: e.target.value })} />
               </Campo>
-              <Campo etiqueta="Quién lo atiende">
+              <Campo etiqueta="Ruta de atención">
                 <Selector value={borrador.asignacion} onChange={(e) => setBorrador({ ...borrador, asignacion: e.target.value as AsignacionRegla })}>
-                  <option value="cola">Queda en la cola del equipo</option>
-                  <option value="reparto">Se reparte entre los asesores</option>
-                  <option value="canal">Un canal agéntico</option>
+                  <option value="cola">Solo personas: cola del equipo</option>
+                  <option value="reparto">Solo personas: se reparte</option>
+                  <option value="canal">Un canal (voz o WhatsApp)</option>
                 </Selector>
               </Campo>
             </div>
             {borrador.asignacion === "canal" && (
               <Campo
                 etiqueta="Canal" obligatorio
-                ayuda={canales.length === 0 ? "Todavía no hay canales. Créelos en la pestaña «Canales y escalamiento»." : "Si el agente no puede resolver, escala el caso a la cola del equipo."}
+                ayuda={canales.length === 0 ? "Todavía no hay canales. Créelos en la pestaña «Canales y escalamiento»." : "El canal contacta primero. Si no puede resolver, escala el caso a la cola del equipo."}
               >
                 <Selector value={borrador.canal_id} onChange={(e) => setBorrador({ ...borrador, canal_id: e.target.value })}>
                   <option value="">Seleccione…</option>
                   {canales.filter((c) => c.activo || c.id === borrador.canal_id).map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
                 </Selector>
               </Campo>
+            )}
+            {borrador.asignacion === "canal" && (
+              <div className="space-y-2 rounded-lg bg-slate-50 p-3 ring-1 ring-inset ring-slate-200">
+                <Casilla
+                  etiqueta="Los que el canal contacta con éxito pasan a la bandeja de personas, de primero"
+                  checked={borrador.traspaso} onChange={(e) => setBorrador({ ...borrador, traspaso: e.target.checked })}
+                />
+                <Casilla
+                  etiqueta="Los que el canal agota sin lograr contacto también pasan a personas"
+                  checked={borrador.agotados} onChange={(e) => setBorrador({ ...borrador, agotados: e.target.checked })}
+                />
+                <p className="text-xs text-slate-600">
+                  Sin marcar ninguna, el loop es «solo canal»: las personas solo reciben lo que el canal escale.
+                </p>
+              </div>
             )}
             <Casilla
               etiqueta="Si la persona ya tuvo un caso cerrado en esta campaña, volver a abrirlo"

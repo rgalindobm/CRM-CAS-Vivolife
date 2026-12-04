@@ -35,12 +35,12 @@ export function SelectorProducto({ ruta }: { ruta: string }) {
 
   return (
     <div className="px-5 pb-3 lg:pb-4">
-      <label htmlFor="producto-activo" className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-400">
+      <label htmlFor="producto-activo" className="mb-1 block text-xs font-medium uppercase tracking-wide text-blue-200">
         Producto
       </label>
       <select
         id="producto-activo" value={valido} onChange={(e) => cambiar(e.target.value)}
-        className="min-h-11 w-full rounded-lg border-0 bg-slate-800 px-3 py-2 text-sm font-semibold text-white ring-1 ring-inset ring-slate-600 focus:ring-2 focus:ring-white lg:pointer-fine:min-h-9"
+        className="min-h-11 w-full rounded-lg border-0 bg-blue-800 px-3 py-2 text-sm font-semibold text-white ring-1 ring-inset ring-blue-400 focus:ring-2 focus:ring-white lg:pointer-fine:min-h-9"
       >
         <option value="">Todos mis productos</option>
         {productos.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}

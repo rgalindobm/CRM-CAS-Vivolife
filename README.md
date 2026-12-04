@@ -40,6 +40,7 @@ Las migraciones están en `supabase/migrations/` y se aplican en orden. Todo usa
 | `crm_15_correcciones_qa` | Correcciones de la prueba de QA: cupón solo con pago, compromiso con monto, dashboard por cliente, búsqueda sin tildes, bloqueo de 5 min, supervisor limitado a su equipo, nadie cambia su propio rol, resumen completo de cargas, nombres en el historial |
 | `crm_16_sesion_cerrada` | Una sesión cerrada o revocada pierde el acceso y el rol al instante |
 | `crm_17_productos_senales` | Productos, hash de DPI, fuentes con llave, reglas (señal → campaña), bitácora de señales, prioridad en la cola |
+| `crm_21_rutas_canal` | Ruta de atención por loop (solo personas, solo canal, canal primero y personas después), traspaso de exitosos a la bandeja humana y lotes para proveedores por campañas |
 | `crm_20_solo_servidor` | Quita a los usuarios con sesión el permiso de ejecutar las funciones solo servidor (señales y API de agentes) |
 | `crm_19_roles_producto_loops` | Rol por producto (asesor o supervisor), producto activo, loops con familia, valor mensual por caso y tablero de loops |
 | `crm_18_canales_escalamiento` | Canales agénticos (usuarios de sistema), API de agentes, escalamiento a cola, otro equipo, teléfono, WhatsApp o ticket, motivos que escalan siempre, reglas que asignan a un canal o cierran el caso por señal |

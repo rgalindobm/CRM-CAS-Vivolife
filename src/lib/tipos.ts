@@ -158,6 +158,11 @@ export interface Caso {
   asesor_es_canal: boolean;
   /** Loop (regla de señal) del que salió el caso. */
   regla_id: string | null;
+  /** Un canal ya habló con la persona y la calificó como exitosa. */
+  calificado_en: string | null;
+  calificado_resumen: string | null;
+  /** Nombre del canal que la calificó. */
+  calificado_por: string | null;
   tomado_hasta: string | null;
   creado_en: string;
 }
@@ -478,6 +483,10 @@ export interface Regla {
   canal_id: string | null;
   familia: FamiliaLoop;
   descripcion: string | null;
+  /** Con un canal: lo que el canal califica como exitoso pasa a la bandeja humana. */
+  traspaso_a_humano: boolean;
+  /** Lo que el canal agota sin contacto pasa a personas. */
+  agotados_a_humano: boolean;
   dias_reapertura: number | null;
   activa: boolean;
   creado_en: string;
@@ -606,4 +615,11 @@ export interface LoopTablero {
   escalados: number;
   monto_recuperado: number;
   ultima_senal: string | null;
+  prioridad: number;
+  asignacion: AsignacionRegla;
+  traspaso_a_humano: boolean;
+  /** Casos abiertos que hoy tiene el canal. */
+  con_canal: number;
+  /** Casos que el canal calificó y pasó a personas. */
+  calificados: number;
 }

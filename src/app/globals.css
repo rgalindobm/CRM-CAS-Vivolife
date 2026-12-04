@@ -1,20 +1,88 @@
 @import "tailwindcss";
 
-:root {
-  --background: #f5f7fb;
-  --foreground: #0f172a;
+/*
+  Design system de Blue Medical (v1.0). Todos los colores del CRM salen de estos tokens:
+  las clases de Tailwind (blue, sky, slate, red, emerald, amber) quedan redefinidas con las rampas de la marca.
+  - Azul institucional: identidad, botón principal, titulares.
+  - Celeste: acción, enlaces sobre fondo oscuro, elemento activo, cifras.
+  - Neutros fríos (con una pizca de azul), nunca grises puros.
+  - Rojo solo para errores, cancelaciones y urgencias.
+*/
+@theme {
+  --font-sans: "Lato", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Azul institucional (≈ Pantone 2144 C). 600 es el botón principal. */
+  --color-blue-50: #eef4fc;
+  --color-blue-100: #d6e4f7;
+  --color-blue-200: #adc8ee;
+  --color-blue-300: #7fa6e0;
+  --color-blue-400: #4b79c5;
+  --color-blue-500: #1e53a5;
+  --color-blue-600: #1e53a5;
+  --color-blue-700: #1a4790;
+  --color-blue-800: #163a75;
+  --color-blue-900: #112c58;
+  --color-blue-950: #0c1f3e;
+
+  /* Celeste (≈ Pantone 2925 C). */
+  --color-sky-50: #eaf6fd;
+  --color-sky-100: #cfeafa;
+  --color-sky-200: #9dd4f4;
+  --color-sky-300: #66bcec;
+  --color-sky-400: #3ba8e5;
+  --color-sky-500: #2098e0;
+  --color-sky-600: #1a7fbd;
+  --color-sky-700: #156699;
+  --color-sky-800: #104e75;
+  --color-sky-900: #0b3855;
+
+  /* Neutros fríos. */
+  --color-slate-50: #f7f9fc;
+  --color-slate-100: #eff2f7;
+  --color-slate-200: #e1e7f0;
+  --color-slate-300: #c8d1de;
+  --color-slate-400: #9aa6b8;
+  --color-slate-500: #6b7889;
+  --color-slate-600: #4c5768;
+  --color-slate-700: #343d4c;
+  --color-slate-800: #343d4c;
+  --color-slate-900: #111720;
+
+  /* Semánticos. */
+  --color-red-50: #fdecee;
+  --color-red-600: #e41e2f;
+  --color-emerald-50: #e8f7f0;
+  --color-emerald-600: #17a46a;
+  --color-amber-50: #fef5e6;
+  --color-amber-400: #f0a020;
+
+  /* Forma: inputs 10px, tarjetas 16px, modales 24px. Sombras teñidas de azul marino. */
+  --radius-lg: 0.625rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.5rem;
+  --shadow-sm: 0 1px 3px rgba(17, 35, 64, 0.08);
+  --shadow-md: 0 4px 12px rgba(17, 35, 64, 0.08);
+  --shadow-lg: 0 12px 32px rgba(17, 35, 64, 0.12);
+  --shadow-xl: 0 12px 32px rgba(17, 35, 64, 0.12);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+:root {
+  --background: #f7f9fc;
+  --foreground: #111720;
+  --sombra-cta: 0 8px 20px rgba(30, 83, 165, 0.24);
+  --foco: 0 0 0 3px rgba(32, 152, 224, 0.35);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+}
+
+/* Titulares apretados, como pide la marca. */
+h1, h2, h3 {
+  letter-spacing: -0.02em;
 }
 
 button:not(:disabled),
@@ -24,4 +92,16 @@ button:not(:disabled),
 
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* El botón principal lleva la sombra de marca. */
+.sombra-cta {
+  box-shadow: var(--sombra-cta);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

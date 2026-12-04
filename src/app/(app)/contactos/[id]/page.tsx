@@ -243,6 +243,12 @@ function Ficha({ id }: { id: string }) {
           <strong>No contactar.</strong> Este contacto pidió que no se le llame. No lo llame ni registre gestiones.
         </Aviso>
       )}
+      {caso.calificado_en && (
+        <Aviso tipo="exito" className="mb-4">
+          <strong>Ya habló con {caso.calificado_por ?? "un canal"}</strong> el {fechaHora(caso.calificado_en)} y quedó
+          como contacto exitoso.{caso.calificado_resumen ? <> Resumen: {caso.calificado_resumen}</> : null}
+        </Aviso>
+      )}
       {caso.escalado_en && (
         <Aviso tipo={activo ? "alerta" : "info"} className="mb-4">
           <strong>{caso.origen === "escalamiento" ? "Llegó escalado" : "Escalado"}</strong> el {fechaHora(caso.escalado_en)}

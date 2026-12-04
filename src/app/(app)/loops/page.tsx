@@ -17,7 +17,7 @@ const ORDEN: FamiliaLoop[] = ["preventivo", "reactivo", "segmento", "operativo"]
 const POR_PAGINA = 25;
 const NUMERICOS = [
   "personas", "valor_mensual", "sin_gestionar", "gestionados", "contactados", "en_seguimiento", "denegados",
-  "recuperados", "agotados", "escalados", "monto_recuperado",
+  "recuperados", "agotados", "escalados", "monto_recuperado", "con_canal", "calificados", "prioridad",
 ] as const;
 
 export default function PaginaLoops() {
@@ -149,7 +149,10 @@ function FilaLoop({ loop, mostrarProducto, abierto, onAlternar }: {
           <p className="text-sm text-slate-600">
             {mostrarProducto && <>{loop.producto} · </>}
             Atiende: <Link href={`/campanas/${loop.campana_id}`} className="font-medium text-blue-700 hover:underline">{loop.campana}</Link>
-            {loop.canal && <> · canal {loop.canal}</>}
+            {" · "}{loop.asignacion !== "canal"
+              ? "solo personas"
+              : loop.traspaso_a_humano ? <>primero {loop.canal}, luego personas</> : <>solo {loop.canal}</>}
+            {" · prioridad "}{loop.prioridad}
             {loop.ultima_senal && <> · última señal {fechaHora(loop.ultima_senal)}</>}
           </p>
           {loop.descripcion && <p className="mt-1 break-words text-sm text-slate-700">{loop.descripcion}</p>}
@@ -163,6 +166,12 @@ function FilaLoop({ loop, mostrarProducto, abierto, onAlternar }: {
       <div className="mt-3"><Avance loop={loop} /></div>
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3 lg:grid-cols-6">
         <Cifra etiqueta="Sin gestionar" valor={num(loop.sin_gestionar)} detalle={p ? pct(loop.sin_gestionar, p) : undefined} />
+        {loop.asignacion === "canal" && (
+          <Cifra
+            etiqueta={`Con ${loop.canal ?? "el canal"}`} valor={num(loop.con_canal)}
+            detalle={loop.traspaso_a_humano ? `· ${num(loop.calificados)} pasaron a personas` : undefined}
+          />
+        )}
         <Cifra etiqueta="Llamadas" valor={num(loop.gestionados)} detalle={p ? pct(loop.gestionados, p) : undefined} />
         <Cifra etiqueta="Contactadas" valor={num(loop.contactados)} detalle={p ? pct(loop.contactados, p) : undefined} />
         <Cifra etiqueta="En seguimiento" valor={num(loop.en_seguimiento)} detalle={p ? pct(loop.en_seguimiento, p) : undefined} />
