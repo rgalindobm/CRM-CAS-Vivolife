@@ -13,6 +13,8 @@
 --   create function auth.jwt() returns jsonb language sql stable as
 --     $$ select nullif(current_setting('request.jwt.claims', true), '')::jsonb $$;
 --   grant usage on schema public, extensions, auth to anon, authenticated, service_role;
+--   -- Igual que Supabase: toda función nueva de «public» nace ejecutable por los tres roles.
+--   alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
 -- Luego aplicar supabase/migrations/*.sql en orden y correr:  psql -v ON_ERROR_STOP=1 -f scripts/prueba-senales-local.sql
 -- Si todo pasa termina con «TODO BIEN». Cualquier fallo detiene el script con el nombre de la regla.
 \set ON_ERROR_STOP 1
