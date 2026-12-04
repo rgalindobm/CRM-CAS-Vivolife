@@ -7,6 +7,31 @@ let cliente: SupabaseClient | undefined;
 export const LLAVE_VER_ARCHIVADOS = "crm_ver_archivados";
 const CABECERA_ARCHIVADOS = "x-crm-ver-archivados";
 
+/** Clave de localStorage del producto en el que se está trabajando (vacío = todos los que el usuario ve). */
+export const LLAVE_PRODUCTO = "crm_producto";
+const CABECERA_PRODUCTO = "x-crm-producto";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Producto activo en este navegador, o null si se ven todos. Nunca lanza error. */
+export function productoActivo(): string | null {
+  try {
+    const v = typeof window !== "undefined" ? window.localStorage.getItem(LLAVE_PRODUCTO) : null;
+    return v && UUID.test(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Cambia el producto activo (solo lo guarda; quien llama recarga la página). */
+export function fijarProductoActivo(id: string | null): void {
+  try {
+    if (id && UUID.test(id)) window.localStorage.setItem(LLAVE_PRODUCTO, id);
+    else window.localStorage.removeItem(LLAVE_PRODUCTO);
+  } catch {
+    // Almacenamiento bloqueado: no se puede recordar el producto.
+  }
+}
+
 /** ¿Está encendido «Mostrar archivados» en este navegador? Nunca lanza error. */
 export function verArchivadosActivo(): boolean {
   try {
@@ -34,9 +59,12 @@ function fetchConArchivados(entrada: RequestInfo | URL, init?: RequestInit): Pro
   // Solo las consultas a la base de datos (/rest/v1/) llevan la cabecera: las funciones de Supabase
   // (acceso, asistente de IA) tienen su propia lista de cabeceras permitidas y la rechazarían.
   const direccion = typeof entrada === "string" ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
-  if (!verArchivadosActivo() || !direccion.includes("/rest/v1/")) return fetch(entrada, init);
+  const producto = productoActivo();
+  if ((!verArchivadosActivo() && !producto) || !direccion.includes("/rest/v1/")) return fetch(entrada, init);
   const cabeceras = new Headers(init?.headers ?? (entrada instanceof Request ? entrada.headers : undefined));
-  cabeceras.set(CABECERA_ARCHIVADOS, "on");
+  if (verArchivadosActivo()) cabeceras.set(CABECERA_ARCHIVADOS, "on");
+  // La base solo devuelve campañas, colas, señales y loops del producto activo.
+  if (producto) cabeceras.set(CABECERA_PRODUCTO, producto);
   return fetch(entrada, { ...init, headers: cabeceras });
 }
 

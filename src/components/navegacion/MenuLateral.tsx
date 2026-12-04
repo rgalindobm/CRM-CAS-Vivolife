@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { BotonCodigoFijo } from "@/components/admin/CodigoFijo";
 import { InterruptorArchivados } from "@/components/admin/verArchivados";
+import { SelectorProducto } from "@/components/navegacion/SelectorProducto";
 import { Boton, Modal, cx } from "@/components/ui";
 import { useMisCampanas } from "@/lib/campanas";
 import { ROLES, num } from "@/lib/formato";
@@ -16,6 +17,7 @@ const MENU: { href: string; etiqueta: string; roles: Rol[] }[] = [
   { href: "/", etiqueta: "Inicio", roles: ["asesor", "supervisor", "admin"] },
   { href: "/contactos", etiqueta: "Contactos", roles: ["asesor", "supervisor", "admin"] },
   { href: "/campanas", etiqueta: "Campañas", roles: ["asesor", "supervisor", "admin"] },
+  { href: "/loops", etiqueta: "Loops", roles: ["supervisor", "admin"] },
   { href: "/escalamientos", etiqueta: "Escalamientos", roles: ["asesor", "supervisor", "admin"] },
   { href: "/senales", etiqueta: "Señales", roles: ["supervisor", "admin"] },
   { href: "/cupones", etiqueta: "Cupones", roles: ["supervisor", "admin"] },
@@ -142,6 +144,7 @@ export function MenuLateral({ franja = false }: { franja?: boolean }) {
           {abierto ? "Cerrar" : "Menú"}
         </button>
       </div>
+      <SelectorProducto ruta={ruta} />
       <nav
         id="menu-principal"
         className={cx(

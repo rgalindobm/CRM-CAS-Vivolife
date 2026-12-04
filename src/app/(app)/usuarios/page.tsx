@@ -8,6 +8,7 @@ import {
 } from "@/components/ui";
 import { codigoError, mensajeAdmin } from "@/components/admin/errores";
 import { BotonGenerarAcceso } from "@/components/admin/ModalAcceso";
+import { ProductosUsuario } from "@/components/admin/ProductosUsuario";
 import type { UsuarioArchivable } from "@/components/admin/tiposArchivado";
 import { InterruptorArchivados, useVerArchivados } from "@/components/admin/verArchivados";
 import { useDatos } from "@/lib/datos";
@@ -80,6 +81,7 @@ function Usuarios() {
   const avisar = useAvisar();
   const verArchivados = useVerArchivados();
   const [editando, setEditando] = useState<Usuario | null>(null);
+  const [productosDe, setProductosDe] = useState<Usuario | null>(null);
   const [cambiando, setCambiando] = useState<string | null>(null);
   const [cambioRol, setCambioRol] = useState<{ usuario: Usuario; nuevo: Rol } | null>(null);
   const [archivando, setArchivando] = useState<Usuario | null>(null);
@@ -215,6 +217,8 @@ function Usuarios() {
       <>
         {(esAdmin || u.rol === "asesor") && <BotonGenerarAcceso usuario={u} />}
         {esAdmin && <Boton variante="secundario" tamano="sm" onClick={() => setEditando(u)}>Editar</Boton>}
+        {/* El administrador ya ve todos los productos: no hay nada que elegir. */}
+        {esAdmin && u.rol !== "admin" && <Boton variante="secundario" tamano="sm" onClick={() => setProductosDe(u)}>Productos</Boton>}
         {esAdmin && soyYo && <p className="basis-full text-xs text-slate-600">{FILA_PROPIA}</p>}
         {esAdmin && !soyYo && (
           <>
@@ -358,6 +362,13 @@ function Usuarios() {
           </p>
         )}
       </div>
+
+      {productosDe && (
+        <ProductosUsuario
+          key={productosDe.id} usuario={productosDe} onCerrar={() => setProductosDe(null)}
+          onGuardado={() => { setProductosDe(null); recargar(); }}
+        />
+      )}
 
       {editando && (
         <ModalEditar

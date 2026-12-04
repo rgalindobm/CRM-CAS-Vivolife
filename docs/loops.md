@@ -1,0 +1,48 @@
+# Productos, roles y loops
+
+## Productos y roles
+
+- El CRM tiene varios **productos** (Vivolife, Bluemeds, Servicios clínicos). Cada campaña, fuente, señal y loop pertenece a uno.
+- Arriba del menú está el selector **Producto**. Al elegir uno, todo el CRM (campañas, colas, contactos, señales, loops, escalamientos) muestra solo ese producto. «Todos mis productos» los junta.
+- **Administrador:** ve todos los productos.
+- **Los demás** tienen un rol **por producto** (Usuarios → *Productos*): asesor, supervisor o sin acceso. Una misma persona puede ser supervisora en Bluemeds y asesora en Vivolife. Sin rol en un producto no ve nada de él.
+- Al agregar a alguien al equipo de una campaña queda con acceso a ese producto. Al quitarle el acceso al producto sale de los equipos de sus campañas (sus contactos asignados se reasignan desde la campaña).
+- Todo se hace cumplir en la base de datos (`crm_19`); el selector es un filtro, no el permiso.
+
+## Loops
+
+Un **loop** es una regla de señal: «las personas que cumplen esta condición en Fabric caen en esta campaña». Se crean en Señales → Reglas. Cada loop tiene una **familia**:
+
+| Familia | Qué es | Ejemplos |
+|---|---|---|
+| Preventivos | Antes de que se caiga: se llama con anticipación | Vence en 30 días · receta o seguro por vencer en 15 días · día 60 de un crónico con 3 meses fijos |
+| Reactivos | Ya se cayó y se busca recuperar | Baja con medicamento crónico · cancelación evitable · cobro fallido · canceló sin motivo |
+| Por segmento | Grupos que retienen peor que el promedio | Lípidos día 60 · pacientes con seguro mes 2→3 · clase A+ · sin seguro antes del 2.º cobro |
+| Operativos | Se corrigen sin llamar | Despacho bimestral · error de alta |
+
+### Tablero (menú **Loops**)
+
+Por cada loop: personas, **facturación mensual en juego**, y el avance: sin gestionar, llamadas, contactadas, en seguimiento, denegadas, recuperadas (con monto). «Ver personas» lista nombre, teléfono, valor mensual, estado y asesor, primero las que faltan por llamar.
+
+Para que el tablero tenga la facturación, la consulta de Fabric debe devolver la columna **`monto`** (lo que la persona factura al mes). Para que «recuperadas» se llene sola, hace falta un loop de cierre: una señal (por ejemplo `cobro_exitoso`) con la regla en «Cierra el caso».
+
+### Catálogo de loops de Bluemeds (del documento de retención)
+
+Punto de partida para definir con negocio. La columna «Dato en Fabric» indica si ya se validó que el modelo semántico lo trae.
+
+| Loop | Familia | Señal | Dato en Fabric |
+|---|---|---|---|
+| Cancelación evitable (60 días) | Reactivo | Canceló con motivo evitable | **Validado** (79 personas el 2 dic 2026) |
+| Baja con medicamento crónico | Reactivo | Canceló y su primera orden era de uso continuo | Por validar: clasificación de crónicos |
+| Canceló sin dejar motivo | Reactivo | Baja en los primeros 45 días, o entre el día 60 y 105 | Por validar: días desde el alta |
+| Cobro fallido o sin tarjeta | Reactivo | Cobro rechazado tras 2 intentos | Por validar: intentos de cobro |
+| Vence en 30 días | Preventivo | Suscripción, receta o autorización que vence en 30 días | Por validar: fecha de vencimiento |
+| Receta o seguro por vencer | Preventivo | Vence en 15 días | Por validar |
+| Tres meses fijos en crónico | Preventivo | Día 60 a 75 de una suscripción de 3 meses con crónico | Por validar: duración del alta |
+| Trabas con la aseguradora | Preventivo | Autorización pendiente 7 días antes del cobro | Por validar |
+| Lípidos día 60 · con seguro mes 2→3 · clase A+ · sin seguro · 30 a 44 años · vitaminas | Por segmento | Paciente del segmento antes del cobro donde más se cae | Por validar: segmentos por medicamento |
+| Despacho bimestral · error de alta | Operativo | Primer despacho para 60 días · alta día 0 a 3 | Por validar |
+
+## Pruebas
+
+`scripts/prueba-productos-local.sql` (20 comprobaciones, base local): roles distintos por producto para la misma persona, producto activo, quitar el acceso, cambio de rol general, casos con su loop y su valor mensual, y las cifras del tablero.

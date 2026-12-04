@@ -1,6 +1,6 @@
 // Formatos y etiquetas en español. Moneda Q, zona horaria America/Guatemala (UTC-6, sin horario de verano).
 import type {
-  Categoria, EstadoCampana, EstadoCaso, EstadoCupon, EstadoSenal, EstadoTarjeta, Rol, TipoCampana, TipoCanal, TipoDestino,
+  Categoria, EstadoCampana, FamiliaLoop, EstadoCaso, EstadoCupon, EstadoSenal, EstadoTarjeta, Rol, TipoCampana, TipoCanal, TipoDestino,
 } from "./tipos";
 
 export const ZONA = "America/Guatemala";
@@ -189,6 +189,7 @@ export const ACCIONES: Record<string, string> = {
   desarchivar_usuario: "Restauró usuario",
   generar_llave: "Generó llave",
   escalar: "Escaló caso",
+  roles_producto: "Cambió roles por producto",
   recibir_senales: "Recibió señales",
   reprocesar_senales: "Reprocesó señales",
 };
@@ -234,4 +235,11 @@ export const TIPOS_DESTINO: Record<TipoDestino, string> = {
   telefono: "Teléfono",
   whatsapp: "WhatsApp",
   ticket: "Ticket",
+};
+
+export const FAMILIAS_LOOP: Record<FamiliaLoop, { etiqueta: string; tono: Tono; ayuda: string }> = {
+  preventivo: { etiqueta: "Preventivos", tono: "azul", ayuda: "Antes de que se caiga: se llama con anticipación (vence en 30 días, receta o seguro por vencer)." },
+  reactivo: { etiqueta: "Reactivos", tono: "ambar", ayuda: "Ya se cayó: baja, cobro fallido o cancelación que se busca recuperar." },
+  segmento: { etiqueta: "Por segmento", tono: "morado", ayuda: "Grupos que retienen peor que el promedio (lípidos, con seguro, clase A+…)." },
+  operativo: { etiqueta: "Operativos", tono: "gris", ayuda: "Se corrigen sin llamar al paciente (despacho bimestral, error de alta)." },
 };

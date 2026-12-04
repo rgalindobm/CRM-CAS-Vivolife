@@ -11,7 +11,8 @@ import {
 import { useDatos } from "@/lib/datos";
 import { usePerfil } from "@/lib/perfil";
 import { mensajeError, supabase } from "@/lib/supabase/client";
-import type { AccionRegla, AsignacionRegla, Campana, Canal, Producto, Regla } from "@/lib/tipos";
+import { FAMILIAS_LOOP } from "@/lib/formato";
+import type { AccionRegla, AsignacionRegla, Campana, Canal, FamiliaLoop, Producto, Regla } from "@/lib/tipos";
 import { nombreSenal } from "./BitacoraSenales";
 
 type CampanaLista = Pick<Campana, "id" | "nombre" | "estado" | "producto_id">;
@@ -27,6 +28,8 @@ interface Borrador {
   asignacion: AsignacionRegla;
   accion: AccionRegla;
   canal_id: string;
+  familia: FamiliaLoop;
+  descripcion: string;
   reabrir: boolean;
   dias_reapertura: string;
   activa: boolean;
@@ -86,7 +89,8 @@ export function ReglasSenales() {
     setErrorForm(null);
     setBorrador({
       id: null, nombre: "", producto_id: activos.length === 1 ? activos[0].id : "", senal_tipo: "", segmento: "",
-      campana_id: "", prioridad: "100", asignacion: "cola", accion: "abrir", canal_id: "", reabrir: true,
+      campana_id: "", prioridad: "100", asignacion: "cola", accion: "abrir", canal_id: "", familia: "reactivo",
+      descripcion: "", reabrir: true,
       dias_reapertura: "30", activa: true,
     });
   }
@@ -96,7 +100,7 @@ export function ReglasSenales() {
     setBorrador({
       id: r.id, nombre: r.nombre, producto_id: r.producto_id, senal_tipo: r.senal_tipo, segmento: r.segmento ?? "",
       campana_id: r.campana_id, prioridad: String(r.prioridad), asignacion: r.asignacion, accion: r.accion,
-      canal_id: r.canal_id ?? "",
+      canal_id: r.canal_id ?? "", familia: r.familia, descripcion: r.descripcion ?? "",
       reabrir: r.dias_reapertura !== null, dias_reapertura: String(r.dias_reapertura ?? 30), activa: r.activa,
     });
   }
@@ -123,6 +127,7 @@ export function ReglasSenales() {
         ...(b.id ? { id: b.id } : {}),
         nombre: b.nombre.trim(), senal_tipo: tipo, segmento: b.segmento.trim() || null, campana_id: b.campana_id,
         prioridad, accion: b.accion, asignacion: abre ? b.asignacion : "cola",
+        familia: b.familia, descripcion: b.descripcion.trim() || null,
         canal_id: abre && b.asignacion === "canal" ? b.canal_id : null,
         dias_reapertura: abre && b.reabrir ? dias : null, activa: b.activa,
       },
@@ -162,7 +167,7 @@ export function ReglasSenales() {
     <>
       <Aviso className="mb-4">
         <p>
-          Una regla dice: <strong>«cuando llegue esta señal de este producto, crear el caso en esta campaña»</strong>. El
+          Cada regla es un <strong>loop</strong>: «cuando llegue esta señal de este producto, crear el caso en esta campaña». El
           equipo de la campaña es quien lo atiende. Si la persona ya tiene un caso abierto en la campaña, no se duplica.
         </p>
         <p className="mt-1">
@@ -191,7 +196,12 @@ export function ReglasSenales() {
                 const c = campana(r.campana_id);
                 return (
                   <tr key={r.id}>
-                    <Td><span className="font-medium text-slate-900">{r.nombre}</span></Td>
+                    <Td>
+                      <span className="font-medium text-slate-900">{r.nombre}</span>
+                      {r.accion === "abrir" && (
+                        <Insignia tono={FAMILIAS_LOOP[r.familia].tono} className="mt-1 block w-fit">{FAMILIAS_LOOP[r.familia].etiqueta}</Insignia>
+                      )}
+                    </Td>
                     <Td>
                       <span className="font-medium text-slate-900">{nombreSenal(r.senal_tipo)}</span>
                       <span className="block text-xs text-slate-600">
@@ -286,6 +296,14 @@ export function ReglasSenales() {
               </Selector>
             </Campo>
             {borrador.accion === "abrir" && (<>
+            <Campo etiqueta="Familia del loop" ayuda={FAMILIAS_LOOP[borrador.familia].ayuda}>
+              <Selector value={borrador.familia} onChange={(e) => setBorrador({ ...borrador, familia: e.target.value as FamiliaLoop })}>
+                {(Object.keys(FAMILIAS_LOOP) as FamiliaLoop[]).map((f) => <option key={f} value={f}>{FAMILIAS_LOOP[f].etiqueta}</option>)}
+              </Selector>
+            </Campo>
+            <Campo etiqueta="Descripción" ayuda="Opcional. Qué se busca con este loop; se muestra en el tablero de Loops.">
+              <Entrada value={borrador.descripcion} maxLength={300} onChange={(e) => setBorrador({ ...borrador, descripcion: e.target.value })} />
+            </Campo>
             <div className="grid gap-4 sm:grid-cols-2">
               <Campo etiqueta="Prioridad" ayuda="1 se atiende primero; 999 al final.">
                 <Entrada type="number" min={1} max={999} value={borrador.prioridad} onChange={(e) => setBorrador({ ...borrador, prioridad: e.target.value })} />

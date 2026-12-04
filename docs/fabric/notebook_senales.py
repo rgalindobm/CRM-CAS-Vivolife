@@ -43,6 +43,7 @@ TAMANO_LOTE = 500    # el CRM acepta hasta 2000 por envío
 #   id_externo   → el ID de la persona o suscripción en el sistema del producto
 #   segmento     → texto que verá el asesor como motivo del contacto (ej. «Mes 6 lípidos»)
 #   ocurrida_en  → fecha del evento
+#   monto        → lo que la persona factura al mes (Q). Es el «valor en juego» que muestra el tablero de Loops
 #   cualquier otra columna viaja en «datos» y el asesor la ve en la ficha
 #
 # «tipo» es el nombre de la señal: minúsculas, números y guion bajo. Es lo que se usa en las reglas del CRM.
@@ -80,7 +81,7 @@ FILTER(senales, NOT ISBLANK([telefono]) && NOT ISBLANK([nombre]))
 ]
 
 # ------------------------------------------------------------------ utilidades
-CAMPOS = {"nombre", "telefono", "telefono2", "correo", "id_externo", "segmento", "ocurrida_en"}
+CAMPOS = {"nombre", "telefono", "telefono2", "correo", "id_externo", "segmento", "ocurrida_en", "monto"}
 
 
 def secreto(nombre: str) -> str:

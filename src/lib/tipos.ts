@@ -156,6 +156,8 @@ export interface Caso {
   escalado_motivo: string | null;
   /** El caso lo tiene un canal agéntico, no una persona. */
   asesor_es_canal: boolean;
+  /** Loop (regla de señal) del que salió el caso. */
+  regla_id: string | null;
   tomado_hasta: string | null;
   creado_en: string;
 }
@@ -432,6 +434,9 @@ export interface Exportacion {
 
 // ---------------------------------------------------------------- productos, fuentes, reglas y señales
 
+/** preventivo: antes de que se caiga. reactivo: ya se cayó. segmento: grupo que retiene peor. operativo: se corrige sin llamar. */
+export type FamiliaLoop = "preventivo" | "reactivo" | "segmento" | "operativo";
+
 export type OrigenCaso = "carga" | "senal" | "escalamiento";
 
 export interface Producto {
@@ -471,6 +476,8 @@ export interface Regla {
   asignacion: AsignacionRegla;
   accion: AccionRegla;
   canal_id: string | null;
+  familia: FamiliaLoop;
+  descripcion: string | null;
   dias_reapertura: number | null;
   activa: boolean;
   creado_en: string;
@@ -563,4 +570,40 @@ export interface Escalamiento {
   atendido_en: string | null;
   nota_atencion: string | null;
   creado_en: string;
+}
+
+// ---------------------------------------------------------------- roles por producto y tablero de loops
+
+export interface RolProducto {
+  producto_id: string;
+  usuario_id: string;
+  rol: "asesor" | "supervisor";
+}
+
+/** Fila de `crm_tablero_loops()`: un loop con su avance. */
+export interface LoopTablero {
+  regla_id: string;
+  nombre: string;
+  familia: FamiliaLoop;
+  descripcion: string | null;
+  senal_tipo: string;
+  segmento: string | null;
+  activa: boolean;
+  producto_id: string;
+  producto: string;
+  campana_id: string;
+  campana: string;
+  canal: string | null;
+  personas: number;
+  valor_mensual: number;
+  sin_gestionar: number;
+  gestionados: number;
+  contactados: number;
+  en_seguimiento: number;
+  denegados: number;
+  recuperados: number;
+  agotados: number;
+  escalados: number;
+  monto_recuperado: number;
+  ultima_senal: string | null;
 }
