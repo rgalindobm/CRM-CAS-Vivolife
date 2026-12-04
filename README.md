@@ -40,6 +40,7 @@ Las migraciones están en `supabase/migrations/` y se aplican en orden. Todo usa
 | `crm_15_correcciones_qa` | Correcciones de la prueba de QA: cupón solo con pago, compromiso con monto, dashboard por cliente, búsqueda sin tildes, bloqueo de 5 min, supervisor limitado a su equipo, nadie cambia su propio rol, resumen completo de cargas, nombres en el historial |
 | `crm_16_sesion_cerrada` | Una sesión cerrada o revocada pierde el acceso y el rol al instante |
 | `crm_17_productos_senales` | Productos, hash de DPI, fuentes con llave, reglas (señal → campaña), bitácora de señales, prioridad en la cola |
+| `crm_24_avance_central` | Tablero central de avances por producto, campaña, loop y ejecutivo |
 | `crm_23_base_flexible` | Base de clientes por producto con campos libres (lo que traiga el Excel), catálogo de campos detectados y loops por filtro que se recalculan en cada carga |
 | `crm_22_fabric_directo` | Cada loop guarda su consulta de Fabric; el CRM la corre con un botón y crea los casos |
 | `crm_21_rutas_canal` | Ruta de atención por loop (solo personas, solo canal, canal primero y personas después), traspaso de exitosos a la bandeja humana y lotes para proveedores por campañas |
@@ -168,6 +169,7 @@ src/app/(app)/                        Pantallas (todas son componentes de client
   contactos/                          Lista y ficha + registro de llamada
   campanas/                           Lista, vista, crear/editar, cargar base
   senales/                            Señales recibidas, reglas, canales y escalamiento, fuentes y productos
+  avances/                            Tablero central: avance por producto, campaña, loop y ejecutivo
   base/                               Base de clientes por producto: cargar Excel y campos detectados (ver docs/base-flexible.md)
   loops/                              Tablero de loops: personas, facturación en juego y avance
   escalamientos/                      Bandeja de casos que un agente o un asesor pasó a una persona
