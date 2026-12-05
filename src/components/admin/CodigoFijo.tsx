@@ -35,7 +35,7 @@ export function BotonCodigoFijo() {
           ⓘ
         </button>
       </div>
-      {verAyuda && <p className="mb-2 rounded-md bg-slate-800 px-3 py-2 text-xs leading-relaxed text-slate-200">{AYUDA}</p>}
+      {verAyuda && <p className="mb-2 rounded-lg bg-blue-700 px-3 py-2 text-xs leading-relaxed text-slate-200">{AYUDA}</p>}
       {abierto && <ModalCodigoFijo onCerrar={() => setAbierto(false)} />}
     </>
   );

@@ -9,7 +9,7 @@ export function Marca({ oscuro = false, className }: { oscuro?: boolean; classNa
       <span className={cx("text-xl tracking-tight", oscuro ? "text-white" : "text-blue-600")}>
         <span className="font-normal">Blue</span> <span className="font-black">Medical</span>
       </span>
-      <span className={cx("mt-1 text-[11px] font-black uppercase tracking-widest", oscuro ? "text-sky-300" : "text-sky-700")}>
+      <span className={cx("mt-1 text-[11px] font-black uppercase tracking-widest", oscuro ? "text-sky-200" : "text-sky-500")}>
         CRM · CAS
       </span>
     </span>

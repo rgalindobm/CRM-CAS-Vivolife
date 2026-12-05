@@ -14,10 +14,10 @@ type Tamano = "sm" | "md" | "lg";
 
 const VARIANTES: Record<Variante, string> = {
   primario: "bg-blue-600 text-white hover:bg-blue-700 active:bg-blue-800 focus-visible:outline-sky-500",
-  secundario: "bg-white text-slate-800 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus-visible:outline-slate-400",
-  peligro: "bg-red-600 text-white hover:bg-red-700 focus-visible:outline-red-600",
-  exito: "bg-emerald-700 text-white hover:bg-emerald-800 focus-visible:outline-emerald-700",
-  fantasma: "text-slate-700 hover:bg-slate-100 focus-visible:outline-slate-400",
+  secundario: "bg-white text-blue-600 ring-[1.5px] ring-inset ring-blue-600 hover:bg-blue-50 active:bg-blue-100",
+  peligro: "bg-red-600 text-white hover:bg-red-700 active:bg-red-800",
+  exito: "bg-emerald-600 text-white hover:bg-emerald-700 active:bg-emerald-800",
+  fantasma: "text-blue-600 hover:bg-blue-50 active:bg-blue-100",
 };
 const TAMANOS: Record<Tamano, string> = {
   // En pantallas táctiles (celular y tablet) todos los botones miden al menos 44 px de alto.
@@ -54,10 +54,10 @@ export function Tarjeta({ className, children, titulo, accion }: {
   className?: string; children: ReactNode; titulo?: ReactNode; accion?: ReactNode;
 }) {
   return (
-    <section className={cx("rounded-xl bg-white shadow-sm ring-1 ring-slate-200", className)}>
+    <section className={cx("rounded-xl bg-white shadow-md", className)}>
       {(titulo || accion) && (
         <header className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
-          <h2 className="text-base font-semibold text-slate-900">{titulo}</h2>
+          <h2 className="text-lg font-black tracking-tight text-blue-800">{titulo}</h2>
           {accion}
         </header>
       )}
@@ -81,7 +81,7 @@ export function Encabezado({ titulo, descripcion, children }: {
 }
 
 // ---------------------------------------------------------------- Formularios
-const CAMPO = "block min-h-11 w-full rounded-lg border-0 bg-white px-3 py-2.5 text-base text-slate-900 sm:pointer-fine:min-h-10 sm:text-sm shadow-sm ring-1 ring-inset ring-slate-300 placeholder:text-slate-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-500 focus:ring-2 focus:ring-inset focus:ring-blue-600 disabled:bg-slate-100 disabled:text-slate-500";
+const CAMPO = "block min-h-12 w-full rounded-lg border-0 bg-white px-3.5 py-2.5 text-base text-slate-900 sm:pointer-fine:min-h-11 sm:text-sm ring-[1.5px] ring-inset ring-slate-300 placeholder:text-slate-400 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-600 focus:ring-2 focus:ring-inset focus:ring-blue-600 disabled:bg-slate-100 disabled:text-slate-500";
 
 export function Campo({ etiqueta, ayuda, error, obligatorio, children, className }: {
   etiqueta: ReactNode; ayuda?: ReactNode; error?: ReactNode; obligatorio?: boolean; children: ReactNode; className?: string;
@@ -125,7 +125,7 @@ export function AreaTexto({ className, ...props }: TextareaHTMLAttributes<HTMLTe
 export function Casilla({ etiqueta, className, ...props }: InputHTMLAttributes<HTMLInputElement> & { etiqueta: ReactNode }) {
   return (
     <label className={cx("flex min-h-11 items-center gap-2.5 text-sm text-slate-800 sm:pointer-fine:min-h-8 sm:gap-2", className)}>
-      <input type="checkbox" className="h-5 w-5 shrink-0 rounded border-slate-300 text-blue-600 focus:ring-blue-600 sm:h-4 sm:w-4" {...props} />
+      <input type="checkbox" className="h-5 w-5 shrink-0 rounded border-2 border-slate-300 text-sky-500 accent-sky-500 focus:ring-sky-500" {...props} />
       <span className="min-w-0">{etiqueta}</span>
     </label>
   );
@@ -157,17 +157,17 @@ export function Interruptor({ activo, onCambio, etiqueta, disabled, oscuro = fal
 // ---------------------------------------------------------------- Insignia
 type Tono = "gris" | "azul" | "verde" | "ambar" | "rojo" | "morado";
 const TONOS: Record<Tono, string> = {
-  gris: "bg-slate-100 text-slate-700 ring-slate-200",
-  azul: "bg-blue-50 text-blue-700 ring-blue-200",
+  gris: "bg-slate-100 text-slate-600 ring-slate-200",
+  azul: "bg-blue-50 text-blue-600 ring-blue-100",
   verde: "bg-emerald-50 text-emerald-700 ring-emerald-200",
   ambar: "bg-amber-50 text-amber-800 ring-amber-200",
   rojo: "bg-red-50 text-red-700 ring-red-200",
-  morado: "bg-violet-50 text-violet-700 ring-violet-200",
+  morado: "bg-sky-50 text-sky-700 ring-sky-200",
 };
 
 export function Insignia({ tono = "gris", children, className }: { tono?: Tono; children: ReactNode; className?: string }) {
   return (
-    <span className={cx("inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset", TONOS[tono], className)}>
+    <span className={cx("inline-flex items-center whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ring-1 ring-inset", TONOS[tono], className)}>
       {children}
     </span>
   );
@@ -177,12 +177,13 @@ export function Insignia({ tono = "gris", children, className }: { tono?: Tono; 
 export function Indicador({ etiqueta, valor, detalle, tono }: {
   etiqueta: ReactNode; valor: ReactNode; detalle?: ReactNode; tono?: "verde" | "rojo" | "ambar";
 }) {
-  const color = tono === "verde" ? "text-emerald-700" : tono === "rojo" ? "text-red-700" : tono === "ambar" ? "text-amber-700" : "text-slate-900";
+  // Las cifras son argumento: en celeste. Solo cambian de color cuando el número es una alerta o un logro.
+  const color = tono === "verde" ? "text-emerald-600" : tono === "rojo" ? "text-red-600" : tono === "ambar" ? "text-amber-500" : "text-sky-500";
   return (
-    <div className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
-      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{etiqueta}</p>
-      <p className={cx("tabular mt-1 text-2xl font-bold", color)}>{valor}</p>
-      {detalle && <p className="mt-0.5 text-xs text-slate-500">{detalle}</p>}
+    <div className="rounded-xl bg-white p-5 shadow-md">
+      <p className="text-xs font-black uppercase tracking-wider text-blue-600">{etiqueta}</p>
+      <p className={cx("tabular mt-1.5 text-3xl font-black leading-tight tracking-tight", color)}>{valor}</p>
+      {detalle && <p className="mt-1 text-xs text-slate-600">{detalle}</p>}
     </div>
   );
 }
@@ -190,13 +191,13 @@ export function Indicador({ etiqueta, valor, detalle, tono }: {
 // ---------------------------------------------------------------- Tabla
 export function Tabla({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cx("relative overflow-x-auto rounded-xl bg-white shadow-sm ring-1 ring-slate-200", className)}>
+    <div className={cx("relative overflow-x-auto rounded-xl bg-white ring-1 ring-slate-200", className)}>
       <table className="min-w-full divide-y divide-slate-200 text-sm">{children}</table>
     </div>
   );
 }
 export function Th({ children, className }: { children?: ReactNode; className?: string }) {
-  return <th className={cx("whitespace-nowrap bg-slate-50 px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-600", className)}>{children}</th>;
+  return <th className={cx("whitespace-nowrap bg-blue-50 px-4 py-3 text-left text-xs font-black uppercase tracking-wider text-blue-600", className)}>{children}</th>;
 }
 export function Td({ children, className, colSpan }: { children?: ReactNode; className?: string; colSpan?: number }) {
   return <td colSpan={colSpan} className={cx("px-4 py-2.5 text-slate-800", className)}>{children}</td>;
@@ -225,12 +226,12 @@ export function Aviso({ tipo = "info", children, className }: {
   tipo?: "info" | "exito" | "error" | "alerta"; children: ReactNode; className?: string;
 }) {
   const estilos = {
-    info: "bg-blue-50 text-blue-900 ring-blue-200",
-    exito: "bg-emerald-50 text-emerald-900 ring-emerald-200",
-    error: "bg-red-50 text-red-900 ring-red-200",
-    alerta: "bg-amber-50 text-amber-900 ring-amber-200",
+    info: "bg-sky-50 text-blue-900 ring-sky-200",
+    exito: "bg-emerald-50 text-slate-900 ring-emerald-200",
+    error: "bg-red-50 text-slate-900 ring-red-200",
+    alerta: "bg-amber-50 text-slate-900 ring-amber-200",
   }[tipo];
-  return <div role={tipo === "error" ? "alert" : "status"} className={cx("rounded-lg px-4 py-3 text-sm ring-1 ring-inset", estilos, className)}>{children}</div>;
+  return <div role={tipo === "error" ? "alert" : "status"} className={cx("rounded-xl px-4 py-3 text-sm leading-relaxed ring-1 ring-inset", estilos, className)}>{children}</div>;
 }
 
 // ---------------------------------------------------------------- Pestañas
@@ -238,18 +239,18 @@ export function Pestanas<T extends string>({ opciones, valor, onCambio, classNam
   opciones: { valor: T; etiqueta: ReactNode; cuenta?: number }[]; valor: T; onCambio: (v: T) => void; className?: string;
 }) {
   return (
-    <div role="tablist" className={cx("flex flex-wrap gap-1 rounded-lg bg-slate-200/60 p-1", className)}>
+    <div role="tablist" className={cx("flex flex-wrap gap-1 rounded-3xl bg-blue-50 p-1", className)}>
       {opciones.map((o) => (
         <button
           key={o.valor} role="tab" type="button" aria-selected={o.valor === valor} onClick={() => onCambio(o.valor)}
           className={cx(
-            "min-h-11 rounded-md px-3.5 py-2 text-sm font-semibold transition-colors sm:pointer-fine:min-h-9",
-            o.valor === valor ? "bg-white text-blue-700 shadow-sm" : "text-slate-600 hover:text-slate-900",
+            "min-h-11 rounded-full px-4 py-2 text-sm font-bold transition-colors sm:pointer-fine:min-h-9",
+            o.valor === valor ? "bg-blue-600 text-white shadow-sm" : "text-blue-700 hover:bg-blue-100",
           )}
         >
           {o.etiqueta}
           {o.cuenta !== undefined && (
-            <span className={cx("ml-2 rounded-full px-2 py-0.5 text-xs", o.valor === valor ? "bg-blue-100 text-blue-700" : "bg-slate-300/70 text-slate-700")}>
+            <span className={cx("ml-2 rounded-full px-2 py-0.5 text-xs", o.valor === valor ? "bg-white/20 text-white" : "bg-blue-100 text-blue-700")}>
               {o.cuenta}
             </span>
           )}
@@ -316,7 +317,7 @@ export function Modal({ abierto, titulo, onCerrar, children, pie, ancho = "max-w
   }, [abierto]);
   if (!abierto) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 p-4 sm:items-center" onMouseDown={onCerrar}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-blue-900/45 p-4 backdrop-blur-[3px] sm:items-center" onMouseDown={onCerrar}>
       <div
         ref={caja} tabIndex={-1}
         role="dialog" aria-modal="true" aria-labelledby={idTitulo}
@@ -383,8 +384,8 @@ export function ProveedorAvisos({ children }: { children: ReactNode }) {
             key={m.id}
             role={m.tipo === "error" ? "alert" : "status"}
             className={cx(
-              "pointer-events-auto rounded-lg px-4 py-3 text-sm font-medium text-white shadow-lg",
-              m.tipo === "exito" ? "bg-emerald-700" : m.tipo === "error" ? "bg-red-700" : "bg-slate-800",
+              "pointer-events-auto rounded-3xl px-5 py-3 text-sm font-bold text-white shadow-lg",
+              m.tipo === "exito" ? "bg-emerald-700" : m.tipo === "error" ? "bg-red-700" : "bg-slate-900",
             )}
           >
             {m.texto}

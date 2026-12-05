@@ -49,13 +49,47 @@
   --color-slate-800: #343d4c;
   --color-slate-900: #111720;
 
-  /* Semánticos. */
+  /*
+    Semánticos. La marca define el color base y su tinte 50; los pasos intermedios se mezclan a partir
+    de esos dos tokens, y los pasos oscuros (texto) se mezclan con el azul marino 900 para dar contraste AA.
+    Rojo: solo errores, cancelaciones y urgencias.
+  */
   --color-red-50: #fdecee;
+  --color-red-100: color-mix(in srgb, #e41e2f 14%, #fdecee);
+  --color-red-200: color-mix(in srgb, #e41e2f 30%, #fdecee);
+  --color-red-500: #e41e2f;
   --color-red-600: #e41e2f;
+  --color-red-700: color-mix(in srgb, #e41e2f 84%, #0c1f3e);
+  --color-red-800: color-mix(in srgb, #e41e2f 68%, #0c1f3e);
+  --color-red-900: color-mix(in srgb, #e41e2f 52%, #0c1f3e);
+
+  /* Verde: éxito. */
   --color-emerald-50: #e8f7f0;
+  --color-emerald-100: color-mix(in srgb, #17a46a 16%, #e8f7f0);
+  --color-emerald-200: color-mix(in srgb, #17a46a 34%, #e8f7f0);
   --color-emerald-600: #17a46a;
+  --color-emerald-700: color-mix(in srgb, #17a46a 72%, #0c1f3e);
+  --color-emerald-800: color-mix(in srgb, #17a46a 58%, #0c1f3e);
+  --color-emerald-900: color-mix(in srgb, #17a46a 44%, #0c1f3e);
+
+  /* Ámbar: aviso. El texto sobre un aviso va en neutro oscuro, no en marrón. */
   --color-amber-50: #fef5e6;
+  --color-amber-100: color-mix(in srgb, #f0a020 16%, #fef5e6);
+  --color-amber-200: color-mix(in srgb, #f0a020 38%, #fef5e6);
   --color-amber-400: #f0a020;
+  --color-amber-500: #f0a020;
+  --color-amber-700: #4c5768;
+  --color-amber-800: #343d4c;
+  --color-amber-900: #111720;
+  --color-amber-950: #111720;
+
+  /* La marca no tiene morado: lo que antes iba en violeta va en celeste. */
+  --color-violet-50: #eaf6fd;
+  --color-violet-100: #cfeafa;
+  --color-violet-200: #9dd4f4;
+  --color-violet-700: #156699;
+  --color-violet-800: #104e75;
+  --color-violet-950: #0b3855;
 
   /* Forma: inputs 10px, tarjetas 16px, modales 24px. Sombras teñidas de azul marino. */
   --radius-lg: 0.625rem;
@@ -92,6 +126,12 @@ button:not(:disabled),
 
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* Foco visible con el anillo de la marca (nunca el azul del navegador). */
+:where(a, button, input, select, textarea, [role="tab"], [role="switch"]):focus-visible {
+  outline: none;
+  box-shadow: var(--foco);
 }
 
 /* El botón principal lleva la sombra de marca. */

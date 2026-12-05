@@ -40,7 +40,7 @@ export function SelectorProducto({ ruta }: { ruta: string }) {
       </label>
       <select
         id="producto-activo" value={valido} onChange={(e) => cambiar(e.target.value)}
-        className="min-h-11 w-full rounded-lg border-0 bg-blue-800 px-3 py-2 text-sm font-semibold text-white ring-1 ring-inset ring-blue-400 focus:ring-2 focus:ring-white lg:pointer-fine:min-h-9"
+        className="min-h-11 w-full rounded-full border-0 bg-blue-700 px-4 py-2 text-sm font-bold text-white ring-1 ring-inset ring-white/40 focus:ring-2 focus:ring-white lg:pointer-fine:min-h-9"
       >
         <option value="">Todos mis productos</option>
         {productos.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}

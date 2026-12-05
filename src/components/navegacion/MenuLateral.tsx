@@ -40,7 +40,7 @@ function MisCampanasMenu({ ruta, alElegir }: { ruta: string; alElegir: () => voi
 
   if (error && !campanas) {
     return (
-      <p className="mb-2 ml-3 border-l border-blue-700 py-1 pl-3 text-xs text-blue-100">
+      <p className="mb-2 ml-3 border-l border-white/20 py-1 pl-3 text-xs text-blue-100">
         No se pudieron cargar sus campañas.{" "}
         <button type="button" onClick={() => void recargar()} className="font-medium text-blue-50 underline-offset-2 hover:underline">
           Reintentar
@@ -56,7 +56,7 @@ function MisCampanasMenu({ ruta, alElegir }: { ruta: string; alElegir: () => voi
     // El administrador ve todas las campañas aunque no esté en ningún equipo.
     if (esAdmin) return null;
     return (
-      <p className="mb-2 ml-3 border-l border-blue-700 py-1 pl-3 text-xs text-blue-100">
+      <p className="mb-2 ml-3 border-l border-white/20 py-1 pl-3 text-xs text-blue-100">
         {campanas.length === 0 ? "Sin campañas asignadas" : "Sin campañas activas"}
       </p>
     );
@@ -64,7 +64,7 @@ function MisCampanasMenu({ ruta, alElegir }: { ruta: string; alElegir: () => voi
 
   const lista = visibles.slice(0, MAX_EN_MENU);
   return (
-    <ul aria-label="Mis campañas" className="mb-2 ml-3 space-y-0.5 border-l border-blue-700 pl-2">
+    <ul aria-label="Mis campañas" className="mb-2 ml-3 space-y-0.5 border-l border-white/20 pl-2">
       {lista.map((c) => {
         const actual = ruta === `/campanas/${c.id}` || ruta.startsWith(`/campanas/${c.id}/`);
         return (
@@ -74,18 +74,18 @@ function MisCampanasMenu({ ruta, alElegir }: { ruta: string; alElegir: () => voi
               title={c.nombre}
               className={cx(
                 "flex min-h-11 items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white lg:pointer-fine:min-h-8",
-                actual ? "bg-sky-500 font-semibold text-white" : "text-blue-100 hover:bg-blue-800 hover:text-white",
+                actual ? "bg-white font-bold text-blue-600" : "text-blue-100 hover:bg-blue-700 hover:text-white",
               )}
             >
               <span className="min-w-0 flex-1 truncate">
                 {c.nombre}
-                {c.estado === "pausada" && <span className={actual ? "text-blue-100" : "text-blue-200"}> · pausada</span>}
+                {c.estado === "pausada" && <span className={actual ? "text-blue-400" : "text-blue-200"}> · pausada</span>}
               </span>
               {esAsesor && c.pendientes > 0 && (
                 <span
                   className={cx(
                     "tabular shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-semibold",
-                    actual ? "bg-white/20 text-white" : "bg-blue-700 text-blue-50",
+                    actual ? "bg-blue-100 text-blue-700" : "bg-blue-700 text-blue-50",
                   )}
                   title={`${num(c.pendientes)} pendientes`}
                 >
@@ -101,7 +101,7 @@ function MisCampanasMenu({ ruta, alElegir }: { ruta: string; alElegir: () => voi
         <li>
           <Link
             href="/campanas" onClick={alElegir}
-            className="flex min-h-11 items-center rounded-md px-2.5 py-1.5 text-[13px] font-medium text-sky-300 hover:bg-blue-800 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white lg:pointer-fine:min-h-8"
+            className="flex min-h-11 items-center rounded-md px-2.5 py-1.5 text-[13px] font-medium text-sky-200 hover:bg-blue-700 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white lg:pointer-fine:min-h-8"
           >
             Ver todas ({num(visibles.length)})
           </Link>
@@ -134,14 +134,14 @@ export function MenuLateral({ franja = false }: { franja?: boolean }) {
   return (
     <aside
       className={cx(
-        "sticky z-40 bg-blue-900 text-blue-50 lg:fixed lg:bottom-0 lg:w-56 lg:overflow-y-auto",
+        "sticky z-40 bg-blue-600 text-blue-50 lg:fixed lg:bottom-0 lg:w-56 lg:overflow-y-auto",
         franja ? "top-14 sm:top-10 lg:top-10" : "top-0 lg:top-0",
       )}
     >
       <div className="flex items-center justify-between px-5 py-2 lg:py-4">
         <Link href="/" onClick={cerrar} aria-label="Blue Medical · CRM CAS, ir a Inicio" className="flex min-h-11 items-center rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"><Marca oscuro /></Link>
         <button
-          type="button" className="min-h-11 min-w-11 rounded-md px-4 text-sm font-medium ring-1 ring-blue-400 lg:hidden"
+          type="button" className="min-h-11 min-w-11 rounded-md px-4 text-sm font-medium ring-1 ring-white/40 lg:hidden"
           onClick={() => setAbiertoEn(abierto ? null : ruta)} aria-expanded={abierto} aria-controls="menu-principal"
         >
           {abierto ? "Cerrar" : "Menú"}
@@ -164,10 +164,10 @@ export function MenuLateral({ franja = false }: { franja?: boolean }) {
               <Link
                 href={m.href} onClick={cerrar} aria-current={marcado && !suave ? "page" : undefined}
                 className={cx(
-                  "mb-1 flex min-h-11 items-center rounded-lg px-3 py-2.5 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-white",
-                  marcado && !suave && "bg-sky-500 font-bold text-white",
-                  suave && "bg-blue-800 text-white",
-                  !marcado && "text-blue-100 hover:bg-blue-800 hover:text-white",
+                  "mb-1 flex min-h-11 items-center rounded-full px-4 py-2.5 text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-white",
+                  marcado && !suave && "bg-white font-black text-blue-600",
+                  suave && "bg-blue-700 text-white",
+                  !marcado && "text-blue-100 hover:bg-blue-700 hover:text-white",
                 )}
               >
                 {m.etiqueta}
@@ -176,7 +176,7 @@ export function MenuLateral({ franja = false }: { franja?: boolean }) {
             </div>
           );
         })}
-        <div className="mt-4 border-t border-blue-700 px-3 pt-4 text-xs text-blue-100">
+        <div className="mt-4 border-t border-white/20 px-3 pt-4 text-xs text-blue-100">
           <p className="truncate font-medium text-blue-50">{perfil.nombre}</p>
           <p className="truncate">{perfil.email}</p>
           <p className="mt-0.5">{ROLES[perfil.rol]}</p>
