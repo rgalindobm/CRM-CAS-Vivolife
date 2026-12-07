@@ -118,4 +118,23 @@ reset role;
 select pg_temp.exigir((select cc.regla_id = :'mora30' and cc.prioridad = 1 from public.crm_campana_contactos cc
    join public.crm_contactos k on k.id = cc.contacto_id where k.nombre = 'Beto B'),
   'al cambiar la prioridad de los loops, el caso pasa al loop que ahora manda');
+
+-- Reordenar toda la lista de una vez; la sugerencia sale de la facturación de cada loop.
+select set_config('request.jwt.claims', :'eje', false) \gset x_
+set role authenticated;
+select pg_temp.exigir(pg_temp.codigo(format('select public.crm_ordenar_loops(array[%L]::uuid[])', :'tarjeta')) = '42501',
+  'un ejecutivo no puede reordenar los loops');
+reset role;
+select set_config('request.jwt.claims', :'admin', false) \gset x_
+set role authenticated;
+select pg_temp.exigir((select valor = 2000 and personas = 4 from public.crm_loops_prioridad() where regla_id = :'tarjeta')
+  and (select valor = 500 and personas = 1 from public.crm_loops_prioridad() where regla_id = :'mora60'),
+  'la lista de prioridad trae las personas y la facturación de cada loop');
+select public.crm_ordenar_loops(array[:'tarjeta', :'mora60', :'mora30']::uuid[]);
+reset role;
+select pg_temp.exigir((select prioridad = 1 from public.crm_reglas where id = :'tarjeta')
+  and (select prioridad = 2 from public.crm_reglas where id = :'mora60') and (select prioridad = 3 from public.crm_reglas where id = :'mora30')
+  and (select cc.regla_id = :'mora60' and cc.prioridad = 2 from public.crm_campana_contactos cc
+       join public.crm_contactos k on k.id = cc.contacto_id where k.nombre = 'Beto B'),
+  'al reordenar la lista, los loops toman la nota 1, 2, 3 y los casos abiertos los siguen');
 \echo TODO BIEN

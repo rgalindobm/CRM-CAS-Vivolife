@@ -10,6 +10,7 @@ import {
   Aviso, Boton, Cargando, Encabezado, Indicador, Insignia, Paginacion, Tabla, Tarjeta, Td, Th, Vacio, cx,
 } from "@/components/ui";
 import { EditarFiltroLoop, NuevoLoop } from "@/components/senales/NuevoLoop";
+import { PrioridadLoops } from "@/components/senales/PrioridadLoops";
 import { useDatos } from "@/lib/datos";
 import { usePerfil } from "@/lib/perfil";
 import { ESTADOS_CASO, FAMILIAS_LOOP, fechaHora, num, pct, q, telefono } from "@/lib/formato";
@@ -34,7 +35,7 @@ export default function PaginaLoops() {
 function Loops() {
   const [abierto, setAbierto] = useState<string | null>(null);
   const { esAdmin } = usePerfil();
-  // "nuevo" o el id del loop cuyo filtro se edita.
+  // "nuevo", "prioridad" o el id del loop cuyo filtro se edita.
   const [editor, setEditor] = useState<string | null>(null);
   const { datos: loops, cargando, error, recargar } = useDatos(async () => {
     const { data, error } = await supabase().rpc("crm_tablero_loops");
@@ -49,6 +50,7 @@ function Loops() {
 
   const ventanas = editor === "nuevo"
     ? <NuevoLoop onCerrar={() => setEditor(null)} onCreado={recargar} />
+    : editor === "prioridad" ? <PrioridadLoops onCerrar={() => setEditor(null)} onGuardado={() => { setEditor(null); recargar(); }} />
     : editor ? <EditarFiltroLoop reglaId={editor} onCerrar={() => setEditor(null)} onGuardado={() => { setEditor(null); recargar(); }} /> : null;
   if (error) return <><Encabezado titulo="Loops" /><Aviso tipo="error">{error}</Aviso></>;
   if (!loops) return <><Encabezado titulo="Loops" /><Cargando /></>;
@@ -64,6 +66,7 @@ function Loops() {
         descripcion="Cada loop es un grupo de personas a contactar, definido con un filtro sobre la base del producto. Aquí se ve cuántas son, cuánto facturan al mes y cómo va la gestión."
       >
         <Boton variante="secundario" className="min-h-11" cargando={cargando} onClick={recargar}>Actualizar</Boton>
+        {esAdmin && loops.length > 1 && <Boton variante="secundario" className="min-h-11" onClick={() => setEditor("prioridad")}>Ordenar prioridad</Boton>}
         {esAdmin && <Boton className="min-h-11" onClick={() => setEditor("nuevo")}>Nuevo loop</Boton>}
       </Encabezado>
       {ventanas}
