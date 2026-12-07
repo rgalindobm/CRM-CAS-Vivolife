@@ -9,7 +9,9 @@ import { SoloRol } from "@/components/SoloRol";
 import {
   Aviso, Boton, Cargando, Encabezado, Indicador, Insignia, Paginacion, Tabla, Tarjeta, Td, Th, Vacio, cx,
 } from "@/components/ui";
+import { EditarFiltroLoop, NuevoLoop } from "@/components/senales/NuevoLoop";
 import { useDatos } from "@/lib/datos";
+import { usePerfil } from "@/lib/perfil";
 import { ESTADOS_CASO, FAMILIAS_LOOP, fechaHora, num, pct, q, telefono } from "@/lib/formato";
 import { supabase } from "@/lib/supabase/client";
 import type { Caso, FamiliaLoop, LoopTablero } from "@/lib/tipos";
@@ -31,6 +33,9 @@ export default function PaginaLoops() {
 
 function Loops() {
   const [abierto, setAbierto] = useState<string | null>(null);
+  const { esAdmin } = usePerfil();
+  // "nuevo" o el id del loop cuyo filtro se edita.
+  const [editor, setEditor] = useState<string | null>(null);
   const { datos: loops, cargando, error, recargar } = useDatos(async () => {
     const { data, error } = await supabase().rpc("crm_tablero_loops");
     if (error) throw error;
@@ -42,6 +47,9 @@ function Loops() {
     });
   }, []);
 
+  const ventanas = editor === "nuevo"
+    ? <NuevoLoop onCerrar={() => setEditor(null)} onCreado={recargar} />
+    : editor ? <EditarFiltroLoop reglaId={editor} onCerrar={() => setEditor(null)} onGuardado={() => { setEditor(null); recargar(); }} /> : null;
   if (error) return <><Encabezado titulo="Loops" /><Aviso tipo="error">{error}</Aviso></>;
   if (!loops) return <><Encabezado titulo="Loops" /><Cargando /></>;
 
@@ -53,15 +61,17 @@ function Loops() {
     <>
       <Encabezado
         titulo="Loops"
-        descripcion="Cada loop es un grupo de personas que una señal trae al CRM. Aquí se ve cuántas son, cuánto facturan al mes y cómo va la gestión."
+        descripcion="Cada loop es un grupo de personas a contactar, definido con un filtro sobre la base del producto. Aquí se ve cuántas son, cuánto facturan al mes y cómo va la gestión."
       >
         <Boton variante="secundario" className="min-h-11" cargando={cargando} onClick={recargar}>Actualizar</Boton>
+        {esAdmin && <Boton className="min-h-11" onClick={() => setEditor("nuevo")}>Nuevo loop</Boton>}
       </Encabezado>
+      {ventanas}
 
       {loops.length === 0 ? (
         <Vacio titulo="Todavía no hay loops">
-          Un loop se crea en Señales → Reglas: se elige la señal, la familia (preventivo o reactivo) y la campaña cuyo
-          equipo lo atiende. Cuando la fuente envíe personas, aparecerán aquí.
+          Use «Nuevo loop»: le pone nombre, elige la campaña cuyo equipo lo atiende y arma el filtro con las columnas
+          de la base del producto. Antes hay que cargar la base en Base de clientes.
         </Vacio>
       ) : (
         <>
@@ -88,6 +98,7 @@ function Loops() {
                       <FilaLoop
                         key={l.regla_id} loop={l} mostrarProducto={variosProductos}
                         abierto={abierto === l.regla_id} onAlternar={() => setAbierto(abierto === l.regla_id ? null : l.regla_id)}
+                        onEditar={esAdmin ? () => setEditor(l.regla_id) : undefined}
                       />
                     ))}
                   </ul>
@@ -135,8 +146,8 @@ function Cifra({ etiqueta, valor, detalle, tono }: { etiqueta: string; valor: st
   );
 }
 
-function FilaLoop({ loop, mostrarProducto, abierto, onAlternar }: {
-  loop: LoopTablero; mostrarProducto: boolean; abierto: boolean; onAlternar: () => void;
+function FilaLoop({ loop, mostrarProducto, abierto, onAlternar, onEditar }: {
+  loop: LoopTablero; mostrarProducto: boolean; abierto: boolean; onAlternar: () => void; onEditar?: () => void;
 }) {
   const p = loop.personas;
   return (
@@ -191,6 +202,12 @@ function FilaLoop({ loop, mostrarProducto, abierto, onAlternar }: {
         >
           {abierto ? "Ocultar personas" : `Ver las ${num(p)} personas`}
           <span aria-hidden className={cx("transition-transform", abierto && "rotate-180")}>▾</span>
+        </button>
+      )}
+      {onEditar && (
+        <button type="button" onClick={onEditar}
+          className="ml-4 mt-2 inline-flex min-h-11 items-center rounded text-sm font-semibold text-blue-700 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+          Filtro y orden
         </button>
       )}
       {abierto && <PersonasLoop reglaId={loop.regla_id} />}
