@@ -2,6 +2,7 @@
 
 // Tablero de loops: por cada loop (preventivo, reactivo, por segmento) cuántas personas hay, cuánto
 // facturan al mes y en qué va la gestión: llamados, contactados, denegados, recuperados.
+import { EtiquetaLoop, NotaPrioridad } from "@/components/asesor/EtiquetaLoop";
 import Link from "next/link";
 import { useState } from "react";
 import { SoloRol } from "@/components/SoloRol";
@@ -17,7 +18,7 @@ const ORDEN: FamiliaLoop[] = ["preventivo", "reactivo", "segmento", "operativo"]
 const POR_PAGINA = 25;
 const NUMERICOS = [
   "personas", "valor_mensual", "sin_gestionar", "gestionados", "contactados", "en_seguimiento", "denegados",
-  "recuperados", "agotados", "escalados", "monto_recuperado", "con_canal", "calificados", "prioridad",
+  "recuperados", "agotados", "escalados", "monto_recuperado", "con_canal", "calificados", "prioridad", "en_otro_loop",
 ] as const;
 
 export default function PaginaLoops() {
@@ -142,8 +143,9 @@ function FilaLoop({ loop, mostrarProducto, abierto, onAlternar }: {
     <li className="py-4 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
-          <p className="break-words text-base font-semibold text-slate-900">
-            {loop.nombre}
+          <p className="flex flex-wrap items-center gap-2 break-words text-base font-semibold text-slate-900">
+            <NotaPrioridad prioridad={loop.prioridad} />
+            <EtiquetaLoop loop={{ id: loop.regla_id, nombre: loop.nombre, color: loop.color }} className="text-sm!" />
             {!loop.activa && <Insignia className="ml-2 align-middle">Pausado</Insignia>}
           </p>
           <p className="text-sm text-slate-600">
@@ -152,7 +154,10 @@ function FilaLoop({ loop, mostrarProducto, abierto, onAlternar }: {
             {" · "}{loop.asignacion !== "canal"
               ? "solo personas"
               : loop.traspaso_a_humano ? <>primero {loop.canal}, luego personas</> : <>solo {loop.canal}</>}
-            {" · prioridad "}{loop.prioridad}
+            {" · dentro del loop: "}{loop.orden_modo === "valores" && loop.orden_valores?.length
+              ? <>primero {loop.orden_valores.join(", luego ")}</>
+              : loop.orden_modo === "monto" ? "mayor monto primero" : loop.orden_modo === "mayor" ? "mayor valor primero" : "menor valor primero"}
+            {loop.en_otro_loop > 0 && <> · {num(loop.en_otro_loop)} más cumplen, pero se atienden en un loop de mayor prioridad</>}
             {loop.ultima_senal && <> · última señal {fechaHora(loop.ultima_senal)}</>}
           </p>
           {loop.descripcion && <p className="mt-1 break-words text-sm text-slate-700">{loop.descripcion}</p>}

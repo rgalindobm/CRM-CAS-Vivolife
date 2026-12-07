@@ -46,3 +46,17 @@ Punto de partida para definir con negocio. La columna «Dato en Fabric» indica 
 ## Pruebas
 
 `scripts/prueba-productos-local.sql` (20 comprobaciones, base local): roles distintos por producto para la misma persona, producto activo, quitar el acceso, cambio de rol general, casos con su loop y su valor mensual, y las cifras del tablero.
+
+## Prioridad entre loops y dentro del loop (crm_25)
+
+- **Una persona, varios loops, un solo caso.** Si alguien cumple tres loops del mismo producto, se le llama una vez. El caso
+  se trabaja bajo el loop de **prioridad más alta** (la nota más baja: 1 va primero) y recuerda los demás (`crm_caso_loops`).
+  Si sale de ese loop pero sigue en otro, el caso continúa bajo el siguiente; se cierra cuando ya no está en ninguno.
+- **Dentro del loop** se ordena por monto (mayor primero, por omisión), por un campo numérico, o «por tipo» en el orden
+  que indique el administrador (ej. tarjeta de crédito antes que débito; dentro de cada tipo, mayor monto primero).
+  Se configura en Señales → Reglas → Filtro, junto con el color del loop.
+- **Una sola bandeja.** «Tomar siguiente» y la lista del ejecutivo barren primero el loop 1, luego el 2, luego el 3,
+  sin importar la campaña. La bandeja muestra cada loop con su color y su nota, y permite ver uno solo.
+- **Resultados.** Cada caso cuenta en el loop bajo el que se trabaja; el tablero de Loops indica cuántas personas más
+  cumplen un loop pero se atienden en otro de mayor prioridad.
+- Prueba: `scripts/prueba-prioridad-local.sql`.

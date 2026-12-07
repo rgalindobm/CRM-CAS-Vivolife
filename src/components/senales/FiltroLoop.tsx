@@ -6,8 +6,9 @@ import { useState } from "react";
 import { Aviso, Boton, Campo, Cargando, Entrada, Modal, Selector, useAvisar } from "@/components/ui";
 import { useDatos } from "@/lib/datos";
 import { num, q } from "@/lib/formato";
+import { CLAVES_COLOR, COLORES_LOOP } from "@/lib/loops";
 import { mensajeError, supabase } from "@/lib/supabase/client";
-import type { CampoBaseProducto, CondicionFiltro, OperadorFiltro, Regla, TipoCampo } from "@/lib/tipos";
+import type { CampoBaseProducto, ColorLoop, CondicionFiltro, OperadorFiltro, OrdenLoop, Regla, TipoCampo } from "@/lib/tipos";
 
 const OPERADORES: Record<TipoCampo, { op: OperadorFiltro; etiqueta: string; valor: "ninguno" | "texto" | "numero" | "fecha" | "lista" }[]> = {
   texto: [
@@ -50,6 +51,11 @@ export function FiltroLoop({ regla, onCerrar, onGuardado }: { regla: Regla; onCe
   })));
   const [siguiente, setSiguiente] = useState((regla.filtro ?? []).length);
   const [campoMonto, setCampoMonto] = useState(regla.campo_monto ?? "");
+  // Orden dentro del loop y color con que se ve en la bandeja.
+  const [ordenModo, setOrdenModo] = useState<OrdenLoop>(regla.orden_modo ?? "monto");
+  const [ordenCampo, setOrdenCampo] = useState(regla.orden_campo ?? "");
+  const [ordenValores, setOrdenValores] = useState<string[]>(regla.orden_valores ?? []);
+  const [color, setColor] = useState<ColorLoop | "">(regla.color ?? "");
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<"contar" | "guardar" | null>(null);
   const [cuenta, setCuenta] = useState<{ personas: number; con_telefono: number; valor: number } | null>(null);
@@ -89,8 +95,25 @@ export function FiltroLoop({ regla, onCerrar, onGuardado }: { regla: Regla; onCe
       }
       salida.push({ campo: f.campo, op: f.op, ...(def.valor === "lista" ? { valor: f.lista } : def.valor === "ninguno" ? {} : { valor: f.valor.trim() }) });
     }
+    if (ordenModo !== "monto" && !ordenCampo) {
+      setError("Elija el campo por el que se ordena a las personas dentro del loop.");
+      return null;
+    }
+    if (ordenModo === "valores" && ordenValores.length === 0) {
+      setError("Indique el orden de los valores: el primero de la lista se atiende antes.");
+      return null;
+    }
     setError(null);
     return salida;
+  }
+
+  /** Al elegir el campo de «por tipo», la lista arranca con los valores que trae la base. */
+  function elegirCampoOrden(clave: string, modo: OrdenLoop) {
+    setOrdenCampo(clave);
+    setOrdenValores(modo === "valores" ? (campos?.find((c) => c.clave === clave)?.valores ?? []) : []);
+  }
+  function subir(i: number) {
+    setOrdenValores((p) => p.map((v, j) => (j === i - 1 ? p[i] : j === i ? p[i - 1] : v)));
   }
 
   async function contar() {
@@ -114,6 +137,14 @@ export function FiltroLoop({ regla, onCerrar, onGuardado }: { regla: Regla; onCe
       setOcupado(null);
       return setError(mensajeError(g.error));
     }
+    const o = await sb.rpc("crm_guardar_orden_loop", {
+      p_regla: regla.id, p_modo: ordenModo, p_campo: ordenModo === "monto" ? null : ordenCampo,
+      p_valores: ordenModo === "valores" ? ordenValores : null, p_color: color || null,
+    });
+    if (o.error) {
+      setOcupado(null);
+      return setError(mensajeError(o.error));
+    }
     if (aplicar) {
       const r = await sb.rpc("crm_loops_recalcular", { p_regla: regla.id, p_producto: null });
       setOcupado(null);
@@ -130,7 +161,7 @@ export function FiltroLoop({ regla, onCerrar, onGuardado }: { regla: Regla; onCe
 
   return (
     <Modal
-      abierto titulo={`Quién entra al loop · ${regla.nombre}`} onCerrar={onCerrar} ancho="max-w-3xl"
+      abierto titulo={`Quién entra y en qué orden · ${regla.nombre}`} onCerrar={onCerrar} ancho="max-w-3xl"
       pie={
         <>
           <Boton variante="secundario" disabled={ocupado !== null} onClick={onCerrar}>Cancelar</Boton>
@@ -212,6 +243,63 @@ export function FiltroLoop({ regla, onCerrar, onGuardado }: { regla: Regla; onCe
               {campos.filter((c) => c.tipo === "numero").map((c) => <option key={c.clave} value={c.clave}>{c.etiqueta}</option>)}
             </Selector>
           </Campo>
+
+          <fieldset className="space-y-3 rounded-lg bg-slate-50 p-3 ring-1 ring-inset ring-slate-200">
+            <legend className="px-1 text-sm font-bold text-slate-900">A quién se llama primero dentro del loop</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Selector aria-label="Forma de ordenar" value={ordenModo} onChange={(e) => { const m = e.target.value as OrdenLoop; setOrdenModo(m); elegirCampoOrden("", m); }}>
+                <option value="monto">Mayor monto primero</option>
+                <option value="valores">Por tipo, en el orden que yo indique</option>
+                <option value="mayor">Mayor valor de un campo primero</option>
+                <option value="menor">Menor valor de un campo primero</option>
+              </Selector>
+              {ordenModo !== "monto" && (
+                <Selector aria-label="Campo para ordenar" value={ordenCampo} onChange={(e) => elegirCampoOrden(e.target.value, ordenModo)}>
+                  <option value="">Campo…</option>
+                  {campos.filter((c) => (ordenModo === "valores" ? c.tipo === "texto" || c.tipo === "booleano" : c.tipo === "numero"))
+                    .map((c) => <option key={c.clave} value={c.clave}>{c.etiqueta}</option>)}
+                </Selector>
+              )}
+            </div>
+            {ordenModo === "monto" && (
+              <p className="text-xs text-slate-600">Usa el campo con el valor de la persona elegido arriba. Sin ese campo, se atiende por orden de llegada.</p>
+            )}
+            {ordenModo === "valores" && ordenCampo && (
+              ordenValores.length === 0 ? (
+                <Entrada
+                  aria-label="Valores en orden, separados por coma" placeholder="Ej. Crédito, Débito"
+                  onBlur={(e) => setOrdenValores(e.target.value.split(",").map((v) => v.trim()).filter(Boolean))}
+                />
+              ) : (
+                <ol className="space-y-1.5">
+                  {ordenValores.map((v, i) => (
+                    <li key={v} className="flex items-center gap-2 rounded-lg bg-white px-3 py-1.5 text-sm ring-1 ring-inset ring-slate-200">
+                      <span className="tabular w-6 font-black text-blue-700">{i + 1}.</span>
+                      <span className="min-w-0 flex-1 break-words">{v}</span>
+                      {i > 0 && <Boton variante="fantasma" tamano="sm" onClick={() => subir(i)}>Subir</Boton>}
+                      <Boton variante="fantasma" tamano="sm" className="text-red-700" onClick={() => setOrdenValores((p) => p.filter((x) => x !== v))}>Quitar</Boton>
+                    </li>
+                  ))}
+                  <li className="text-xs text-slate-600">Dentro de cada tipo se llama primero al de mayor monto. Los tipos que no estén en la lista van al final.</li>
+                </ol>
+              )
+            )}
+            <div>
+              <p className="mb-1.5 text-sm font-medium text-slate-800">Color en la bandeja</p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" aria-pressed={color === ""} onClick={() => setColor("")}
+                  className={`min-h-11 rounded-full px-4 text-xs font-bold ring-1 ring-inset lg:pointer-fine:min-h-9 ${color === "" ? "bg-blue-50 text-blue-700 ring-2 ring-blue-600" : "bg-white text-slate-700 ring-slate-300"}`}>
+                  Automático
+                </button>
+                {CLAVES_COLOR.map((c) => (
+                  <button key={c} type="button" aria-pressed={color === c} onClick={() => setColor(c)}
+                    className={`inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-4 text-xs font-bold text-slate-800 ring-inset lg:pointer-fine:min-h-9 ${color === c ? "ring-2 ring-blue-600" : "ring-1 ring-slate-300"}`}>
+                    <span className={`h-3.5 w-3.5 rounded-full ${COLORES_LOOP[c].punto}`} />{COLORES_LOOP[c].etiqueta}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </fieldset>
           {filas.some((f) => f.campo && (regla.filtro ?? []).length >= 0 && !campo(f.campo)) && (
             <Aviso tipo="alerta">Una de las condiciones usa un campo que ya no está en la base. Cámbiela o quítela.</Aviso>
           )}

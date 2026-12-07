@@ -5,11 +5,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Insignia, cx } from "@/components/ui";
-import { ESTADOS_CASO, telefono } from "@/lib/formato";
+import { ESTADOS_CASO, q, telefono } from "@/lib/formato";
 import type { Caso } from "@/lib/tipos";
+import { colorDeLoop } from "@/lib/loops";
 import { EnlaceBoton } from "./EnlaceBoton";
+import { LoopsDeCaso } from "./EtiquetaLoop";
 
-export function TarjetaCaso({ caso, detalle, mostrarAsesor, seleccion, resaltar, textoBoton = "Gestionar" }: {
+export function TarjetaCaso({ caso, detalle, mostrarAsesor, seleccion, resaltar, lugares, textoBoton = "Gestionar" }: {
   caso: Caso;
   /** Línea extra bajo los datos (próximo contacto, compromiso…). */
   detalle?: ReactNode;
@@ -17,6 +19,8 @@ export function TarjetaCaso({ caso, detalle, mostrarAsesor, seleccion, resaltar,
   /** Si se pasa, la tarjeta lleva una casilla para selección múltiple. */
   seleccion?: { marcado: boolean; onCambio: () => void };
   resaltar?: boolean;
+  /** Lugar de cada loop en el barrido; si se pasa, la tarjeta muestra el loop y su prioridad. */
+  lugares?: Map<string, number>;
   textoBoton?: string;
 }) {
   const href = `/contactos/${caso.id}`;
@@ -25,9 +29,11 @@ export function TarjetaCaso({ caso, detalle, mostrarAsesor, seleccion, resaltar,
     <li
       className={cx(
         "relative rounded-xl p-4 shadow-sm ring-1 ring-inset focus-within:ring-2 focus-within:ring-blue-500",
+        lugares && cx("border-l-8", colorDeLoop(caso.loops?.[0]).borde),
         seleccion?.marcado ? "bg-blue-50 ring-blue-300" : resaltar ? "bg-amber-50 ring-amber-200" : "bg-white ring-slate-200",
       )}
     >
+      {lugares && <div className="mb-2"><LoopsDeCaso loops={caso.loops} lugares={lugares} /></div>}
       <div className="flex items-start gap-3">
         {seleccion && (
           <label className="relative z-10 -m-2.5 flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center p-2.5">
@@ -72,6 +78,7 @@ export function TarjetaCaso({ caso, detalle, mostrarAsesor, seleccion, resaltar,
           <dd className="font-medium text-slate-800">{caso.campana}</dd>
           <dt className="sr-only">Intentos</dt>
           <dd className="tabular">· Intentos {caso.intentos}/{caso.max_intentos}</dd>
+          {lugares && caso.monto_pendiente !== null && <dd className="tabular font-bold text-slate-800">· {q(caso.monto_pendiente)}</dd>}
         </div>
         {caso.ultimo_resultado && (
           <div><dt className="inline">Último resultado: </dt><dd className="inline">{caso.ultimo_resultado}</dd></div>

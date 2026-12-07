@@ -158,6 +158,10 @@ export interface Caso {
   asesor_es_canal: boolean;
   /** Loop (regla de señal) del que salió el caso. */
   regla_id: string | null;
+  /** Lugar dentro del loop: menor se atiende antes. */
+  orden_loop: number | null;
+  /** Todos los loops en que está la persona, del más al menos prioritario. */
+  loops: LoopCaso[] | null;
   /** Un canal ya habló con la persona y la calificó como exitosa. */
   calificado_en: string | null;
   calificado_resumen: string | null;
@@ -467,6 +471,31 @@ export interface Fuente {
 
 export type AsignacionRegla = "cola" | "reparto" | "canal";
 /** abrir: crea el caso. cerrar: la señal avisa que ya se resolvió (ej. «ya pagó») y cierra el caso abierto. */
+export type OrdenLoop = "monto" | "mayor" | "menor" | "valores";
+export type ColorLoop = "azul" | "celeste" | "verde" | "ambar" | "violeta" | "gris";
+
+/** Loop en el que está la persona de un caso. El primero de la lista es el principal. */
+export interface LoopCaso {
+  id: string;
+  nombre: string;
+  color: ColorLoop | null;
+  prioridad: number;
+  familia: FamiliaLoop;
+}
+
+/** Lo que el usuario tiene pendiente (y lo que puede tomar) de un loop. */
+export interface LoopBandeja {
+  regla_id: string | null;
+  nombre: string;
+  color: ColorLoop | null;
+  prioridad: number;
+  familia: FamiliaLoop | null;
+  descripcion: string | null;
+  mios: number;
+  disponibles: number;
+  valor: number;
+}
+
 export type AccionRegla = "abrir" | "cerrar";
 
 /** «Señal X del producto → caso en la campaña Z». */
@@ -495,6 +524,11 @@ export interface Regla {
   filtro: CondicionFiltro[] | null;
   /** Campo de la base que dice cuánto factura la persona. */
   campo_monto: string | null;
+  /** Orden dentro del loop: por monto, por un campo numérico o por el orden de los valores de un campo. */
+  orden_modo: OrdenLoop;
+  orden_campo: string | null;
+  orden_valores: string[] | null;
+  color: ColorLoop | null;
   recalculado_en: string | null;
   recalculo_resumen: { personas?: number; salieron?: number; resumen?: Record<string, number>; error?: string } | null;
   busqueda_en: string | null;
@@ -634,6 +668,12 @@ export interface LoopTablero {
   con_canal: number;
   /** Casos que el canal calificó y pasó a personas. */
   calificados: number;
+  color: ColorLoop | null;
+  orden_modo: OrdenLoop;
+  orden_campo: string | null;
+  orden_valores: string[] | null;
+  /** Personas que cumplen este loop pero se trabajan bajo otro de mayor prioridad. */
+  en_otro_loop: number;
 }
 
 // ---------------------------------------------------------------- base flexible por producto
