@@ -71,14 +71,15 @@ set role authenticated;
 select pg_temp.exigir((select jsonb_agg(jsonb_build_array(nombre, prioridad, disponibles) order by prioridad)
      = '[["P Mora 60",1,2],["P Tarjeta por vencer",2,3],["P Mora 30",3,1]]'::jsonb from public.crm_mi_bandeja_loops()),
   'el ejecutivo ve su bandeja agrupada por loop, en orden de prioridad');
-select pg_temp.exigir((select jsonb_array_length(loops) = 3 and loops -> 0 ->> 'nombre' = 'P Mora 60' and loops -> 1 ->> 'color' = 'celeste'
-   from public.crm_v_casos where nombre = 'Ana A'), 'la ficha del caso trae sus loops con color');
+select pg_temp.exigir((select count(*) = 0 from public.crm_v_casos), 'el ejecutivo no ve casos de la cola que aún no ha tomado');
 select pg_temp.siguiente() as s1 \gset
 select pg_temp.siguiente() as s2 \gset
 select pg_temp.siguiente() as s3 \gset
 select pg_temp.siguiente() as s4 \gset
 select pg_temp.siguiente() as s5 \gset
 select pg_temp.siguiente() as s6 \gset
+select pg_temp.exigir((select jsonb_array_length(loops) = 3 and loops -> 0 ->> 'nombre' = 'P Mora 60' and loops -> 1 ->> 'color' = 'celeste'
+   from public.crm_v_casos where nombre = 'Ana A'), 'la ficha del caso trae sus loops con color');
 select pg_temp.exigir(:'s1' = 'Beto B' and :'s2' = 'Ana A', 'primero se barre el loop de prioridad 1, del mayor al menor monto');
 select pg_temp.exigir(:'s3' = 'Fer F' and :'s4' = 'Dani D' and :'s5' = 'Caro C',
   'luego el de prioridad 2: crédito antes que débito y, dentro de cada uno, mayor monto primero');
@@ -137,4 +138,8 @@ select pg_temp.exigir((select prioridad = 1 from public.crm_reglas where id = :'
   and (select cc.regla_id = :'mora60' and cc.prioridad = 2 from public.crm_campana_contactos cc
        join public.crm_contactos k on k.id = cc.contacto_id where k.nombre = 'Beto B'),
   'al reordenar la lista, los loops toman la nota 1, 2, 3 y los casos abiertos los siguen');
+select pg_temp.exigir((select count(*) = 0 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and c.relkind = 'v' and c.relname like 'crm\_%'
+     and not coalesce(c.reloptions @> array['security_invoker=true'], false)),
+  'todas las vistas del CRM respetan RLS de quien consulta (security_invoker)');
 \echo TODO BIEN

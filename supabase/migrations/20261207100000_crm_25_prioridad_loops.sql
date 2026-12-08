@@ -291,7 +291,8 @@ begin
   v_nuevo := regexp_replace(v_def, 'AS calificado_por\s+FROM',
     'AS calificado_por, cc.orden_loop, crm_privado.loops_de_caso(cc.id) AS loops FROM');
   if v_nuevo = v_def then raise exception 'crm_25: no se pudo ampliar crm_v_casos'; end if;
-  execute 'create or replace view public.crm_v_casos as ' || v_nuevo;
+  -- OJO: `create or replace view` sin WITH borra las opciones; sin security_invoker la vista se salta RLS.
+  execute 'create or replace view public.crm_v_casos with (security_invoker = true) as ' || v_nuevo;
 end $$;
 
 -- ---------------------------------------------------------------- mi bandeja, por loop
