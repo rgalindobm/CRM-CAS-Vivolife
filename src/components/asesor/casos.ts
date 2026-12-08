@@ -1,6 +1,6 @@
 "use client";
 
-// Búsqueda paginada de casos (contactos dentro de una campaña) compartida por las listas de contactos.
+// Búsqueda paginada de casos (contactos dentro de un loop) compartida por las listas de contactos.
 import { useState } from "react";
 import type { MouseEvent } from "react";
 import { supabase } from "@/lib/supabase/client";
@@ -12,7 +12,7 @@ export const SIN_ASIGNAR = "sin_asignar";
 export const PENDIENTES = "pendientes";
 
 export interface FiltroCasos {
-  /** Id de campaña, o "" para todas. */
+  /** Id de loop, o "" para todas. */
   campana: string;
   /** Estado del caso, PENDIENTES (los que siguen en cola) o "" para todos. */
   estado: string;

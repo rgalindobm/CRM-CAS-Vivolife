@@ -44,7 +44,7 @@ function Formulario({ caso, onEscalado }: { caso: Caso; onEscalado: () => void }
   const { datos: destinos, error: errorCarga } = useDatos(async () => {
     const { data, error } = await supabase().from("crm_destinos").select("*").eq("activo", true).order("nombre");
     if (error) throw error;
-    // No tiene sentido escalar a la misma campaña donde ya está el caso.
+    // No tiene sentido escalar a la mismo loop donde ya está el caso.
     return (data as Destino[]).filter((d) => d.campana_id !== caso.campana_id);
   }, [caso.campana_id]);
 

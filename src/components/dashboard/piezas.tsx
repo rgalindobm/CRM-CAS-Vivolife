@@ -1,6 +1,6 @@
 "use client";
 
-// Piezas compartidas por el dashboard de campaña y el reporte diario.
+// Piezas compartidas por el dashboard de loop y el reporte diario.
 import type { ReactNode } from "react";
 import { Indicador, Tabla, Tarjeta, Td, Th, cx } from "@/components/ui";
 import { num, pct, q } from "@/lib/formato";
@@ -191,7 +191,7 @@ export function BloqueTarjetas({ tarjetas }: { tarjetas: NonNullable<Dashboard["
   return (
     <Tarjeta titulo="Tarjetas y cobros">
       <div className="grid grid-cols-2 gap-3">
-        <Indicador etiqueta="Tarjetas actualizadas" valor={num(t.tarjetas_actualizadas)} tono="verde" detalle="Total de la campaña" />
+        <Indicador etiqueta="Tarjetas actualizadas" valor={num(t.tarjetas_actualizadas)} tono="verde" detalle="Total del loop" />
         <Indicador etiqueta="Cobros recuperados" valor={q(t.cobros_recuperados)} tono="verde" />
       </div>
       <div className="mt-4">
@@ -212,7 +212,7 @@ export function BloqueTarjetas({ tarjetas }: { tarjetas: NonNullable<Dashboard["
   );
 }
 
-/** Bloques propios de la campaña: solo aparecen los que aplican. */
+/** Bloques propios del loop: solo aparecen los que aplican. */
 export function BloquesCampana({ d }: { d: Dashboard }) {
   if (!d.cupones && !d.mora && !d.tarjetas) return null;
   return (

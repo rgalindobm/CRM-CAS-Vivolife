@@ -1,6 +1,6 @@
 "use client";
 
-// Ficha del contacto dentro de una campaña (el "caso") y registro de la llamada.
+// Ficha del contacto dentro de un loop (el "caso") y registro de la llamada.
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
@@ -26,11 +26,11 @@ import type { Campana, Caso, Categoria, Cupon, EstadoCupon, Gestion, Motivo, Ref
 interface DatosFicha {
   caso: Caso;
   campana: Campana | null;
-  /** Resultados activos disponibles en la campaña, en orden. */
+  /** Resultados activos disponibles en el loop, en orden. */
   resultados: ResultadoLlamada[];
   /** Motivos activos, en orden. */
   motivos: Motivo[];
-  /** Otros casos del mismo contacto (otras campañas). */
+  /** Otros casos del mismo contacto (otros loops). */
   otros: Caso[];
   cupon: Cupon | null;
   refuerzos: Refuerzo[];
@@ -149,7 +149,7 @@ function Ficha({ id }: { id: string }) {
   const codigo = cupon?.codigo ?? codigoCupon;
   const usaCupones = !!campana?.usa_cupones;
   const puedeAsignarCupon = caso.estado === "recuperado" && bloqueo.fase !== "ajeno";
-  // Última gestión de este contacto en ESTA campaña (las gestiones vienen de la más reciente a la más antigua).
+  // Última gestión de este contacto en ESTA loop (las gestiones vienen de la más reciente a la más antigua).
   const ultimaGestion = datos.gestiones.find((g) => g.campana_contacto_id === caso.id) ?? null;
 
   function alGuardar(categoria: Categoria) {
@@ -259,12 +259,12 @@ function Ficha({ id }: { id: string }) {
       {caso.asesor_es_canal && activo && (
         <Aviso tipo="info" className="mb-4">
           Este caso lo está atendiendo el canal <strong>{caso.asesor}</strong>. Si lo va a atender una persona, reasígnelo
-          desde la campaña.
+          desde el loop.
         </Aviso>
       )}
       {caso.campana_estado !== "activa" && (
         <Aviso tipo="alerta" className="mb-4">
-          La campaña está en estado «{ESTADOS_CAMPANA[caso.campana_estado].etiqueta}»: este contacto no aparece en las colas.
+          El loop está en estado «{ESTADOS_CAMPANA[caso.campana_estado].etiqueta}»: este contacto no aparece en las colas.
         </Aviso>
       )}
 
@@ -380,7 +380,7 @@ function Ficha({ id }: { id: string }) {
           </div>
         </div>
 
-        {/* Izquierda, abajo: cupón, refuerzos, guion (colapsable), otras campañas e historial */}
+        {/* Izquierda, abajo: cupón, refuerzos, guion (colapsable), otros loops e historial */}
         <div className="order-4 min-w-0 space-y-5 lg:order-none lg:col-start-1 lg:row-start-3">
           {usaCupones && (
             <CuponCaso
@@ -392,7 +392,7 @@ function Ficha({ id }: { id: string }) {
           {campana?.usa_refuerzo_whatsapp && (
             <Tarjeta titulo="Refuerzos de WhatsApp">
               {refuerzos.length === 0 ? (
-                <p className="text-sm text-slate-600">Vivolife todavía no le ha enviado WhatsApp en esta campaña.</p>
+                <p className="text-sm text-slate-600">Vivolife todavía no le ha enviado WhatsApp en este loop.</p>
               ) : (
                 <ul className="space-y-1.5 text-sm text-slate-800">
                   {refuerzos.map((r) => (
@@ -409,7 +409,7 @@ function Ficha({ id }: { id: string }) {
           {campana?.guion && <GuionColapsable campanaId={caso.campana_id} guion={campana.guion} />}
 
           {otros.length > 0 && (
-            <Tarjeta titulo="Otras campañas de este contacto">
+            <Tarjeta titulo="Otras loops de este contacto">
               <ul className="divide-y divide-slate-100">
                 {otros.map((o) => (
                   <li key={o.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 first:pt-0 last:pb-0">
@@ -458,7 +458,7 @@ function Ficha({ id }: { id: string }) {
         }
       >
         <p className="text-sm text-slate-800">
-          <strong>{caso.nombre}</strong> volverá a las colas de todas sus campañas y los ejecutivos podrán llamarlo otra vez.
+          <strong>{caso.nombre}</strong> volverá a las colas de todas sus loops y los ejecutivos podrán llamarlo otra vez.
           Hágalo solo si el cliente lo pidió.
         </p>
       </Modal>

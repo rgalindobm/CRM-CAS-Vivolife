@@ -1,6 +1,6 @@
 "use client";
 
-// Pestaña Contactos de una campaña: lista paginada en el servidor con búsqueda, filtros y asignación (gestor).
+// Pestaña Contactos de un loop: lista paginada en el servidor con búsqueda, filtros y asignación (gestor).
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -25,9 +25,9 @@ export function ContactosCampana({ campanaId, usuarios, equipo = [], alCambiar }
   campanaId: string;
   /** Todos los usuarios del CRM (activos e inactivos). */
   usuarios: Usuario[];
-  /** Ids del equipo de la campaña: quien no es administrador solo puede asignar a ellos. */
+  /** Ids del equipo del loop: quien no es administrador solo puede asignar a ellos. */
   equipo?: string[];
-  /** Se llama después de asignar, para refrescar el equipo de la campaña. */
+  /** Se llama después de asignar, para refrescar el equipo del loop. */
   alCambiar: () => void;
 }) {
   const { esGestor, esAdmin } = usePerfil();
@@ -56,7 +56,7 @@ export function ContactosCampana({ campanaId, usuarios, equipo = [], alCambiar }
   const filas = datos?.filas ?? [];
   const total = datos?.total ?? 0;
   // El administrador puede asignar a cualquier usuario activo (y así lo agrega al equipo);
-  // el supervisor, solo a quienes ya están en el equipo de la campaña.
+  // el supervisor, solo a quienes ya están en el equipo del loop.
   const enEquipo = new Set(equipo);
   const activos = usuarios.filter((u) => u.activo && (esAdmin || enEquipo.has(u.id)));
   const asesores = activos.filter((u) => u.rol === "asesor");
@@ -206,10 +206,10 @@ export function ContactosCampana({ campanaId, usuarios, equipo = [], alCambiar }
       {!datos && cargando && <Cargando texto="Cargando contactos…" />}
 
       {datos && total === 0 && !cargando && (
-        <Vacio titulo={hayFiltros ? "Ningún contacto coincide con la búsqueda" : "Esta campaña aún no tiene contactos"}>
+        <Vacio titulo={hayFiltros ? "Ningún contacto coincide con la búsqueda" : "Este loop aún no tiene contactos"}>
           {hayFiltros
             ? "Pruebe con otro texto o quite los filtros."
-            : esGestor ? "Suba la base con el botón «Cargar base»." : "Todavía no le han asignado contactos en esta campaña."}
+            : esGestor ? "Suba la base con el botón «Cargar base»." : "Todavía no le han asignado contactos en este loop."}
         </Vacio>
       )}
 

@@ -1,6 +1,6 @@
 "use client";
 
-// Franja bajo el nombre: la última gestión de este contacto en esta campaña (o aviso de primera llamada).
+// Franja bajo el nombre: la última gestión de este contacto en este loop (o aviso de primera llamada).
 import { Insignia } from "@/components/ui";
 import { CATEGORIAS, fechaHora } from "@/lib/formato";
 import type { Gestion } from "@/lib/tipos";

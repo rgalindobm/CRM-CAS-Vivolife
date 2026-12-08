@@ -1,6 +1,6 @@
 "use client";
 
-// Opciones de un <select> de campañas con "Mis campañas" primero.
+// Opciones de un <select> de loops con "Mis loops" primero.
 
 interface CampanaOpcion {
   id: string;
@@ -8,8 +8,8 @@ interface CampanaOpcion {
 }
 
 /**
- * <option> de campañas: primero las del usuario. Si hay de los dos grupos, se separan con
- * «Mis campañas» y «Otras campañas»; si no, la lista va sin títulos.
+ * <option> de loops: primero las del usuario. Si hay de los dos grupos, se separan con
+ * «Mis loops» y «Otras loops»; si no, la lista va sin títulos.
  */
 export function OpcionesCampana<T extends CampanaOpcion>({ campanas, mias, etiqueta }: {
   campanas: T[];
@@ -24,8 +24,8 @@ export function OpcionesCampana<T extends CampanaOpcion>({ campanas, mias, etiqu
   if (propias.length === 0 || otras.length === 0) return <>{opciones([...propias, ...otras])}</>;
   return (
     <>
-      <optgroup label="Mis campañas">{opciones(propias)}</optgroup>
-      <optgroup label="Otras campañas">{opciones(otras)}</optgroup>
+      <optgroup label="Mis loops">{opciones(propias)}</optgroup>
+      <optgroup label="Otras loops">{opciones(otras)}</optgroup>
     </>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-// Carga de una base Excel/CSV a una campaña: archivo → columnas → revisión → carga por lotes → resumen.
+// Carga de una base Excel/CSV a un loop: archivo → columnas → revisión → carga por lotes → resumen.
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent, ReactNode } from "react";
@@ -82,7 +82,7 @@ interface Envio {
   duplicadosPrevios: number;
   /** Lotes ya guardados en el servidor. */
   hechos: number;
-  /** ID de los contactos que están en otra campaña que quien carga no administra (acumulados de cada lote). */
+  /** ID de los contactos que están en otro loop que quien carga no administra (acumulados de cada lote). */
   bloqueadosIds: string[];
 }
 
@@ -129,15 +129,15 @@ export function AsistenteCarga({ campanaId }: { campanaId: string }) {
   const { esAdmin } = usePerfil();
 
   if (error) return <><Encabezado titulo="Cargar base" /><Aviso tipo="error">{error}</Aviso></>;
-  if (cargando) return <Cargando texto="Cargando campaña…" />;
+  if (cargando) return <Cargando texto="Cargando loop…" />;
   if (!datos) {
     return (
       <>
         <Encabezado titulo="Cargar base" />
-        <Vacio titulo="Campaña no encontrada">
+        <Vacio titulo="Loop no encontrada">
           {esAdmin
-            ? "Revise el enlace. Si la campaña fue archivada, encienda «Mostrar archivados» y restáurela antes de cargar."
-            : "Revise el enlace o vuelva a la lista de campañas."}
+            ? "Revise el enlace. Si el loop fue archivado, encienda «Mostrar archivados» y restáurelo antes de cargar."
+            : "Revise el enlace o vuelva a la lista de loops."}
         </Vacio>
       </>
     );
@@ -147,20 +147,20 @@ export function AsistenteCarga({ campanaId }: { campanaId: string }) {
   return <Asistente key={campana.id} campana={campana} />;
 }
 
-/** El servidor rechaza cargas en campañas archivadas: se avisa antes de pedir el archivo. */
+/** El servidor rechaza cargas en loops archivados: se avisa antes de pedir el archivo. */
 function CampanaArchivada({ campana }: { campana: CampanaArchivable }) {
   const router = useRouter();
   const { esAdmin } = usePerfil();
   return (
     <>
-      <Encabezado titulo="Cargar base" descripcion={<>Campaña: <strong>{campana.nombre}</strong></>}>
-        <Boton variante="secundario" onClick={() => router.push(`/campanas/${campana.id}`)}>Volver a la campaña</Boton>
+      <Encabezado titulo="Cargar base" descripcion={<>Loop: <strong>{campana.nombre}</strong></>}>
+        <Boton variante="secundario" onClick={() => router.push(`/campanas/${campana.id}`)}>Volver al loop</Boton>
       </Encabezado>
       <Aviso tipo="alerta">
-        <p className="font-semibold">Esta campaña está archivada; restáurela antes de cargar una base.</p>
+        <p className="font-semibold">Este loop está archivado; restáurelo antes de cargar una base.</p>
         <p className="mt-1">
           {esAdmin
-            ? "Abra la campaña y use «Restaurar campaña». Después podrá cargar la base."
+            ? "Abra el loop y use «Restaurar loop». Después podrá cargar la base."
             : "Pida a un administrador que la restaure."}
         </p>
       </Aviso>
@@ -422,9 +422,9 @@ function Asistente({ campana }: { campana: CampanaArchivable }) {
   }
 
   const encabezado = (
-    <Encabezado titulo="Cargar base" descripcion={<>Campaña: <strong>{campana.nombre}</strong></>}>
+    <Encabezado titulo="Cargar base" descripcion={<>Loop: <strong>{campana.nombre}</strong></>}>
       <Boton variante="secundario" disabled={fase === "cargando"} onClick={() => router.push(`/campanas/${campana.id}`)}>
-        Volver a la campaña
+        Volver al loop
       </Boton>
     </Encabezado>
   );
@@ -441,15 +441,15 @@ function Asistente({ campana }: { campana: CampanaArchivable }) {
           {entraron > 0 ? (
             <Aviso tipo="exito">
               Se procesaron {num(resumen.filas)} filas de <strong>{archivo?.name}</strong>: {num(entraron)}{" "}
-              {entraron === 1 ? "contacto entró o se actualizó" : "contactos entraron o se actualizaron"} en la campaña.
+              {entraron === 1 ? "contacto entró o se actualizó" : "contactos entraron o se actualizaron"} en el loop.
               El historial de llamadas no se modificó.
             </Aviso>
           ) : (
             <Aviso tipo="alerta">
-              <p className="font-semibold">Ninguna fila de {archivo?.name ?? "el archivo"} entró a la campaña.</p>
+              <p className="font-semibold">Ninguna fila de {archivo?.name ?? "el archivo"} entró al loop.</p>
               <p className="mt-1">
                 {bloqueados > 0
-                  ? `Los contactos que ya están en una campaña que usted no administra no se corrigen en el archivo: pida a un administrador que los cargue.${(resumen.invalidos ?? 0) > 0 ? " Las filas con error sí debe corregirlas en el archivo." : ""}`
+                  ? `Los contactos que ya están en un loop que usted no administra no se corrigen en el archivo: pida a un administrador que los cargue.${(resumen.invalidos ?? 0) > 0 ? " Las filas con error sí debe corregirlas en el archivo." : ""}`
                   : "Revise abajo por qué se dejaron fuera, corrija el archivo y vuelva a cargarlo."}
               </p>
             </Aviso>
@@ -459,7 +459,7 @@ function Asistente({ campana }: { campana: CampanaArchivable }) {
             <Aviso tipo="alerta" className="mt-3">
               <p className="font-semibold">
                 {num(bloqueados)} {bloqueados === 1 ? "contacto no se cargó porque ya está" : "contactos no se cargaron porque ya están"} en
-                otra campaña que usted no administra.
+                otro loop que usted no administra.
               </p>
               <p className="mt-1">Pida a un administrador que cargue estos contactos.</p>
               {bloqueadosIds.length > 0 && (
@@ -479,13 +479,13 @@ function Asistente({ campana }: { campana: CampanaArchivable }) {
 
           <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Indicador etiqueta="Filas del archivo" valor={num(resumen.filas)} detalle="Filas con datos debajo de los encabezados" />
-            <Indicador etiqueta="Nuevos" valor={num(resumen.nuevos)} detalle="Contactos que entran a la campaña" tono={resumen.nuevos > 0 ? "verde" : undefined} />
+            <Indicador etiqueta="Nuevos" valor={num(resumen.nuevos)} detalle="Contactos que entran al loop" tono={resumen.nuevos > 0 ? "verde" : undefined} />
             <Indicador etiqueta="Actualizados" valor={num(resumen.actualizados)} detalle="Ya estaban; se actualizaron sus datos" />
             <Indicador etiqueta="Reactivados" valor={num(resumen.reactivados)} detalle="Estaban resueltos y volvieron a venir pendientes" />
             <Indicador etiqueta="Duplicados" valor={num(resumen.duplicados)} detalle="Repetidos; no se cargaron dos veces" tono={resumen.duplicados > 0 ? "ambar" : undefined} />
             <Indicador etiqueta="Con error" valor={num(resumen.invalidos)} detalle="Sin nombre, o sin ID ni teléfono" tono={resumen.invalidos > 0 ? "rojo" : undefined} />
             <Indicador
-              etiqueta="Bloqueados" valor={num(bloqueados)} detalle="En otra campaña que usted no administra"
+              etiqueta="Bloqueados" valor={num(bloqueados)} detalle="En otro loop que usted no administra"
               tono={bloqueados > 0 ? "ambar" : undefined}
             />
             <Indicador
@@ -945,7 +945,7 @@ function Asistente({ campana }: { campana: CampanaArchivable }) {
             ) : (
               <p className="text-sm text-slate-800">
                 {previa.pendientes === 0
-                  ? "La campaña no tiene casos pendientes: ninguno se marcará como resuelto."
+                  ? "El loop no tiene casos pendientes: ninguno se marcará como resuelto."
                   : `Los ${num(previa.pendientes)} casos pendientes vienen en este archivo: ninguno se marcará como resuelto.`}
               </p>
             )}

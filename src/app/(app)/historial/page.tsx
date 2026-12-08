@@ -34,16 +34,16 @@ const TONO_ACCION: Record<string, Tono> = {
   desarchivar_usuario: "verde",
 };
 
-/** Una fila del historial; «Guardó campaña» se une a «Creó/Editó campaña» del mismo momento. */
+/** Una fila del historial; «Guardó loop» se une a «Creó/Editó loop» del mismo momento. */
 interface Grupo {
   principal: Auditoria;
-  /** «Guardó campaña» (equipo y resultados) que acompaña a la fila principal. */
+  /** «Guardó loop» (equipo y resultados) que acompaña a la fila principal. */
   extra: Auditoria | null;
 }
 
 const minuto = (f: string) => Math.floor(Date.parse(f) / 60000);
 
-/** ¿Son «Creó/Editó campaña» + «Guardó campaña» de la misma persona, campaña y minuto? */
+/** ¿Son «Creó/Editó loop» + «Guardó loop» de la misma persona, loop y minuto? */
 function seAgrupan(a: Auditoria, b: Auditoria): boolean {
   const acciones = new Set([a.accion, b.accion]);
   return (
@@ -95,7 +95,7 @@ function Historial() {
   const [entidad, setEntidad] = useState("");
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
-  // null = el usuario aún no eligió: si solo ve una campaña, queda preseleccionada.
+  // null = el usuario aún no eligió: si solo ve un loop, queda preseleccionada.
   const [campanaElegida, setCampana] = useState<string | null>(null);
   const [pagina, setPagina] = useState(1);
   const [abierta, setAbierta] = useState<number | null>(null);
@@ -127,7 +127,7 @@ function Historial() {
   const mias = idsDe(useMisCampanas().campanas);
   const campanas = miasPrimero(opcionesCampana.datos ?? [], mias);
   const campana = campanaElegida ?? unicaCampana(opcionesCampana.datos);
-  // El historial espera a saber cuántas campañas hay, para no consultar dos veces.
+  // El historial espera a saber cuántas loops hay, para no consultar dos veces.
   const campanasListas = opcionesCampana.datos !== undefined || opcionesCampana.error !== null;
 
   const { datos, cargando, error, recargar } = useDatos(async () => {
@@ -137,7 +137,7 @@ function Historial() {
       .select("id, fecha, usuario_id, usuario_email, accion, entidad, entidad_id, detalle", { count: "exact" });
     if (accion) consulta = consulta.eq("accion", accion);
     if (entidad) consulta = consulta.eq("entidad", entidad);
-    // Cambios de la campaña, sus cargas, repartos, exportaciones, cupones y refuerzos.
+    // Cambios del loop, sus cargas, repartos, exportaciones, cupones y refuerzos.
     if (campana) consulta = consulta.eq("entidad_id", campana);
     if (usuarioBuscado) consulta = consulta.ilike("usuario_email", patronContiene(usuarioBuscado));
     if (desde) consulta = consulta.gte("fecha", inicioDia(desde));
@@ -151,7 +151,7 @@ function Historial() {
     return { filas: data as Auditoria[], total: count ?? 0 };
   }, [accion, entidad, campana, usuarioBuscado, desde, hasta, pagina, campanasListas]);
 
-  // Nombres de personas, campañas, resultados y motivos, para no mostrar identificadores.
+  // Nombres de personas, loops, resultados y motivos, para no mostrar identificadores.
   // Si esta consulta falla, el historial se muestra igual (con los identificadores).
   const { datos: nombres } = useDatos(async () => {
     const tablas = ["crm_usuarios", "crm_campanas", "crm_resultados", "crm_motivos"];
@@ -203,7 +203,7 @@ function Historial() {
     <>
       <Encabezado
         titulo="Historial de cambios"
-        descripcion="Quién cambió qué y cuándo: usuarios, campañas, catálogos, cargas de base, asignaciones y exportaciones."
+        descripcion="Quién cambió qué y cuándo: usuarios, loops, catálogos, cargas de base, asignaciones y exportaciones."
       >
         <Boton variante="secundario" onClick={recargar} cargando={cargando && Boolean(datos)}>Actualizar</Boton>
       </Encabezado>
@@ -220,7 +220,7 @@ function Historial() {
               {Object.entries(ACCIONES).map(([clave, etiqueta]) => <option key={clave} value={clave}>{etiqueta}</option>)}
             </Selector>
           </Campo>
-          <Campo etiqueta="Campaña">
+          <Campo etiqueta="Loop">
             <Selector value={campana} onChange={(e) => filtrar(() => setCampana(e.target.value))}>
               <option value="">Todas</option>
               <OpcionesCampana
@@ -263,7 +263,7 @@ function Historial() {
       </Tarjeta>
 
       {error && <Aviso tipo="error" className="mb-3">{error}</Aviso>}
-      {opcionesCampana.error && <Aviso tipo="alerta" className="mb-3">No se pudo cargar la lista de campañas: {opcionesCampana.error}</Aviso>}
+      {opcionesCampana.error && <Aviso tipo="alerta" className="mb-3">No se pudo cargar la lista de loops: {opcionesCampana.error}</Aviso>}
       {!datos && (cargando || !campanasListas) && <Cargando />}
       {datos && datos.filas.length === 0 && !cargando && (
         <Vacio titulo={hayFiltros ? "No hay cambios con esos filtros" : "Todavía no hay cambios registrados"}>
@@ -396,7 +396,7 @@ function Historial() {
   );
 }
 
-// ---------------------------------------------------------------- fila agrupada (crear/editar + guardar campaña)
+// ---------------------------------------------------------------- fila agrupada (crear/editar + guardar loop)
 function ResumenGrupo({ principal, extra, nombres }: { principal: Auditoria; extra: Auditoria | null; nombres: Nombres }) {
   return (
     <>

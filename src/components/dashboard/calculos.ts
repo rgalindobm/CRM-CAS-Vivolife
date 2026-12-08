@@ -40,13 +40,13 @@ export function recuperacionesEfectivas(p: DashboardPeriodo): Recuperaciones {
 }
 
 export interface BaseVigente {
-  /** Contactos cargados en la campaña (incluye los que la base ya resolvió). */
+  /** Contactos cargados en el loop (incluye los que la base ya resolvió). */
   cargados: number;
   /** Casos que la base completa marcó como resueltos (ya no venían en el archivo). */
   resueltos: number;
   /** De los resueltos, los que ya tenían gestión (cuentan como recuperados). */
   resueltosConGestion: number;
-  /** Resueltos sin ninguna gestión: salieron de la campaña sin trabajo del equipo. */
+  /** Resueltos sin ninguna gestión: salieron del loop sin trabajo del equipo. */
   resueltosSinGestion: number;
   /** Base sobre la que se calculan los porcentajes: cargados − resueltos sin gestión. */
   vigente: number;

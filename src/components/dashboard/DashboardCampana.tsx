@@ -1,6 +1,6 @@
 "use client";
 
-// Dashboard de una campaña. Los datos vienen de crm_dashboard (al ejecutivo el servidor le devuelve solo lo suyo).
+// Dashboard de un loop. Los datos vienen de crm_dashboard (al ejecutivo el servidor le devuelve solo lo suyo).
 import { useState } from "react";
 import type { ReactNode } from "react";
 import {
@@ -44,7 +44,7 @@ function textoRango(desde: string, hasta: string): string {
   if (desde && hasta) return desde === hasta ? `el ${fecha(desde)}` : `del ${fecha(desde)} al ${fecha(hasta)}`;
   if (desde) return `desde el ${fecha(desde)}`;
   if (hasta) return `hasta el ${fecha(hasta)}`;
-  return "toda la campaña";
+  return "toda el loop";
 }
 
 function Seccion({ titulo, nota, children }: { titulo: string; nota?: string; children: ReactNode }) {
@@ -116,7 +116,7 @@ export function DashboardCampana({ campanaId }: { campanaId: string }) {
     }
   }
 
-  // Mientras llega otra campaña no se muestran los números de la anterior.
+  // Mientras llega otro loop no se muestran los números de la anterior.
   const d = datos && datos.campana.id === campanaId ? datos : undefined;
 
   const filtros = (
@@ -220,7 +220,7 @@ export function DashboardCampana({ campanaId }: { campanaId: string }) {
       <div className={cx("space-y-5 transition-opacity", cargando && "opacity-60")} aria-busy={cargando}>
         {base === 0 && (
           <Aviso tipo="alerta">
-            {esGestor ? "Esta campaña todavía no tiene contactos cargados." : "Todavía no tiene contactos asignados en esta campaña."}
+            {esGestor ? "Este loop todavía no tiene contactos cargados." : "Todavía no tiene contactos asignados en este loop."}
           </Aviso>
         )}
 
@@ -259,7 +259,7 @@ export function DashboardCampana({ campanaId }: { campanaId: string }) {
               {bv.resueltosSinGestion > 0 && (
                 <p className="mt-1 text-xs text-slate-600">
                   Los porcentajes se calculan sobre la <strong className="font-semibold">base vigente: {num(vigente)}</strong> ={" "}
-                  {num(base)} cargados − {num(bv.resueltosSinGestion)} resueltos sin gestión (salieron de la campaña sin que nadie los llamara).
+                  {num(base)} cargados − {num(bv.resueltosSinGestion)} resueltos sin gestión (salieron del loop sin que nadie los llamara).
                 </p>
               )}
             </div>
@@ -308,7 +308,7 @@ export function DashboardCampana({ campanaId }: { campanaId: string }) {
 
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           <Tarjeta titulo="Avance contra meta">
-            {!hayMetas && <p className="text-sm text-slate-600">Esta campaña no tiene metas definidas.</p>}
+            {!hayMetas && <p className="text-sm text-slate-600">Este loop no tiene metas definidas.</p>}
             <div className="space-y-5">
               {meta.meta_diaria !== null && (
                 <BarraAvance
@@ -319,7 +319,7 @@ export function DashboardCampana({ campanaId }: { campanaId: string }) {
               {meta.meta_total !== null && (
                 <BarraAvance
                   etiqueta="Clientes recuperados contra la meta total" valor={n(meta.recuperados)} total={n(meta.meta_total)}
-                  nota="Acumulado de la campaña (cada cliente cuenta una vez)."
+                  nota="Acumulado del loop (cada cliente cuenta una vez)."
                 />
               )}
               {meta.proyeccion_estimada !== null && (
@@ -333,7 +333,7 @@ export function DashboardCampana({ campanaId }: { campanaId: string }) {
                   </p>
                   <p className="mt-1 text-xs text-slate-600">
                     Es una estimación lineal, no un dato real: supone que se mantiene el ritmo {meta.dias_transcurridos === 1 ? "del primer día" : `de los ${num(meta.dias_transcurridos)} días transcurridos`}
-                    de {num(meta.dias_totales)} que dura la campaña.
+                    de {num(meta.dias_totales)} que dura el loop.
                   </p>
                 </div>
               )}

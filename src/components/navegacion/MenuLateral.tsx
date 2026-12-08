@@ -1,6 +1,6 @@
 "use client";
 
-// Menú lateral de la app, con accesos directos a "Mis campañas" bajo «Campañas».
+// Menú lateral de la app, con accesos directos a "Mis loops" bajo «Loops».
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -17,12 +17,10 @@ import type { Rol } from "@/lib/tipos";
 const MENU: { href: string; etiqueta: string; roles: Rol[] }[] = [
   { href: "/", etiqueta: "Inicio", roles: ["asesor", "supervisor", "admin"] },
   { href: "/contactos", etiqueta: "Contactos", roles: ["asesor", "supervisor", "admin"] },
-  { href: "/campanas", etiqueta: "Campañas", roles: ["asesor", "supervisor", "admin"] },
-  { href: "/base", etiqueta: "Base de clientes", roles: ["admin"] },
+  // El loop es el loop: equipo, guion, intentos, prioridad y su propia base.
+  { href: "/campanas", etiqueta: "Loops", roles: ["asesor", "supervisor", "admin"] },
   { href: "/avances", etiqueta: "Avances", roles: ["supervisor", "admin"] },
-  { href: "/loops", etiqueta: "Loops", roles: ["supervisor", "admin"] },
   { href: "/escalamientos", etiqueta: "Escalamientos", roles: ["asesor", "supervisor", "admin"] },
-  { href: "/senales", etiqueta: "Señales", roles: ["supervisor", "admin"] },
   { href: "/cupones", etiqueta: "Cupones", roles: ["supervisor", "admin"] },
   { href: "/reportes", etiqueta: "Reportes", roles: ["supervisor", "admin"] },
   { href: "/historial", etiqueta: "Historial", roles: ["supervisor", "admin"] },
@@ -30,10 +28,10 @@ const MENU: { href: string; etiqueta: string; roles: Rol[] }[] = [
   { href: "/configuracion", etiqueta: "Configuración", roles: ["admin"] },
 ];
 
-/** Máximo de campañas que se listan en el menú; si hay más, aparece «Ver todas». */
+/** Máximo de loops que se listan en el menú; si hay más, aparece «Ver todas». */
 const MAX_EN_MENU = 8;
 
-/** Lista de "Mis campañas" (activas y pausadas) debajo del enlace «Campañas». */
+/** Lista de "Mis loops" (activas y pausadas) debajo del enlace «Loops». */
 function MisCampanasMenu({ ruta, alElegir }: { ruta: string; alElegir: () => void }) {
   const { esAdmin, esAsesor } = usePerfil();
   const { campanas, error, recargar } = useMisCampanas();
@@ -41,7 +39,7 @@ function MisCampanasMenu({ ruta, alElegir }: { ruta: string; alElegir: () => voi
   if (error && !campanas) {
     return (
       <p className="mb-2 ml-3 border-l border-white/20 py-1 pl-3 text-xs text-blue-100">
-        No se pudieron cargar sus campañas.{" "}
+        No se pudieron cargar sus loops.{" "}
         <button type="button" onClick={() => void recargar()} className="font-medium text-blue-50 underline-offset-2 hover:underline">
           Reintentar
         </button>
@@ -53,18 +51,18 @@ function MisCampanasMenu({ ruta, alElegir }: { ruta: string; alElegir: () => voi
 
   const visibles = campanas.filter((c) => c.estado === "activa" || c.estado === "pausada");
   if (visibles.length === 0) {
-    // El administrador ve todas las campañas aunque no esté en ningún equipo.
+    // El administrador ve todas los loops aunque no esté en ningún equipo.
     if (esAdmin) return null;
     return (
       <p className="mb-2 ml-3 border-l border-white/20 py-1 pl-3 text-xs text-blue-100">
-        {campanas.length === 0 ? "Sin campañas asignadas" : "Sin campañas activas"}
+        {campanas.length === 0 ? "Sin loops asignados" : "Sin loops activos"}
       </p>
     );
   }
 
   const lista = visibles.slice(0, MAX_EN_MENU);
   return (
-    <ul aria-label="Mis campañas" className="mb-2 ml-3 space-y-0.5 border-l border-white/20 pl-2">
+    <ul aria-label="Mis loops" className="mb-2 ml-3 space-y-0.5 border-l border-white/20 pl-2">
       {lista.map((c) => {
         const actual = ruta === `/campanas/${c.id}` || ruta.startsWith(`/campanas/${c.id}/`);
         return (
@@ -127,7 +125,7 @@ export function MenuLateral({ franja = false }: { franja?: boolean }) {
     void cerrarSesion(todos);
   };
 
-  // En una campaña concreta se resalta la campaña en la lista; «Campañas» queda marcado más suave.
+  // En un loop concreta se resalta el loop en la lista; «Loops» queda marcado más suave.
   const enUnaCampana = /^\/campanas\/(?!nueva(?:\/|$))[^/]+/.test(ruta);
   const activo = (href: string) => (href === "/" ? ruta === "/" : ruta === href || ruta.startsWith(`${href}/`));
 

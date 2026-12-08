@@ -63,7 +63,7 @@ function fetchConArchivados(entrada: RequestInfo | URL, init?: RequestInit): Pro
   if ((!verArchivadosActivo() && !producto) || !direccion.includes("/rest/v1/")) return fetch(entrada, init);
   const cabeceras = new Headers(init?.headers ?? (entrada instanceof Request ? entrada.headers : undefined));
   if (verArchivadosActivo()) cabeceras.set(CABECERA_ARCHIVADOS, "on");
-  // La base solo devuelve campañas, colas, señales y loops del producto activo.
+  // La base solo devuelve loops, colas, señales y loops del producto activo.
   if (producto) cabeceras.set(CABECERA_PRODUCTO, producto);
   return fetch(entrada, { ...init, headers: cabeceras });
 }

@@ -11,7 +11,7 @@ import { mensajeError, supabase } from "@/lib/supabase/client";
 import type { ColorLoop } from "@/lib/tipos";
 
 interface Fila {
-  regla_id: string; producto_id: string; producto: string; nombre: string; color: ColorLoop | null;
+  campana_id: string; producto_id: string; producto: string; nombre: string; color: ColorLoop | null;
   prioridad: number; activa: boolean; personas: number; valor: number;
 }
 
@@ -32,8 +32,8 @@ export function PrioridadLoops({ onCerrar, onGuardado }: { onCerrar: () => void;
   const productos = [...new Map((datos ?? []).map((f) => [f.producto_id, f.producto])).entries()];
   const elegido = producto || productos[0]?.[0] || "";
   const delProducto = (datos ?? []).filter((f) => f.producto_id === elegido);
-  const porId = new Map(delProducto.map((f) => [f.regla_id, f]));
-  const orden = editado[elegido] ?? delProducto.map((f) => f.regla_id);
+  const porId = new Map(delProducto.map((f) => [f.campana_id, f]));
+  const orden = editado[elegido] ?? delProducto.map((f) => f.campana_id);
   const filas = orden.map((id) => porId.get(id)).filter((f): f is Fila => !!f);
   const cambio = !!editado[elegido] && editado[elegido].some((id, i) => porId.get(id)?.prioridad !== i + 1);
 
@@ -45,7 +45,7 @@ export function PrioridadLoops({ onCerrar, onGuardado }: { onCerrar: () => void;
     copia.splice(a, 0, x);
     fijar(copia);
   }
-  const sugerir = () => fijar([...delProducto].sort((a, b) => b.valor - a.valor || b.personas - a.personas || a.nombre.localeCompare(b.nombre)).map((f) => f.regla_id));
+  const sugerir = () => fijar([...delProducto].sort((a, b) => b.valor - a.valor || b.personas - a.personas || a.nombre.localeCompare(b.nombre)).map((f) => f.campana_id));
 
   async function guardar() {
     setGuardando(true);
@@ -83,10 +83,10 @@ export function PrioridadLoops({ onCerrar, onGuardado }: { onCerrar: () => void;
           {error && <Aviso tipo="error">{error}</Aviso>}
           <ol className="space-y-2">
             {filas.map((f, i) => (
-              <li key={f.regla_id} className={cx("flex items-center gap-3 rounded-xl bg-white p-3 shadow-sm ring-1 ring-inset ring-slate-200", !f.activa && "opacity-70")}>
+              <li key={f.campana_id} className={cx("flex items-center gap-3 rounded-xl bg-white p-3 shadow-sm ring-1 ring-inset ring-slate-200", !f.activa && "opacity-70")}>
                 <NotaPrioridad prioridad={i + 1} />
                 <div className="min-w-0 flex-1">
-                  <EtiquetaLoop loop={{ id: f.regla_id, nombre: f.nombre, color: f.color }} />
+                  <EtiquetaLoop loop={{ id: f.campana_id, nombre: f.nombre, color: f.color }} />
                   <p className="tabular mt-1 text-xs text-slate-600">
                     <strong className="text-sm font-black text-slate-900">{q(f.valor)}</strong> en juego · {num(f.personas)} {f.personas === 1 ? "persona" : "personas"}
                     {!f.activa && " · pausado"}

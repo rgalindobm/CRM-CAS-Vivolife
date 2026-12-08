@@ -130,10 +130,10 @@ function FechaElegida({ texto }: { texto: string }) {
 function ayudaProximo(categoria: Categoria, campana: Campana | null, obligatoria: boolean): string {
   if (obligatoria) return "Obligatoria para este resultado: es cuando el contacto volverá a su cola. Elija un atajo o escriba la fecha.";
   if (categoria === "compromiso") return "Si la deja vacía, el sistema lo agenda para el día del compromiso a las 9:00.";
-  if (!campana) return "Si la deja vacía, el sistema la calcula con los días entre intentos de la campaña, en horario de 08:00 a 18:00.";
+  if (!campana) return "Si la deja vacía, el sistema la calcula con los días entre intentos del loop, en horario de 08:00 a 18:00.";
   const dias = campana.dias_entre_intentos;
   const cuando = dias === 0 ? "de inmediato" : dias === 1 ? "1 día después" : `${dias} días después`;
-  return `Si la deja vacía, el sistema la calcula: ${cuando} (días entre intentos de la campaña), en horario de 08:00 a 18:00.`;
+  return `Si la deja vacía, el sistema la calcula: ${cuando} (días entre intentos del loop), en horario de 08:00 a 18:00.`;
 }
 
 export function RegistroLlamada({ caso, campana, resultados, motivos, deshabilitado, onEmpezar, onGuardada }: {
@@ -337,7 +337,7 @@ export function RegistroLlamada({ caso, campana, resultados, motivos, deshabilit
   }
 
   if (resultados.length === 0) {
-    return <Aviso tipo="alerta">Esta campaña no tiene resultados de llamada configurados. Avise a su administrador.</Aviso>;
+    return <Aviso tipo="alerta">Este loop no tiene resultados de llamada configurados. Avise a su administrador.</Aviso>;
   }
 
   return (
@@ -374,7 +374,7 @@ export function RegistroLlamada({ caso, campana, resultados, motivos, deshabilit
           </div>
 
           {categoria === "no_contactar" && (
-            <Aviso tipo="error">El contacto saldrá de todas las campañas y nadie podrá volver a llamarlo.</Aviso>
+            <Aviso tipo="error">El contacto saldrá de todas los loops y nadie podrá volver a llamarlo.</Aviso>
           )}
           {seAgota && (
             <Aviso tipo="alerta">
@@ -626,7 +626,7 @@ export function RegistroLlamada({ caso, campana, resultados, motivos, deshabilit
         }
       >
         <p className="text-sm text-slate-800">
-          <strong>{caso.nombre}</strong> saldrá de todas las campañas y nadie podrá volver a llamarlo.
+          <strong>{caso.nombre}</strong> saldrá de todas los loops y nadie podrá volver a llamarlo.
           Solo un administrador puede revertirlo.
         </p>
       </Modal>

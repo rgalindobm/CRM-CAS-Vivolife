@@ -1,6 +1,6 @@
 "use client";
 
-// «Reasignar de un ejecutivo a otros» (supervisor o administrador que gestiona la campaña).
+// «Reasignar de un ejecutivo a otros» (supervisor o administrador que gestiona el loop).
 // Tres pasos: origen, destinos y vista previa automática. No se ejecuta nada hasta confirmar.
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -131,7 +131,7 @@ export function ReasignarAsesor({ campanaId, usuarios, equipo, alTerminar }: {
   campanaId: string;
   /** Usuarios del CRM visibles para quien está en la pantalla. */
   usuarios: UsuarioArchivable[];
-  /** Ids del equipo de la campaña. */
+  /** Ids del equipo del loop. */
   equipo: string[];
   /** Se llama después de reasignar, para refrescar los conteos de la pestaña. */
   alTerminar: () => void;
@@ -148,7 +148,7 @@ export function ReasignarAsesor({ campanaId, usuarios, equipo, alTerminar }: {
   const [hecho, setHecho] = useState<RespuestaReasignar | null>(null);
   const ocupado = useRef(false);
 
-  // Quiénes tienen casos en la campaña (incluye archivados e inactivos) y cuántos pendientes tienen hoy.
+  // Quiénes tienen casos en el loop (incluye archivados e inactivos) y cuántos pendientes tienen hoy.
   const lista = useDatos(async () => {
     const { data, error } = await supabase().rpc("crm_asesores_con_casos", { p_campana: campanaId });
     if (error) throw error;
@@ -291,7 +291,7 @@ export function ReasignarAsesor({ campanaId, usuarios, equipo, alTerminar }: {
 
         <Paso n={1} titulo="¿De quién se quitan los casos?">
           {!lista.datos && lista.cargando ? <Cargando texto="Buscando personas con casos…" /> : conCasos.length === 0 ? (
-            <p className="text-sm text-slate-500">Nadie tiene casos asignados en esta campaña.</p>
+            <p className="text-sm text-slate-500">Nadie tiene casos asignados en este loop.</p>
           ) : (
             <>
               <Campo etiqueta="Persona de origen" className="max-w-xl">
@@ -380,7 +380,7 @@ export function ReasignarAsesor({ campanaId, usuarios, equipo, alTerminar }: {
                   <TablaReparto filas={vista.reparto} recibe="Recibe" />
                   <Aviso tipo="info">
                     Se moverán <strong>{casosTexto(vista.casos_a_mover)} pendientes</strong>; el historial de llamadas no cambia.
-                    {esAdmin && " Los destinos que no estén en el equipo de la campaña se agregan a él."}
+                    {esAdmin && " Los destinos que no estén en el equipo del loop se agregan a él."}
                   </Aviso>
                 </>
               )}

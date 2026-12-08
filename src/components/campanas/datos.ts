@@ -1,4 +1,4 @@
-// Utilidades del área de campañas.
+// Utilidades del área de loops.
 import { fecha } from "@/lib/formato";
 import { supabase } from "@/lib/supabase/client";
 import type { Campana, CampoExtra, EstadoCampana } from "@/lib/tipos";
@@ -19,7 +19,7 @@ export function camposExtraDe(valor: unknown): CampoExtra[] {
   );
 }
 
-/** Lee una campaña. Devuelve null si no existe (o si el id de la ruta no es válido). */
+/** Lee un loop. Devuelve null si no existe (o si el id de la ruta no es válido). */
 export async function leerCampana(id: string): Promise<Campana | null> {
   if (!esUuid(id)) return null;
   const { data, error } = await supabase().from("crm_campanas").select("*").eq("id", id).maybeSingle();

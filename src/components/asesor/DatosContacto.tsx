@@ -122,7 +122,7 @@ function CorregirDatos({ caso, onCerrar, onGuardado }: { caso: Caso; onCerrar: (
           <Entrada type="email" value={correo} onChange={(e) => setCorreo(e.target.value)} placeholder="Opcional" />
         </Campo>
         {error && <Aviso tipo="error">{error}</Aviso>}
-        <p className="text-xs text-slate-600">El cambio aplica al contacto en todas sus campañas y queda en el historial de cambios.</p>
+        <p className="text-xs text-slate-600">El cambio aplica al contacto en todas sus loops y queda en el historial de cambios.</p>
       </div>
     </Modal>
   );

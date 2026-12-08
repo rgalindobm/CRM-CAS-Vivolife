@@ -1,6 +1,6 @@
 "use client";
 
-// Tablero central de avances: la misma información vista por producto, campaña, loop o ejecutivo.
+// Tablero central de avances: la misma información vista por producto, loop, loop o ejecutivo.
 // «Cartera» es la foto de hoy; «en el periodo» es lo que se hizo entre las dos fechas.
 import { useState } from "react";
 import { SoloRol } from "@/components/SoloRol";
@@ -38,8 +38,7 @@ interface Grupo {
 
 const DIMENSIONES: { valor: Dimension; etiqueta: string }[] = [
   { valor: "producto", etiqueta: "Por producto" },
-  { valor: "campana", etiqueta: "Por campaña" },
-  { valor: "loop", etiqueta: "Por loop" },
+  { valor: "campana", etiqueta: "Por loop" },
   { valor: "ejecutivo", etiqueta: "Por ejecutivo" },
 ];
 
@@ -49,7 +48,7 @@ function identidad(f: Comun, d: Dimension): { clave: string; nombre: string; det
   if (d === "loop") {
     return f.regla_id
       ? { clave: f.regla_id, nombre: f.loop ?? "Loop", detalle: `${f.producto} · ${f.campana}` }
-      : { clave: `sin-${f.campana_id}`, nombre: "Sin loop (base cargada a la campaña)", detalle: `${f.producto} · ${f.campana}` };
+      : { clave: `sin-${f.campana_id}`, nombre: "Sin loop (base cargada al loop)", detalle: `${f.producto} · ${f.campana}` };
   }
   return f.asesor_id
     ? { clave: f.asesor_id, nombre: f.ejecutivo ?? "Ejecutivo", detalle: f.es_canal ? "Canal" : null }
@@ -124,7 +123,7 @@ function Avances() {
     <>
       <Encabezado
         titulo="Avances"
-        descripcion="El avance de toda la operación, visto por producto, campaña, loop o ejecutivo."
+        descripcion="El avance de toda la operación, visto por producto, loop, loop o ejecutivo."
       >
         <Boton variante="secundario" className="min-h-11" cargando={cargando} onClick={recargar}>Actualizar</Boton>
       </Encabezado>
@@ -166,7 +165,7 @@ function Avances() {
 
           <Tarjeta>
             {grupos.length === 0 ? (
-              <Vacio titulo="Todavía no hay nada que medir">Cuando haya personas en las campañas o loops, aquí aparecerá su avance.</Vacio>
+              <Vacio titulo="Todavía no hay nada que medir">Cuando haya personas en los loops o loops, aquí aparecerá su avance.</Vacio>
             ) : (
               <Tabla>
                 <thead>

@@ -24,7 +24,7 @@ function Dato({ etiqueta, valor, tono }: { etiqueta: string; valor: number; tono
 }
 
 /**
- * Resumen de hoy de "Mis campañas" activas (solo supervisor y administrador).
+ * Resumen de hoy de "Mis loops" activas (solo supervisor y administrador).
  * El administrador que no está en ningún equipo ve todas las activas.
  */
 export function CampanasActivas() {
@@ -33,7 +33,7 @@ export function CampanasActivas() {
   const misActivas = (mis.campanas ?? []).filter((c) => c.estado === "activa").map((c) => c.id);
   const todas = esAdmin && !!mis.campanas && misActivas.length === 0;
   const listaLista = !!mis.campanas || !!mis.error;
-  // Si "Mis campañas" falló, se muestra lo que la base de datos deje ver (para el supervisor, solo las suyas).
+  // Si "Mis loops" falló, se muestra lo que la base de datos deje ver (para el supervisor, solo las suyas).
   const ids = mis.campanas ? misActivas.join(",") : null;
 
   const { datos, cargando, error } = useDatos(async () => {
@@ -54,7 +54,7 @@ export function CampanasActivas() {
     );
   }, [listaLista, todas, ids]);
 
-  const titulo = todas ? "Campañas activas" : "Mis campañas";
+  const titulo = todas ? "Loops activos" : "Mis loops";
 
   return (
     <section aria-labelledby="campanas-activas" className="mt-8">
@@ -62,8 +62,8 @@ export function CampanasActivas() {
       {error && <Aviso tipo="error" className="mb-3">{error}</Aviso>}
       {!datos && (cargando || !listaLista) && <Cargando />}
       {datos && datos.length === 0 && (
-        <Vacio titulo={todas ? "No hay campañas activas" : "No tiene campañas activas"}>
-          {!todas && (mis.campanas ?? []).length === 0 && "Pida al administrador que lo agregue al equipo de la campaña."}
+        <Vacio titulo={todas ? "No hay loops activos" : "No tiene loops activos"}>
+          {!todas && (mis.campanas ?? []).length === 0 && "Pida al administrador que lo agregue al equipo del loop."}
         </Vacio>
       )}
       {datos && datos.length > 0 && (
@@ -84,7 +84,7 @@ export function CampanasActivas() {
                 <Dato etiqueta="Sin asignar" valor={c.tablero.foto.sin_asignar} tono="ambar" />
                 <Dato etiqueta="Gestiones hoy" valor={c.tablero.periodo.gestiones} />
               </dl>
-              <p className="mt-4 text-sm font-semibold text-blue-700">Ver campaña →</p>
+              <p className="mt-4 text-sm font-semibold text-blue-700">Ver loop →</p>
             </Link>
           ))}
         </div>

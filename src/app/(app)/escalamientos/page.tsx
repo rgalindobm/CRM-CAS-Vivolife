@@ -1,7 +1,7 @@
 "use client";
 
 // Bandeja de escalamientos: casos que un agente (o un ejecutivo) pasó a una persona.
-// Cada quien ve los de sus casos y, si es supervisor o administrador, los de sus campañas.
+// Cada quien ve los de sus casos y, si es supervisor o administrador, los de sus loops.
 import Link from "next/link";
 import { useState } from "react";
 import {

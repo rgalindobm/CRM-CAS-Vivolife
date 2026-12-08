@@ -41,7 +41,7 @@ export function paraArchivo(texto: string | null | undefined): string {
 // ---------------------------------------------------------------- gestiones
 export const COLUMNAS_GESTIONES: Columna[] = [
   { titulo: "Fecha y hora", clave: "fecha_hora", ancho: 18, formato: "fechaHora" },
-  { titulo: "Campaña", clave: "campana", ancho: 28 },
+  { titulo: "Loop", clave: "campana", ancho: 28 },
   { titulo: "ID de suscripción", clave: "id_suscripcion", ancho: 20, formato: "texto" },
   { titulo: "Contacto", clave: "contacto", ancho: 32 },
   { titulo: "Teléfono", clave: "telefono", ancho: 14, formato: "texto" },
@@ -61,9 +61,9 @@ export function hojaGestiones(filas: Fila[], nombre = "Gestiones"): HojaExcel {
   return { nombre, columnas: COLUMNAS_GESTIONES, filas };
 }
 
-// ---------------------------------------------------------------- contactos de campaña (casos)
+// ---------------------------------------------------------------- contactos de loop (casos)
 const COLUMNAS_CASOS: Columna[] = [
-  { titulo: "Campaña", clave: "campana", ancho: 28 },
+  { titulo: "Loop", clave: "campana", ancho: 28 },
   { titulo: "ID de suscripción", clave: "id_suscripcion", ancho: 20, formato: "texto" },
   { titulo: "Contacto", clave: "contacto", ancho: 32 },
   { titulo: "Teléfono", clave: "telefono", ancho: 14, formato: "texto" },
@@ -91,8 +91,8 @@ function etiquetaCupon(v: unknown): unknown {
 }
 
 /**
- * Hoja de contactos de campaña. `datos_extra` se expande en una columna por cada clave encontrada.
- * `etiquetas` permite titular esas columnas con el nombre definido en la campaña.
+ * Hoja de contactos de loop. `datos_extra` se expande en una columna por cada clave encontrada.
+ * `etiquetas` permite titular esas columnas con el nombre definido en el loop.
  */
 export function hojaCasos(filas: Fila[], etiquetas: Record<string, string> = {}): HojaExcel {
   const claves: string[] = [];
@@ -139,7 +139,7 @@ const COLUMNAS_CUPONES: Columna[] = [
   { titulo: "Número", clave: "numero", ancho: 10, formato: "numero" },
   { titulo: "Código", clave: "codigo", ancho: 36, formato: "texto" },
   { titulo: "Estado", clave: "estado", ancho: 14 },
-  { titulo: "Campaña", clave: "campana", ancho: 28 },
+  { titulo: "Loop", clave: "campana", ancho: 28 },
   { titulo: "ID de suscripción", clave: "id_suscripcion", ancho: 20, formato: "texto" },
   { titulo: "Contacto", clave: "contacto", ancho: 32 },
   { titulo: "Teléfono", clave: "telefono", ancho: 14, formato: "texto" },
@@ -175,13 +175,13 @@ export function hojasReporteDiario(exp: Exportacion, dia: string): HojaExcel[] {
     fila(indicador, Math.round(n(v) * 100) / 100, "moneda");
   const tasa = (indicador: string, a: number, b: number) => fila(indicador, b > 0 ? a / b : null, "porcentaje");
 
-  fila("Campaña", exp.campana ?? d?.campana.nombre ?? "");
+  fila("Loop", exp.campana ?? d?.campana.nombre ?? "");
   fila("Fecha", dia, "fecha");
   if (d) {
     const rec = recuperacionesEfectivas(d.periodo);
     const bv = baseVigente(d.foto);
     const gestCompromiso = Math.max(n(d.periodo.gestiones_compromiso), n(d.periodo.compromisos_generados));
-    fila("Base (contactos cargados en la campaña)", bv.cargados);
+    fila("Base (contactos cargados en el loop)", bv.cargados);
     if (bv.resueltos > 0) {
       fila("Resueltos por la base (ya no vienen en el archivo)", bv.resueltos);
       fila("Base vigente (cargados − resueltos sin gestión)", bv.vigente);

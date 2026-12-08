@@ -45,6 +45,9 @@ export interface Campana {
   campos_extra: CampoExtra[];
   usa_cupones: boolean;
   usa_refuerzo_whatsapp: boolean;
+  /** Nota de prioridad del loop: 1 se atiende primero. */
+  prioridad: number;
+  color: ColorLoop | null;
   creado_en: string;
 }
 
@@ -111,7 +114,7 @@ export type EstadoCaso =
   | "resuelto"
   | "no_contactar";
 
-/** Fila de la vista crm_v_casos: un contacto dentro de una campaña. */
+/** Fila de la vista crm_v_casos: un contacto dentro de un loop. */
 export interface Caso {
   id: string;
   campana_id: string;
@@ -244,7 +247,7 @@ export interface Carga {
   duplicados: number;
   invalidos: number;
   resueltos: number;
-  /** Contactos que están en una campaña que quien cargó no administra (migración 15). */
+  /** Contactos que están en un loop que quien cargó no administra (migración 15). */
   bloqueados?: number;
   iniciado_en: string;
   finalizado_en: string | null;
@@ -258,7 +261,7 @@ export interface ResumenCarga {
   duplicados: number;
   invalidos: number;
   resueltos?: number;
-  /** Contactos que están en una campaña que quien carga no administra: no se cargaron. */
+  /** Contactos que están en un loop que quien carga no administra: no se cargaron. */
   bloqueados?: number;
 }
 
@@ -480,16 +483,16 @@ export interface LoopCaso {
   nombre: string;
   color: ColorLoop | null;
   prioridad: number;
-  familia: FamiliaLoop;
+  familia: FamiliaLoop | null;
 }
 
 /** Lo que el usuario tiene pendiente (y lo que puede tomar) de un loop. */
 export interface LoopBandeja {
-  regla_id: string | null;
+  /** El loop es el loop. */
+  campana_id: string;
   nombre: string;
   color: ColorLoop | null;
   prioridad: number;
-  familia: FamiliaLoop | null;
   descripcion: string | null;
   mios: number;
   disponibles: number;
@@ -498,7 +501,7 @@ export interface LoopBandeja {
 
 export type AccionRegla = "abrir" | "cerrar";
 
-/** «Señal X del producto → caso en la campaña Z». */
+/** «Señal X del producto → caso en el loop Z». */
 export interface Regla {
   id: string;
   producto_id: string;
@@ -598,7 +601,7 @@ export interface Canal {
 
 export type TipoDestino = "campana" | "telefono" | "whatsapp" | "ticket";
 
-/** A quién se escala un caso: otro equipo (campaña), un teléfono, un WhatsApp o un ticket. */
+/** A quién se escala un caso: otro equipo (loop), un teléfono, un WhatsApp o un ticket. */
 export interface Destino {
   id: string;
   nombre: string;

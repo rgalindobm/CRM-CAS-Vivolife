@@ -1,6 +1,6 @@
 "use client";
 
-// Archivar / restaurar una campaña (solo administrador). Archivar pide confirmación; restaurar es directo.
+// Archivar / restaurar un loop (solo administrador). Archivar pide confirmación; restaurar es directo.
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { Aviso, Boton, Modal, useAvisar } from "@/components/ui";
@@ -14,13 +14,13 @@ export async function archivarCampana(campanaId: string, archivar: boolean): Pro
   return error ? mensajeError(error) : null;
 }
 
-/** Texto tras restaurar: archivar deja la campaña cerrada, y restaurar no la vuelve a activar. */
+/** Texto tras restaurar: archivar deja el loop cerrada, y restaurar no la vuelve a activar. */
 export function mensajeRestaurada(estado: EstadoCampana | undefined): string {
-  if (!estado || estado === "activa") return "La campaña se restauró.";
-  return `La campaña se restauró como ${ESTADOS_CAMPANA[estado].etiqueta}. Edítela y cambie el estado a Activa para que los ejecutivos vuelvan a recibir contactos.`;
+  if (!estado || estado === "activa") return "El loop se restauró.";
+  return `El loop se restauró como ${ESTADOS_CAMPANA[estado].etiqueta}. Edítela y cambie el estado a Activa para que los ejecutivos vuelvan a recibir contactos.`;
 }
 
-/** Aviso que queda en pantalla después de restaurar, con enlace a Editar si la campaña no quedó activa. */
+/** Aviso que queda en pantalla después de restaurar, con enlace a Editar si el loop no quedó activa. */
 export function AvisoRestaurada({ campana, onCerrar }: {
   campana: { id: string; nombre: string; estado?: EstadoCampana };
   onCerrar: () => void;
@@ -37,7 +37,7 @@ export function AvisoRestaurada({ campana, onCerrar }: {
             href={`/campanas/${campana.id}/editar`}
             className="inline-flex min-h-11 items-center rounded-lg bg-white px-4 text-sm font-semibold text-blue-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50"
           >
-            Editar campaña
+            Editar loop
           </Link>
         )}
         <button type="button" onClick={onCerrar} className="min-h-11 rounded-lg px-3 text-sm font-semibold text-slate-700 hover:bg-white/60">
@@ -48,7 +48,7 @@ export function AvisoRestaurada({ campana, onCerrar }: {
   );
 }
 
-/** Botón «Archivar campaña» (con confirmación) o «Restaurar campaña» si ya está archivada. */
+/** Botón «Archivar loop» (con confirmación) o «Restaurar loop» si ya está archivada. */
 export function BotonArchivarCampana({ campana, onHecho }: {
   campana: { id: string; nombre: string; archivada?: boolean; estado?: EstadoCampana };
   /** Recibe true si quedó archivada, false si se restauró. */
@@ -75,22 +75,22 @@ export function BotonArchivarCampana({ campana, onHecho }: {
       return;
     }
     setConfirmando(false);
-    avisar(archivar ? "La campaña quedó archivada" : mensajeRestaurada(campana.estado), "exito");
+    avisar(archivar ? "El loop quedó archivado" : mensajeRestaurada(campana.estado), "exito");
     onHecho(archivar);
   }
 
   if (archivada) {
     return (
-      <Boton variante="secundario" cargando={trabajando} onClick={() => void ejecutar(false)}>Restaurar campaña</Boton>
+      <Boton variante="secundario" cargando={trabajando} onClick={() => void ejecutar(false)}>Restaurar loop</Boton>
     );
   }
 
   return (
     <>
-      <Boton variante="secundario" onClick={() => { setError(null); setConfirmando(true); }}>Archivar campaña</Boton>
+      <Boton variante="secundario" onClick={() => { setError(null); setConfirmando(true); }}>Archivar loop</Boton>
       {confirmando && (
         <Modal
-          abierto titulo="Archivar campaña" onCerrar={() => { if (!trabajando) setConfirmando(false); }}
+          abierto titulo="Archivar loop" onCerrar={() => { if (!trabajando) setConfirmando(false); }}
           pie={
             <>
               <Boton variante="secundario" disabled={trabajando} onClick={() => setConfirmando(false)}>Cancelar</Boton>
@@ -98,7 +98,7 @@ export function BotonArchivarCampana({ campana, onHecho }: {
             </>
           }
         >
-          <p className="text-sm text-slate-800">¿Archivar la campaña <strong>{campana.nombre}</strong>?</p>
+          <p className="text-sm text-slate-800">¿Archivar el loop <strong>{campana.nombre}</strong>?</p>
           <p className="mt-2 text-sm text-slate-700">
             Deja de aparecer en listas, reportes y filtros. Se conservan sus contactos, llamadas y cupones.
           </p>

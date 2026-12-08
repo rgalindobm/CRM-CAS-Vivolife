@@ -1,6 +1,6 @@
 "use client";
 
-// Cupones de una campaña: resumen, lista, canjes (a mano o desde el Excel de Vivolife) y exportación.
+// Cupones de un loop: resumen, lista, canjes (a mano o desde el Excel de Vivolife) y exportación.
 import Link from "next/link";
 import { useState } from "react";
 import { hojaCupones, paraArchivo, pedirExportacion } from "@/components/dashboard/exportaciones";
@@ -138,7 +138,7 @@ export function CuponesCampana({ campanaId }: { campanaId: string }) {
     try {
       const exp = await pedirExportacion({ campana: campanaId, tipo: "cupones" });
       if (exp.filas.length === 0) {
-        avisar("Esta campaña no tiene cupones para exportar", "info");
+        avisar("Este loop no tiene cupones para exportar", "info");
         return;
       }
       await descargarExcel(`Cupones-${paraArchivo(exp.campana)}-${hoyGT()}.xlsx`, [hojaCupones(exp.filas)]);
@@ -242,7 +242,7 @@ export function CuponesCampana({ campanaId }: { campanaId: string }) {
         !lista.error && <Cargando texto="Cargando cupones…" />
       ) : l.filas.length === 0 ? (
         r && r.total === 0 ? (
-          <Vacio titulo="Esta campaña todavía no tiene cupones">
+          <Vacio titulo="Este loop todavía no tiene cupones">
             {esAdmin ? "Use \"Crear cupones\" para cargar los códigos que entregó Vivolife." : "Pida al administrador que cargue los códigos."}
           </Vacio>
         ) : (

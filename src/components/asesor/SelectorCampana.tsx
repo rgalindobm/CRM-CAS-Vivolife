@@ -1,6 +1,6 @@
 "use client";
 
-// Botones para elegir con qué campaña trabajar en la cola de Inicio.
+// Botones para elegir con qué loop trabajar en la cola de Inicio.
 import { cx } from "@/components/ui";
 import type { MiCampana } from "@/lib/campanas";
 import { num } from "@/lib/formato";
@@ -29,16 +29,16 @@ function Chip({ activo, onClick, children, cuenta }: {
   );
 }
 
-/** "Todas mis campañas" + una por campaña, con los pendientes del usuario en cada una. */
+/** "Todos mis loops" + una por loop, con los pendientes del usuario en cada una. */
 export function SelectorCampana({ campanas, valor, onCambio }: {
   campanas: MiCampana[]; valor: string | null; onCambio: (id: string | null) => void;
 }) {
   const total = campanas.reduce((s, c) => s + c.pendientes, 0);
   return (
-    <section aria-label="Campaña de trabajo" className="mb-4">
+    <section aria-label="Loop de trabajo" className="mb-4">
       <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-600">Trabajar en</p>
       <div className="flex flex-wrap gap-2">
-        <Chip activo={valor === null} onClick={() => onCambio(null)} cuenta={total}>Todas mis campañas</Chip>
+        <Chip activo={valor === null} onClick={() => onCambio(null)} cuenta={total}>Todos mis loops</Chip>
         {campanas.map((c) => (
           <Chip key={c.id} activo={valor === c.id} onClick={() => onCambio(c.id)} cuenta={c.pendientes}>{c.nombre}</Chip>
         ))}

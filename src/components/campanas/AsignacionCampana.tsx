@@ -15,7 +15,7 @@ interface Conteo {
   pendientes: number;
 }
 
-/** Cuenta casos de la campaña. asesor: id, null = sin asignar, undefined = todos. */
+/** Cuenta casos del loop. asesor: id, null = sin asignar, undefined = todos. */
 async function contar(campanaId: string, asesor: string | null | undefined): Promise<Conteo> {
   const una = async (soloPendientes: boolean) => {
     let consulta = supabase().from("crm_v_casos").select("id", { count: "exact", head: true }).eq("campana_id", campanaId);
@@ -34,9 +34,9 @@ export function AsignacionCampana({ campanaId, usuarios, equipo, alCambiar }: {
   campanaId: string;
   /** Todos los usuarios del CRM visibles (activos e inactivos). */
   usuarios: UsuarioArchivable[];
-  /** Ids de los usuarios del equipo de la campaña. */
+  /** Ids de los usuarios del equipo del loop. */
   equipo: string[];
-  /** Se llama después de repartir, para refrescar el equipo de la campaña. */
+  /** Se llama después de repartir, para refrescar el equipo del loop. */
   alCambiar: () => void;
 }) {
   const avisar = useAvisar();
@@ -57,7 +57,7 @@ export function AsignacionCampana({ campanaId, usuarios, equipo, alCambiar }: {
       todos,
       sinAsignar,
       asesores,
-      // Casos de personas que ya no están en el equipo de la campaña.
+      // Casos de personas que ya no están en el equipo del loop.
       fuera: {
         total: Math.max(0, todos.total - sinAsignar.total - suma.total),
         pendientes: Math.max(0, todos.pendientes - sinAsignar.pendientes - suma.pendientes),
@@ -167,8 +167,8 @@ export function AsignacionCampana({ campanaId, usuarios, equipo, alCambiar }: {
                 <tr>
                   <Td colSpan={3} className="text-slate-600">
                     {esAdmin
-                      ? "La campaña aún no tiene equipo. Se agrega al repartir o asignar, o desde «Editar»."
-                      : "La campaña aún no tiene equipo. Pida a un administrador que agregue personas."}
+                      ? "El loop aún no tiene equipo. Se agrega al repartir o asignar, o desde «Editar»."
+                      : "El loop aún no tiene equipo. Pida a un administrador que agregue personas."}
                   </Td>
                 </tr>
               )}
@@ -203,8 +203,8 @@ export function AsignacionCampana({ campanaId, usuarios, equipo, alCambiar }: {
           {candidatos.length === 0 ? (
             <p className="text-sm text-slate-600">
               {esAdmin
-                ? "La campaña no tiene equipo activo. Agregue personas con el selector de abajo."
-                : "La campaña no tiene equipo activo. Pida a un administrador que agregue personas al equipo."}
+                ? "El loop no tiene equipo activo. Agregue personas con el selector de abajo."
+                : "El loop no tiene equipo activo. Pida a un administrador que agregue personas al equipo."}
             </p>
           ) : (
             <div className="grid gap-2 sm:grid-cols-2">

@@ -19,7 +19,7 @@ import {
 import type { Auditoria } from "@/lib/tipos";
 
 /**
- * id (uuid) → nombre, para mostrar personas, campañas, resultados, motivos y contactos en vez de identificadores.
+ * id (uuid) → nombre, para mostrar personas, loops, resultados, motivos y contactos en vez de identificadores.
  * Personas: «Nombre (correo)»; contactos y casos: «Nombre (ID de suscripción)» (los resuelve crm_nombres).
  */
 export type Nombres = Record<string, string>;
@@ -149,8 +149,8 @@ const CAMPOS: Record<string, string> = {
   codigo: "Código",
   numero: "Número",
   contacto_id: "Contacto",
-  campana_id: "Campaña",
-  campana: "Campaña",
+  campana_id: "Loop",
+  campana: "Loop",
   campana_contacto_id: "Caso",
   asignado_por: "Asignado por",
   asignado_en: "Asignado el",
@@ -335,7 +335,7 @@ export function ResumenDetalle({ fila, nombres }: { fila: Auditoria; nombres: No
 
   if (accion === "exportar") {
     const tipo = typeof d.tipo === "string" ? (TIPOS_EXPORTACION[d.tipo] ?? d.tipo) : "Exportación";
-    const campana = typeof d.campana === "string" && d.campana ? d.campana : "Todas las campañas";
+    const campana = typeof d.campana === "string" && d.campana ? d.campana : "Todas los loops";
     const filas = numero(d.filas);
     const partes = [tipo, campana, rangoFechas(d.desde, d.hasta), filas === null ? null : plural(filas, "fila", "filas")];
     return <>{partes.filter(Boolean).join(" · ")}</>;
@@ -373,7 +373,7 @@ export function ResumenDetalle({ fila, nombres }: { fila: Auditoria; nombres: No
 
   if (accion === "archivar_campana" || accion === "desarchivar_campana") {
     const nombre = typeof d.nombre === "string" && d.nombre ? d.nombre : fila.entidad_id ? nombres[fila.entidad_id] : undefined;
-    return <>{nombre ?? "Campaña"}</>;
+    return <>{nombre ?? "Loop"}</>;
   }
 
   if (accion === "archivar_usuario" || accion === "desarchivar_usuario") {

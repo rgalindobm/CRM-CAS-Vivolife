@@ -30,7 +30,7 @@ export default function PaginaContactos() {
   const { esGestor, esAdmin } = usePerfil();
   const router = useRouter();
   const [texto, setTexto] = useState("");
-  // null = el usuario aún no eligió: si solo ve una campaña, queda preseleccionada.
+  // null = el usuario aún no eligió: si solo ve un loop, queda preseleccionada.
   const [campanaElegida, setCampana] = useState<string | null>(null);
   const [estado, setEstado] = useState("");
   const [asesor, setAsesor] = useState("");
@@ -48,7 +48,7 @@ export default function PaginaContactos() {
   }, [esGestor]);
   const mias = idsDe(useMisCampanas().campanas);
   const campana = campanaElegida ?? unicaCampana(filtros.datos?.campanas);
-  // La lista espera a saber cuántas campañas hay, para no buscar dos veces.
+  // La lista espera a saber cuántas loops hay, para no buscar dos veces.
   const filtrosListos = filtros.datos !== undefined || filtros.error !== null;
   const asesorFiltro = esGestor ? asesor : "";
 
@@ -67,7 +67,7 @@ export default function PaginaContactos() {
     setAsesor("");
   }
 
-  // La campaña preseleccionada (única visible) no cuenta como filtro puesto por el usuario.
+  // El loop preseleccionada (única visible) no cuenta como filtro puesto por el usuario.
   const hayFiltros = !!(texto || campanaElegida || estado || asesor);
   const filas = lista.datos?.filas ?? [];
   const total = lista.datos?.total ?? 0;
@@ -77,8 +77,8 @@ export default function PaginaContactos() {
       <Encabezado
         titulo="Contactos"
         descripcion={
-          esAdmin ? "Todos los contactos de todas las campañas."
-          : esGestor ? "Los contactos de las campañas donde usted está en el equipo."
+          esAdmin ? "Todos los contactos de todas los loops."
+          : esGestor ? "Los contactos de los loops donde usted está en el equipo."
           : "Los contactos que tiene asignados."
         }
       />
@@ -90,7 +90,7 @@ export default function PaginaContactos() {
             placeholder="Nombre, teléfono o ID de suscripción" autoComplete="off"
           />
         </Campo>
-        <Campo etiqueta="Campaña" className="lg:col-span-3">
+        <Campo etiqueta="Loop" className="lg:col-span-3">
           <Selector value={campana} onChange={(e) => setCampana(e.target.value)} className="min-h-11">
             <option value="">Todas</option>
             {filtros.datos && <OpcionesCampana campanas={filtros.datos.campanas} mias={mias} />}
@@ -126,7 +126,7 @@ export default function PaginaContactos() {
         <Vacio titulo={hayFiltros ? "Ningún contacto coincide" : "Sin contactos"}>
           {hayFiltros
             ? "Revise el texto de búsqueda o quite algún filtro."
-            : esGestor ? "Cargue una base en una campaña para empezar." : "Todavía no tiene contactos asignados."}
+            : esGestor ? "Cargue una base en un loop para empezar." : "Todavía no tiene contactos asignados."}
         </Vacio>
       )}
       {lista.datos && filas.length === 0 && lista.cargando && <Cargando texto="Buscando…" />}
@@ -151,7 +151,7 @@ export default function PaginaContactos() {
                 <Th>Nombre</Th>
                 <Th>ID suscripción</Th>
                 <Th>Teléfono</Th>
-                <Th>Campaña</Th>
+                <Th>Loop</Th>
                 <Th>Estado</Th>
                 <Th>Intentos</Th>
                 <Th>Último resultado</Th>

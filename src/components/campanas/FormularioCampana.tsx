@@ -1,6 +1,8 @@
 "use client";
 
-// Crear y editar campañas (solo admin). Una sola pantalla para ambos casos.
+// Crear y editar loops (solo admin). Una sola pantalla para ambos casos.
+import { CLAVES_COLOR, COLORES_LOOP } from "@/lib/loops";
+import type { ColorLoop } from "@/lib/tipos";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
@@ -122,12 +124,12 @@ export function FormularioCampana({ campanaId }: { campanaId?: string }) {
     };
   }, [campanaId ?? null]);
 
-  const titulo = campanaId ? "Editar campaña" : "Nueva campaña";
+  const titulo = campanaId ? "Editar loop" : "Nuevo loop";
 
   if (error) return <><Encabezado titulo={titulo} /><Aviso tipo="error">{error}</Aviso></>;
   if (!datos || cargando) return <><Encabezado titulo={titulo} /><Cargando /></>;
   if (datos === "no_existe") {
-    return <><Encabezado titulo={titulo} /><Vacio titulo="Campaña no encontrada">Revise el enlace o vuelva a la lista de campañas.</Vacio></>;
+    return <><Encabezado titulo={titulo} /><Vacio titulo="Loop no encontrada">Revise el enlace o vuelva a la lista de loops.</Vacio></>;
   }
   return <Formulario key={campanaId ?? "nueva"} datos={datos} />;
 }
@@ -166,10 +168,12 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
   );
   const siguienteUid = useRef(campana?.campos_extra.length ?? 0);
   const [errores, setErrores] = useState<Errores>({});
+  const [prioridad, setPrioridad] = useState((campana?.prioridad ?? 100).toString());
+  const [color, setColor] = useState<ColorLoop | "">(campana?.color ?? "");
   const [errorGuardar, setErrorGuardar] = useState<string | null>(null);
   const [guardando, setGuardando] = useState<Accion | null>(null);
 
-  // Se muestran los activos y, al editar, también los que la campaña ya tenía aunque estén inactivos.
+  // Se muestran los activos y, al editar, también los que el loop ya tenía aunque estén inactivos.
   const listaResultados = datos.resultados.filter((r) => r.activo || datos.resultadosCampana.includes(r.id));
   const listaUsuarios = datos.usuarios.filter((u) => u.activo || datos.equipoCampana.includes(u.id));
   const gruposEquipo: { titulo: string; ayuda?: string; usuarios: Usuario[] }[] = [
@@ -182,7 +186,7 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
     },
     {
       titulo: "Administradores (opcional)",
-      ayuda: "Ya ven y administran todas las campañas. Agréguelos solo si también van a llamar en esta.",
+      ayuda: "Ya ven y administran todas los loops. Agréguelos solo si también van a llamar en esta.",
       usuarios: listaUsuarios.filter((u) => u.rol === "admin"),
     },
   ];
@@ -232,9 +236,9 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
     if (guardando) return;
     const e: Errores = {};
     const nombre = v.nombre.trim();
-    if (!nombre) e.nombre = "Escriba el nombre de la campaña";
-    if (!v.producto_id) e.producto_id = "Elija el producto de la campaña";
-    if (!v.tipo) e.tipo = "Elija el tipo de campaña";
+    if (!nombre) e.nombre = "Escriba el nombre del loop";
+    if (!v.producto_id) e.producto_id = "Elija el producto del loop";
+    if (!v.tipo) e.tipo = "Elija el tipo de loop";
     if (v.fecha_inicio && v.fecha_fin && v.fecha_fin < v.fecha_inicio) {
       e.fecha_fin = "La fecha de fin no puede ser anterior a la de inicio";
     }
@@ -287,8 +291,8 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
     if (error) {
       setGuardando(null);
       if (/duplicate key|crm_campanas_nombre_key/i.test(error.message)) {
-        setErrores({ nombre: "Ya existe una campaña con ese nombre. Use otro nombre." });
-        setErrorGuardar("Ya existe una campaña con ese nombre. Cámbielo y guarde de nuevo.");
+        setErrores({ nombre: "Ya existe un loop con ese nombre. Use otro nombre." });
+        setErrorGuardar("Ya existe un loop con ese nombre. Cámbielo y guarde de nuevo.");
         requestAnimationFrame(() => irACampo("nombre"));
       } else {
         setErrorGuardar(mensajeError(error));
@@ -296,8 +300,11 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
       return;
     }
     const id = data as string;
-    avisar(estado === "activa" ? "Campaña guardada y activa" : "Campaña guardada", "exito");
-    // El menú «Mis campañas» se actualiza sin recargar la página (nombre, estado o equipo pudieron cambiar).
+    // La nota de prioridad y el color van aparte: solo el administrador los cambia.
+    const pr = await supabase().rpc("crm_guardar_prioridad_loop", { p_campana: id, p_prioridad: Number(prioridad) || 100, p_color: color || null });
+    if (pr.error) avisar(`El loop se guardó, pero no su prioridad: ${mensajeError(pr.error)}`, "error");
+    avisar(estado === "activa" ? "Loop guardado y activo" : "Loop guardado", "exito");
+    // El menú «Mis loops» se actualiza sin recargar la página (nombre, estado o equipo pudieron cambiar).
     void recargarMisCampanas(perfil.id);
     // Tras crear, el siguiente paso es subir la base.
     router.push(esNueva ? `/campanas/${id}/cargar` : `/campanas/${id}`);
@@ -315,7 +322,7 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
   return (
     <form onSubmit={alEnviar} noValidate>
       <Encabezado
-        titulo={esNueva ? "Nueva campaña" : "Editar campaña"}
+        titulo={esNueva ? "Nuevo loop" : "Editar loop"}
         descripcion={esNueva ? "Al guardar pasará a subir la base de contactos." : campana.nombre}
       >
         <Boton variante="secundario" disabled={ocupado} onClick={() => router.push(campana ? `/campanas/${campana.id}` : "/campanas")}>
@@ -331,7 +338,7 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
             </Campo>
             <Campo
               etiqueta="Producto" obligatorio error={errores.producto_id} className="sm:col-span-2"
-              ayuda="Las señales y las bases de este producto caen en esta campaña."
+              ayuda="Las señales y las bases de este producto caen en este loop."
             >
               <Selector id={idCampo("producto_id")} name="producto_id" value={v.producto_id} onChange={(e) => cambiar("producto_id", e.target.value)}>
                 <option value="">Seleccione…</option>
@@ -344,7 +351,7 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
                 {(Object.keys(TIPOS_CAMPANA) as TipoCampana[]).map((t) => <option key={t} value={t}>{TIPOS_CAMPANA[t]}</option>)}
               </Selector>
             </Campo>
-            <Campo etiqueta="Estado" ayuda="Los ejecutivos solo reciben contactos de campañas activas.">
+            <Campo etiqueta="Estado" ayuda="Los ejecutivos solo reciben contactos de loops activos.">
               <Selector id={idCampo("estado")} name="estado" value={v.estado} onChange={(e) => cambiar("estado", e.target.value as EstadoCampana)}>
                 {(Object.keys(ESTADOS_CAMPANA) as EstadoCampana[]).map((s) => <option key={s} value={s}>{ESTADOS_CAMPANA[s].etiqueta}</option>)}
               </Selector>
@@ -380,6 +387,15 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
                 id={idCampo("meta_total")} name="meta_total" type="number" inputMode="numeric" min={0} step={1} value={v.meta_total}
                 onChange={(e) => cambiar("meta_total", e.target.value)}
               />
+            </Campo>
+            <Campo etiqueta="Prioridad" ayuda="1 se atiende primero, luego 2, luego 3. Se puede reordenar después en la lista de loops.">
+              <Entrada type="number" inputMode="numeric" min={1} max={999} step={1} value={prioridad} onChange={(e) => setPrioridad(e.target.value)} />
+            </Campo>
+            <Campo etiqueta="Color en la bandeja" ayuda="Con este color ven el loop los ejecutivos.">
+              <Selector value={color} onChange={(e) => setColor(e.target.value as ColorLoop | "")}>
+                <option value="">Automático</option>
+                {CLAVES_COLOR.map((c) => <option key={c} value={c}>{COLORES_LOOP[c].etiqueta}</option>)}
+              </Selector>
             </Campo>
             <Campo etiqueta="Máximo de intentos" ayuda="Llamadas por contacto antes de darlo por agotado" error={errores.max_intentos}>
               <Entrada
@@ -423,10 +439,10 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
           <p
             id={idCampo("resultados")} tabIndex={-1} className="mb-3 rounded text-sm text-slate-600 outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           >
-            Lo que el ejecutivo puede elegir al registrar una llamada de esta campaña.
+            Lo que el ejecutivo puede elegir al registrar una llamada de este loop.
           </p>
           {listaResultados.length === 0 ? (
-            <Aviso tipo="alerta">No hay resultados activos. Créelos en Configuración antes de guardar la campaña.</Aviso>
+            <Aviso tipo="alerta">No hay resultados activos. Créelos en Configuración antes de guardar el loop.</Aviso>
           ) : (
             <div className="grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
               {listaResultados.map((r) => (
@@ -452,11 +468,11 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
           <p
             id={idCampo("campos_extra")} tabIndex={-1} className="mb-3 rounded text-sm text-slate-600 outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           >
-            Datos propios de esta campaña que vienen en la base, por ejemplo «código de cupón» o «monto pendiente».
+            Datos propios de este loop que vienen en la base, por ejemplo «código de cupón» o «monto pendiente».
             Nunca agregue campos para números de tarjeta.
           </p>
           {extras.length === 0 ? (
-            <p className="text-sm text-slate-500">Esta campaña no tiene campos extra.</p>
+            <p className="text-sm text-slate-500">Este loop no tiene campos extra.</p>
           ) : (
             <ul className="space-y-3">
               {extras.map((c, i) => {
@@ -498,10 +514,10 @@ function Formulario({ datos }: { datos: DatosFormulario }) {
           {errores.campos_extra && <p role="alert" className="mt-3 text-sm font-medium text-red-700">{errores.campos_extra}</p>}
         </Tarjeta>
 
-        <Tarjeta titulo="Equipo de la campaña (asesores y supervisores)">
-          <p className="mb-1 text-sm text-slate-600">Quiénes trabajan esta campaña. Podrá repartirles los contactos después de subir la base.</p>
+        <Tarjeta titulo="Equipo del loop (asesores y supervisores)">
+          <p className="mb-1 text-sm text-slate-600">Quiénes trabajan este loop. Podrá repartirles los contactos después de subir la base.</p>
           <p className="mb-4 text-sm text-slate-600">
-            Los supervisores solo ven y administran las campañas donde están en el equipo. Los ejecutivos solo ven las campañas de su equipo.
+            Los supervisores solo ven y administran los loops donde están en el equipo. Los ejecutivos solo ven los loops de su equipo.
           </p>
           {listaUsuarios.length === 0 ? (
             <p className="text-sm text-slate-500">No hay usuarios activos.</p>

@@ -62,7 +62,7 @@ export function ProductosUsuario({ usuario, onCerrar, onGuardado }: {
       ) : (
         <div className="space-y-4">
           <p className="text-sm text-slate-700">
-            Elija qué hace esta persona en cada producto. Un <strong>supervisor</strong> gestiona las campañas del producto
+            Elija qué hace esta persona en cada producto. Un <strong>supervisor</strong> gestiona los loops del producto
             donde esté en el equipo; un <strong>ejecutivo</strong> atiende sus contactos. Sin acceso, no ve nada de ese producto.
           </p>
           {errorGuardar && <Aviso tipo="error">{errorGuardar}</Aviso>}
@@ -77,8 +77,8 @@ export function ProductosUsuario({ usuario, onCerrar, onGuardado }: {
           ))}
           {quita && quita.length > 0 && (
             <Aviso tipo="alerta">
-              Al quitar el acceso a {quita.map((p) => p.nombre).join(" y ")}, sale de los equipos de esas campañas. Sus
-              contactos asignados no se mueven: reasígnelos desde cada campaña.
+              Al quitar el acceso a {quita.map((p) => p.nombre).join(" y ")}, sale de los equipos de esas loops. Sus
+              contactos asignados no se mueven: reasígnelos desde cada loop.
             </Aviso>
           )}
         </div>

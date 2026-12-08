@@ -1,6 +1,6 @@
 "use client";
 
-// "Mis campañas": las campañas donde el usuario está en el equipo o tiene contactos asignados.
+// "Mis loops": los loops donde el usuario está en el equipo o tiene contactos asignados.
 // Se piden una sola vez por sesión (el menú y las pantallas comparten la misma lista).
 import { useCallback, useSyncExternalStore } from "react";
 import { usePerfil } from "./perfil";
@@ -69,7 +69,7 @@ const leer = () => estado;
 const leerServidor = () => INICIAL;
 
 /**
- * Lista de "mis campañas" del usuario actual (todas, con cualquier estado).
+ * Lista de "mis loops" del usuario actual (todas, con cualquier estado).
  * `campanas` es undefined mientras carga. La primera pantalla que la usa la pide; las demás la reutilizan.
  */
 export function useMisCampanas() {
@@ -100,24 +100,24 @@ export function useMisCampanas() {
   };
 }
 
-/** Ids de una lista de "mis campañas". */
+/** Ids de una lista de "mis loops". */
 export function idsDe(lista: MiCampana[] | undefined): Set<string> {
   return new Set((lista ?? []).map((c) => c.id));
 }
 
-/** Pone primero las campañas del usuario, sin cambiar el orden dentro de cada grupo. */
+/** Pone primero los loops del usuario, sin cambiar el orden dentro de cada grupo. */
 export function miasPrimero<T extends { id: string }>(lista: T[], mias: Set<string>): T[] {
   return [...lista.filter((c) => mias.has(c.id)), ...lista.filter((c) => !mias.has(c.id))];
 }
 
 /**
- * Campaña a preseleccionar en un filtro: la única visible, si hay exactamente una; si no, "" (todas).
+ * Loop a preseleccionar en un filtro: la única visible, si hay exactamente una; si no, "" (todas).
  */
 export function unicaCampana(lista: { id: string }[] | undefined): string {
   return lista && lista.length === 1 ? lista[0].id : "";
 }
 
-/** Campaña inicial para pantallas que siempre trabajan con una: mía y activa, luego activa, luego la primera. */
+/** Loop inicial para pantallas que siempre trabajan con una: mía y activa, luego activa, luego la primera. */
 export function campanaPreferida<T extends { id: string; estado: EstadoCampana }>(lista: T[], mias: Set<string>): T | undefined {
   return (
     lista.find((c) => mias.has(c.id) && c.estado === "activa") ??

@@ -1,6 +1,6 @@
 "use client";
 
-// Producto en el que se está trabajando. Al cambiarlo, todo el CRM (campañas, colas, señales, loops)
+// Producto en el que se está trabajando. Al cambiarlo, todo el CRM (loops, colas, señales, loops)
 // muestra solo ese producto. El administrador ve todos; los demás, los productos donde tienen rol.
 import { useSyncExternalStore } from "react";
 import { useDatos } from "@/lib/datos";
@@ -20,7 +20,7 @@ export function SelectorProducto({ ruta }: { ruta: string }) {
 
   function cambiar(id: string) {
     fijarProductoActivo(id || null);
-    // Una campaña o una ficha abierta puede ser de otro producto: se vuelve a su lista.
+    // Un loop o una ficha abierta puede ser de otro producto: se vuelve a su lista.
     const destino = ruta.startsWith("/campanas/") ? "/campanas" : ruta.startsWith("/contactos/") ? "/contactos" : ruta;
     window.location.assign(destino);
   }

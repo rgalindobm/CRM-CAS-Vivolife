@@ -1,6 +1,6 @@
 "use client";
 
-// Registra a mano un WhatsApp de refuerzo para un contacto de la campaña.
+// Registra a mano un WhatsApp de refuerzo para un contacto del loop.
 import { useState } from "react";
 import { AreaTexto, Aviso, Boton, Campo, Cargando, Entrada, Modal, useAvisar } from "@/components/ui";
 import { useDatos, useRetraso } from "@/lib/datos";
@@ -97,7 +97,7 @@ export function RegistrarRefuerzo({ campanaId, onCerrar, onRegistrado }: {
           </div>
         ) : (
           <div>
-            <Campo etiqueta="Contacto" obligatorio ayuda="Busque por nombre, teléfono o ID de suscripción dentro de esta campaña.">
+            <Campo etiqueta="Contacto" obligatorio ayuda="Busque por nombre, teléfono o ID de suscripción dentro de este loop.">
               <Entrada
                 type="search" value={busqueda} autoFocus placeholder="Escriba al menos 2 letras o números"
                 onChange={(e) => setBusqueda(e.target.value)}
@@ -109,7 +109,7 @@ export function RegistrarRefuerzo({ campanaId, onCerrar, onRegistrado }: {
               ) : !alDia ? (
                 <Cargando texto="Buscando…" />
               ) : resultados.datos && resultados.datos.filas.length === 0 ? (
-                <p className="rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-600">Ningún contacto de esta campaña coincide.</p>
+                <p className="rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-600">Ningún contacto de este loop coincide.</p>
               ) : (
                 <ul className="max-h-64 divide-y divide-slate-100 overflow-y-auto rounded-lg ring-1 ring-inset ring-slate-200">
                   {(resultados.datos?.filas ?? []).map((c) => (

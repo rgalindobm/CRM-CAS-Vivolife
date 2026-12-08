@@ -1,6 +1,6 @@
 "use client";
 
-// Crea un rango de cupones para la campaña (solo administrador).
+// Crea un rango de cupones para el loop (solo administrador).
 import { useState } from "react";
 import { Aviso, Boton, Campo, Entrada, Modal, useAvisar } from "@/components/ui";
 import { num } from "@/lib/formato";
@@ -10,7 +10,7 @@ const MAXIMO = 5000;
 
 export function CrearCupones({ campanaId, siguiente, onCerrar, onCreado }: {
   campanaId: string;
-  /** Número sugerido para empezar (el siguiente al último cupón de la campaña). */
+  /** Número sugerido para empezar (el siguiente al último cupón del loop). */
   siguiente: number;
   onCerrar: () => void;
   onCreado: () => void;

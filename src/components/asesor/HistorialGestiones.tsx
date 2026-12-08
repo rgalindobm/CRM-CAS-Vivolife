@@ -11,7 +11,7 @@ export interface Nombres {
   campanas: Record<string, string>;
 }
 
-/** Todas las llamadas registradas del contacto (en cualquier campaña), de la más reciente a la más antigua. */
+/** Todas las llamadas registradas del contacto (en cualquier loop), de la más reciente a la más antigua. */
 export function HistorialGestiones({ gestiones, nombres, casoId }: {
   gestiones: Gestion[]; nombres: Nombres; casoId: string;
 }) {
@@ -37,8 +37,8 @@ export function HistorialGestiones({ gestiones, nombres, casoId }: {
                     <span className="ml-auto text-xs text-slate-600">Intento {g.intento_numero}</span>
                   </div>
                   <p className="mt-1 text-xs text-slate-600">
-                    {nombres.usuarios[g.asesor_id] ?? "Usuario"} · {nombres.campanas[g.campana_id] ?? "Campaña"}
-                    {deOtraCampana && " (otra campaña)"}
+                    {nombres.usuarios[g.asesor_id] ?? "Usuario"} · {nombres.campanas[g.campana_id] ?? "Loop"}
+                    {deOtraCampana && " (otro loop)"}
                   </p>
                   <p className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-800">{g.comentario}</p>
                   {(g.proxima_accion || g.proxima_fecha || g.compromiso_fecha || g.monto_recuperado !== null) && (

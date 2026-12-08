@@ -78,7 +78,7 @@ export function TarjetaCaso({ caso, detalle, mostrarAsesor, seleccion, resaltar,
       {promocion && <div className="mt-1"><EtiquetaPromocion promocion={promocion} /></div>}
       <dl className="mt-1 space-y-0.5 text-sm text-slate-600">
         <div className="flex flex-wrap gap-x-2">
-          <dt className="sr-only">Campaña</dt>
+          <dt className="sr-only">Loop</dt>
           <dd className="font-medium text-slate-800">{caso.campana}</dd>
           <dt className="sr-only">Intentos</dt>
           <dd className="tabular">· Intentos {caso.intentos}/{caso.max_intentos}</dd>

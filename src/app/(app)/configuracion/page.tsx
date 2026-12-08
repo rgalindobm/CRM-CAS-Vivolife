@@ -45,7 +45,7 @@ function Configuracion() {
             contactar) nunca la piden. El comentario es siempre obligatorio.
           </p>
           <p className="mt-1">
-            Un resultado nuevo queda disponible para las campañas donde se marque en la pantalla de la campaña.
+            Un resultado nuevo queda disponible para los loops donde se marque en la pantalla del loop.
           </p>
         </Aviso>
       ) : (

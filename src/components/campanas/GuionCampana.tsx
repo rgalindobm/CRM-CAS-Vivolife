@@ -1,6 +1,6 @@
 "use client";
 
-// Pestaña Guion: guion de llamada y configuración de la campaña (solo lectura).
+// Pestaña Guion: guion de llamada y configuración del loop (solo lectura).
 import type { ReactNode } from "react";
 import { Insignia, Tarjeta } from "@/components/ui";
 import { ROLES, num } from "@/lib/formato";
@@ -23,12 +23,12 @@ export function GuionCampana({ campana, equipo }: { campana: Campana; equipo: Us
         {campana.guion ? (
           <p className="whitespace-pre-wrap text-base leading-relaxed text-slate-900">{campana.guion}</p>
         ) : (
-          <p className="text-sm text-slate-500">Esta campaña no tiene guion.</p>
+          <p className="text-sm text-slate-500">Este loop no tiene guion.</p>
         )}
       </Tarjeta>
 
       <div className="space-y-5">
-        <Tarjeta titulo="Sobre la campaña">
+        <Tarjeta titulo="Sobre el loop">
           {campana.descripcion && <p className="mb-4 whitespace-pre-wrap text-sm text-slate-700">{campana.descripcion}</p>}
           <dl className="grid grid-cols-2 gap-4">
             <Dato etiqueta="Máximo de intentos">{num(campana.max_intentos)}</Dato>

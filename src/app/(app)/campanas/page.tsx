@@ -10,6 +10,7 @@ import { ordenarCampanas, rangoFechas } from "@/components/campanas/datos";
 import { Aviso, Boton, Campo, Cargando, Encabezado, Entrada, Insignia, Pestanas, Selector, Vacio, cx, useAvisar } from "@/components/ui";
 import { idsDe, recargarMisCampanas, useMisCampanas } from "@/lib/campanas";
 import type { MiCampana } from "@/lib/campanas";
+import { PrioridadLoops } from "@/components/senales/PrioridadLoops";
 import { useDatos } from "@/lib/datos";
 import { ESTADOS_CAMPANA, TIPOS_CAMPANA, num, pct } from "@/lib/formato";
 import { usePerfil } from "@/lib/perfil";
@@ -53,7 +54,7 @@ function TarjetaCampana({ campana, esAsesor, mia, misCargando, alRestaurar }: {
 
   const estado = ESTADOS_CAMPANA[campana.estado];
   const pendiente = cargando && !datos ? "…" : "—";
-  // El ejecutivo ve de un vistazo cuánto le falta; también quien tenga contactos asignados en la campaña.
+  // El ejecutivo ve de un vistazo cuánto le falta; también quien tenga contactos asignados en el loop.
   const verPendientes = esAsesor || (mia?.asignados ?? 0) > 0;
   const misPendientes = mia ? num(mia.pendientes) : misCargando ? "…" : "0";
 
@@ -81,7 +82,7 @@ function TarjetaCampana({ campana, esAsesor, mia, misCargando, alRestaurar }: {
         <div className="flex flex-wrap items-center gap-2">
           <Insignia tono="azul">{TIPOS_CAMPANA[campana.tipo] ?? campana.tipo}</Insignia>
           <Insignia tono={estado?.tono}>{estado?.etiqueta ?? campana.estado}</Insignia>
-          {campana.archivada && <Insignia tono="gris">Archivada</Insignia>}
+          {campana.archivada && <Insignia tono="gris">Archivado</Insignia>}
           {mia?.en_equipo && !esAsesor && <Insignia tono="morado">En mi equipo</Insignia>}
         </div>
         <h2 className="mt-2 text-lg font-semibold leading-snug text-slate-900">{campana.nombre}</h2>
@@ -123,6 +124,7 @@ function Rejilla({ campanas, esAsesor, mis, misCargando, alRestaurar }: {
 
 export default function PaginaCampanas() {
   const router = useRouter();
+  const [ordenando, setOrdenando] = useState(false);
   const { esAdmin, esAsesor } = usePerfil();
   const mis = useMisCampanas();
   const { datos, cargando, error, recargar } = useDatos(async () => {
@@ -137,16 +139,16 @@ export default function PaginaCampanas() {
     </Aviso>
   );
 
-  // Ejecutivo y supervisor: la base de datos ya devuelve solo sus campañas.
+  // Ejecutivo y supervisor: la base de datos ya devuelve solo sus loops.
   if (!esAdmin) {
     return (
       <>
-        <Encabezado titulo="Mis campañas" descripcion="Las campañas en las que usted trabaja. Elija una para ver su avance, sus contactos y su guion." />
+        <Encabezado titulo="Mis loops" descripcion="Los loops en las que usted trabaja. Elija una para ver su avance, sus contactos y su guion." />
         {avisoError}
-        {!datos && cargando && <Cargando texto="Cargando campañas…" />}
+        {!datos && cargando && <Cargando texto="Cargando loops…" />}
         {datos && datos.length === 0 && (
-          <Vacio titulo="Todavía no está asignado a ninguna campaña.">
-            Pida al administrador que lo agregue al equipo de la campaña.
+          <Vacio titulo="Todavía no está asignado a ningún loop.">
+            Pida al administrador que lo agregue al equipo del loop.
           </Vacio>
         )}
         {datos && datos.length > 0 && (
@@ -158,14 +160,16 @@ export default function PaginaCampanas() {
 
   return (
     <>
-      <Encabezado titulo="Campañas" descripcion="Elija una campaña para ver su avance, sus contactos y su guion.">
-        <Boton onClick={() => router.push("/campanas/nueva")}>Nueva campaña</Boton>
+      <Encabezado titulo="Loops" descripcion="Elija un loop para ver su avance, sus contactos y su guion.">
+        <Boton variante="secundario" onClick={() => setOrdenando(true)}>Ordenar prioridad</Boton>
+        <Boton onClick={() => router.push("/campanas/nueva")}>Nuevo loop</Boton>
       </Encabezado>
+      {ordenando && <PrioridadLoops onCerrar={() => setOrdenando(false)} onGuardado={() => setOrdenando(false)} />}
       {avisoError}
-      {!datos && cargando && <Cargando texto="Cargando campañas…" />}
+      {!datos && cargando && <Cargando texto="Cargando loops…" />}
       {datos && datos.length === 0 && (
         <>
-          <Vacio titulo="Aún no hay campañas">Cree la primera con el botón «Nueva campaña».</Vacio>
+          <Vacio titulo="Aún no hay loops">Cree la primera con el botón «Nuevo loop».</Vacio>
           <InterruptorArchivados className="mt-3" />
         </>
       )}
@@ -190,10 +194,10 @@ function VistaAdmin({ campanas, mis, misCargando, misError, alRestaurar }: {
     alRestaurar();
   }
 
-  if (misCargando && !misError) return <Cargando texto="Cargando campañas…" />;
+  if (misCargando && !misError) return <Cargando texto="Cargando loops…" />;
 
   const mias = idsDe(mis);
-  // Por defecto: "Mis campañas" si está en algún equipo; si no, "Todas".
+  // Por defecto: "Mis loops" si está en algún equipo; si no, "Todas".
   const vista: Vista = elegida ?? (mias.size > 0 ? "mias" : "todas");
   const buscado = plano(texto);
   // Las archivadas solo llegan con «Mostrar archivados» y se muestran aparte, debajo de la lista
@@ -219,12 +223,12 @@ function VistaAdmin({ campanas, mis, misCargando, misError, alRestaurar }: {
           valor={vista}
           onCambio={setElegida}
           opciones={[
-            { valor: "mias", etiqueta: "Mis campañas", cuenta: propias.length },
+            { valor: "mias", etiqueta: "Mis loops", cuenta: propias.length },
             { valor: "todas", etiqueta: "Todas", cuenta: filtradas.length },
           ]}
         />
         <Campo etiqueta="Buscar" className="w-full sm:w-64">
-          <Entrada type="search" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Nombre de la campaña" autoComplete="off" />
+          <Entrada type="search" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Nombre del loop" autoComplete="off" />
         </Campo>
         <Campo etiqueta="Estado" className="w-full sm:w-56">
           <Selector value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value as FiltroEstado)}>
@@ -238,23 +242,23 @@ function VistaAdmin({ campanas, mis, misCargando, misError, alRestaurar }: {
       </div>
       {verArchivados && (
         <Aviso tipo="alerta" className="mb-4">
-          Las campañas archivadas ({archivadas.length}) se muestran aparte, al final de la página. Use «Restaurar» para devolverlas a la lista.
+          Los loops archivados ({archivadas.length}) se muestran aparte, al final de la página. Use «Restaurar» para devolverlos a la lista.
         </Aviso>
       )}
       {restaurada && <AvisoRestaurada campana={restaurada} onCerrar={() => setRestaurada(null)} />}
 
-      {misError && vista === "mias" && <Aviso tipo="error" className="mb-4">No se pudieron cargar sus campañas: {misError}</Aviso>}
+      {misError && vista === "mias" && <Aviso tipo="error" className="mb-4">No se pudieron cargar sus loops: {misError}</Aviso>}
 
       {lista.length === 0 ? (
         vista === "mias" && !hayFiltros && mias.size === 0 ? (
-          <Vacio titulo="No está en el equipo de ninguna campaña">
-            Como administrador ve todas en la pestaña «Todas». Agréguese al equipo de una campaña si también va a trabajarla.
+          <Vacio titulo="No está en el equipo de ningún loop">
+            Como administrador ve todas en la pestaña «Todas». Agréguese al equipo de un loop si también va a trabajarla.
           </Vacio>
         ) : (
-          <Vacio titulo="Ninguna campaña coincide">
+          <Vacio titulo="Ninguna loop coincide">
             {hayFiltros
               ? "Cambie la búsqueda o el filtro de estado."
-              : "No hay campañas abiertas. Elija «Todas, incluso cerradas» en Estado para ver las cerradas."}
+              : "No hay loops abiertas. Elija «Todas, incluso cerradas» en Estado para ver las cerradas."}
           </Vacio>
         )
       ) : (
@@ -265,7 +269,7 @@ function VistaAdmin({ campanas, mis, misCargando, misError, alRestaurar }: {
         <section className="mt-8" aria-labelledby="titulo-archivadas">
           <h2 id="titulo-archivadas" className="mb-3 text-base font-semibold text-slate-900">Archivadas ({archivadas.length})</h2>
           {archivadas.length === 0 ? (
-            <p className="text-sm text-slate-600">{buscado ? "Ninguna campaña archivada coincide con la búsqueda." : "No hay campañas archivadas."}</p>
+            <p className="text-sm text-slate-600">{buscado ? "Ningún loop archivado coincide con la búsqueda." : "No hay loops archivados."}</p>
           ) : (
             <Rejilla campanas={archivadas} esAsesor={false} mis={mis} misCargando={misCargando} alRestaurar={alRestaurarCampana} />
           )}

@@ -1,6 +1,6 @@
 "use client";
 
-// Cupones por campaña. Solo supervisor y administrador.
+// Cupones por loop. Solo supervisor y administrador.
 import { useState } from "react";
 import { SoloRol } from "@/components/SoloRol";
 import { CuponesCampana } from "@/components/cupones/CuponesCampana";
@@ -25,7 +25,7 @@ function Cupones() {
     return (data ?? []) as CampanaCupones[];
   }, []);
 
-  // Se espera también a "Mis campañas" para preseleccionar una de las suyas.
+  // Se espera también a "Mis loops" para preseleccionar una de las suyas.
   if (!datos || (mis.cargando && !mis.error)) {
     if (error) {
       return (
@@ -38,8 +38,8 @@ function Cupones() {
   }
   if (datos.length === 0) {
     return (
-      <Vacio titulo="Ninguna campaña usa cupones">
-        El administrador puede activar los cupones al crear o editar una campaña.
+      <Vacio titulo="Ninguna loop usa cupones">
+        El administrador puede activar los cupones al crear o editar un loop.
       </Vacio>
     );
   }
@@ -51,7 +51,7 @@ function Cupones() {
   return (
     <div className="space-y-5">
       {lista.length > 1 ? (
-        <Campo etiqueta="Campaña" className="w-full sm:w-96">
+        <Campo etiqueta="Loop" className="w-full sm:w-96">
           <Selector value={campana.id} onChange={(e) => setElegida(e.target.value)}>
             <OpcionesCampana
               campanas={lista} mias={mias}
@@ -61,10 +61,10 @@ function Cupones() {
         </Campo>
       ) : (
         <p className="text-sm text-slate-600">
-          Campaña: <strong className="text-slate-900">{campana.nombre}</strong>
+          Loop: <strong className="text-slate-900">{campana.nombre}</strong>
         </p>
       )}
-      {/* La clave reinicia búsqueda, filtro y página al cambiar de campaña. */}
+      {/* La clave reinicia búsqueda, filtro y página al cambiar de loop. */}
       <CuponesCampana key={campana.id} campanaId={campana.id} />
     </div>
   );

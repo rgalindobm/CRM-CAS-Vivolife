@@ -142,9 +142,9 @@ export const TIPOS_CAMPANA: Record<TipoCampana, string> = {
 
 export const ESTADOS_CAMPANA: Record<EstadoCampana, { etiqueta: string; tono: Tono }> = {
   borrador: { etiqueta: "Borrador", tono: "gris" },
-  activa: { etiqueta: "Activa", tono: "verde" },
-  pausada: { etiqueta: "Pausada", tono: "ambar" },
-  cerrada: { etiqueta: "Cerrada", tono: "rojo" },
+  activa: { etiqueta: "Activo", tono: "verde" },
+  pausada: { etiqueta: "Pausado", tono: "ambar" },
+  cerrada: { etiqueta: "Cerrado", tono: "rojo" },
 };
 
 export const ROLES: Record<Rol, string> = {
@@ -174,7 +174,7 @@ export const ACCIONES: Record<string, string> = {
   cargar_base: "Cargó base",
   asignar: "Asignó contactos",
   repartir: "Repartió contactos",
-  guardar_campana: "Guardó campaña",
+  guardar_campana: "Guardó loop",
   reabrir_caso: "Reabrió caso",
   no_contactar: "Marcó no contactar",
   importar_canjes: "Importó canjes de cupones",
@@ -183,8 +183,8 @@ export const ACCIONES: Record<string, string> = {
   generar_acceso: "Generó acceso",
   codigo_fijo: "Cambió su código fijo",
   reasignar_asesor: "Reasignó contactos",
-  archivar_campana: "Archivó campaña",
-  desarchivar_campana: "Restauró campaña",
+  archivar_campana: "Archivó loop",
+  desarchivar_campana: "Restauró loop",
   archivar_usuario: "Archivó usuario",
   desarchivar_usuario: "Restauró usuario",
   generar_llave: "Generó llave",
@@ -200,11 +200,11 @@ export const ACCIONES: Record<string, string> = {
 
 export const ENTIDADES: Record<string, string> = {
   crm_usuarios: "Usuario",
-  crm_campanas: "Campaña",
+  crm_campanas: "Loop",
   crm_resultados: "Resultado",
   crm_motivos: "Motivo",
   crm_contactos: "Contacto",
-  crm_campana_contactos: "Contacto en campaña",
+  crm_campana_contactos: "Contacto en loop",
   crm_cupones: "Cupón",
   crm_refuerzos_whatsapp: "Refuerzo de WhatsApp",
   crm_productos: "Producto",
@@ -217,13 +217,13 @@ export const ENTIDADES: Record<string, string> = {
 
 export const ESTADOS_SENAL: Record<EstadoSenal, { etiqueta: string; tono: Tono; ayuda: string }> = {
   nueva: { etiqueta: "Recibida", tono: "gris", ayuda: "Recibida, todavía sin procesar." },
-  caso_creado: { etiqueta: "Caso creado", tono: "verde", ayuda: "Se creó un caso nuevo en la cola de la campaña." },
+  caso_creado: { etiqueta: "Caso creado", tono: "verde", ayuda: "Se creó un caso nuevo en la cola del loop." },
   caso_actualizado: { etiqueta: "Caso ya abierto", tono: "azul", ayuda: "La persona ya tenía un caso abierto; se actualizó con la señal." },
   caso_reabierto: { etiqueta: "Caso reabierto", tono: "verde", ayuda: "El caso anterior estaba cerrado y volvió a la cola." },
   caso_cerrado: { etiqueta: "Caso cerrado", tono: "verde", ayuda: "La señal avisó que ya se resolvió (por ejemplo, pagó) y el caso se cerró solo." },
   sin_regla: { etiqueta: "Sin regla", tono: "ambar", ayuda: "No hay una regla activa para esta señal. Cree la regla y pulse «Reprocesar»." },
   no_contactar: { etiqueta: "No contactar", tono: "rojo", ayuda: "La persona pidió que no la contacten. No se creó caso." },
-  descartada: { etiqueta: "Descartada", tono: "gris", ayuda: "La persona ya tuvo un caso en la campaña y la regla no lo reabre todavía." },
+  descartada: { etiqueta: "Descartada", tono: "gris", ayuda: "La persona ya tuvo un caso en el loop y la regla no lo reabre todavía." },
   invalida: { etiqueta: "Inválida", tono: "rojo", ayuda: "Faltaba el nombre o un teléfono válido." },
 };
 
@@ -235,7 +235,7 @@ export const TIPOS_CANAL: Record<TipoCanal, string> = {
 };
 
 export const TIPOS_DESTINO: Record<TipoDestino, string> = {
-  campana: "Otro equipo (campaña)",
+  campana: "Otro equipo (loop)",
   telefono: "Teléfono",
   whatsapp: "WhatsApp",
   ticket: "Ticket",

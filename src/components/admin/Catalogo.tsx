@@ -424,7 +424,7 @@ function ModalEliminar({ tipo, fila, onCerrar, onHecho }: {
       <p className="text-sm text-slate-700">
         ¿Eliminar <strong>«{fila.nombre}»</strong>? Solo se puede eliminar si nunca se usó en una gestión; si ya se usó,
         desactívelo.
-        {tipo === "resultados" && " Al eliminarlo también se quita de las campañas donde esté marcado."}
+        {tipo === "resultados" && " Al eliminarlo también se quita de los loops donde esté marcado."}
       </p>
       {error && <Aviso tipo="error" className="mt-3">{error}</Aviso>}
       {enUso && !fila.activo && <p className="mt-3 text-sm text-slate-600">Este {cfg.singular} ya está inactivo.</p>}

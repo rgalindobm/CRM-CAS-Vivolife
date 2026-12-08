@@ -60,3 +60,14 @@ Punto de partida para definir con negocio. La columna «Dato en Fabric» indica 
 - **Resultados.** Cada caso cuenta en el loop bajo el que se trabaja; el tablero de Loops indica cuántas personas más
   cumplen un loop pero se atienden en otro de mayor prioridad.
 - Prueba: `scripts/prueba-prioridad-local.sql`.
+
+## La campaña es el loop (crm_28)
+
+Para quien usa el CRM hay una sola unidad de trabajo: el **loop**. Es la campaña de siempre (`crm_campanas`): tiene equipo,
+guion, tope de intentos, resultados, su propia base cargada (Excel), una **prioridad** (1 se atiende primero) y un color.
+En el menú, «Campañas» se llama «Loops». Los loops por filtro sobre la base del producto (`crm_reglas`, pantallas
+`/loops`, `/base` y `/senales`) siguen en el código y en la base de datos, pero ya no aparecen en el menú.
+
+- Cada caso toma la prioridad de su loop y, dentro, se ordena de mayor a menor monto.
+- «Ordenar prioridad» (en la lista de loops) reordena todos los loops de un producto; las bandejas lo siguen en el acto.
+- Una persona cargada en dos loops tiene un caso en cada uno; la ficha muestra los otros loops en que está.

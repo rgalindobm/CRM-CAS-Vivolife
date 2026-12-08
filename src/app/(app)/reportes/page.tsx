@@ -55,7 +55,7 @@ function ReporteDiario({ campanas, mias, campanaInicial }: {
     return data as Dashboard;
   }, [campanaId, dia]);
 
-  // No se muestran números de otra campaña u otro día mientras llega la respuesta.
+  // No se muestran números de otro loop u otro día mientras llega la respuesta.
   const d = datos && datos.campana.id === campanaId && datos.filtros.desde === dia ? datos : null;
 
   async function descargar() {
@@ -79,7 +79,7 @@ function ReporteDiario({ campanas, mias, campanaInicial }: {
   return (
     <Tarjeta titulo="Reporte diario para Vivolife">
       <div className="flex flex-wrap items-end gap-3">
-        <Campo etiqueta="Campaña" className="w-full sm:mb-5 sm:w-80">
+        <Campo etiqueta="Loop" className="w-full sm:mb-5 sm:w-80">
           <Selector value={campanaId} onChange={(e) => setCampanaId(e.target.value)}>
             <OpcionesCampana campanas={campanas} mias={mias} etiqueta={etiquetaCampana} />
           </Selector>
@@ -131,12 +131,12 @@ function ReporteDiario({ campanas, mias, campanaInicial }: {
                 <Indicador etiqueta="Sin contacto" valor={num(d.foto.sin_contacto)} detalle="Llamados que no han contestado" />
               </Rejilla>
               {d.periodo.gestiones === 0 && (
-                <Aviso tipo="alerta" className="mt-3">No hay gestiones registradas en esta campaña el {fecha(dia)}.</Aviso>
+                <Aviso tipo="alerta" className="mt-3">No hay gestiones registradas en este loop el {fecha(dia)}.</Aviso>
               )}
             </section>
 
             <section>
-              <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-700">Acumulado de la campaña</h3>
+              <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-700">Acumulado del loop</h3>
               <Rejilla>
                 <Indicador
                   etiqueta="Base" valor={num(bv.cargados)}
@@ -171,7 +171,7 @@ function ReporteDiario({ campanas, mias, campanaInicial }: {
 type TipoExport = "gestiones" | "casos" | "cupones";
 const TIPOS: { valor: TipoExport; etiqueta: string; archivo: string }[] = [
   { valor: "gestiones", etiqueta: "Gestiones", archivo: "Gestiones" },
-  { valor: "casos", etiqueta: "Contactos de campaña", archivo: "Contactos" },
+  { valor: "casos", etiqueta: "Contactos de loop", archivo: "Contactos" },
   { valor: "cupones", etiqueta: "Cupones", archivo: "Cupones" },
 ];
 
@@ -193,12 +193,12 @@ function Exportar({ campanas, mias, asesores, campanaInicial }: {
   const esCupones = tipo === "cupones";
   const conCupones = campanas.filter((c) => c.usa_cupones);
   const opciones = esCupones ? conCupones : campanas;
-  // Los cupones siempre se exportan de una campaña concreta.
+  // Los cupones siempre se exportan de un loop concreta.
   const campanaId = esCupones ? (conCupones.some((c) => c.id === campana) ? campana : conCupones[0]?.id ?? "") : campana;
   const rangoInvalido = Boolean(desde && hasta && desde > hasta);
   const bloqueado = rangoInvalido || (esCupones && !campanaId);
 
-  /** El administrador que exporta «Todas» confirma primero: el archivo trae datos de todas las campañas. */
+  /** El administrador que exporta «Todas» confirma primero: el archivo trae datos de todas los loops. */
   function pedirExportar() {
     if (esAdmin && !campanaId) setConfirmarTodas(true);
     else void exportar();
@@ -250,10 +250,10 @@ function Exportar({ campanas, mias, asesores, campanaInicial }: {
             {TIPOS.map((t) => <option key={t.valor} value={t.valor}>{t.etiqueta}</option>)}
           </Selector>
         </Campo>
-        <Campo etiqueta="Campaña">
+        <Campo etiqueta="Loop">
           <Selector value={campanaId} onChange={(e) => setCampana(e.target.value)} disabled={esCupones && conCupones.length === 0}>
             {!esCupones && <option value="">Todas</option>}
-            {esCupones && conCupones.length === 0 && <option value="">Ninguna campaña usa cupones</option>}
+            {esCupones && conCupones.length === 0 && <option value="">Ninguna loop usa cupones</option>}
             <OpcionesCampana campanas={opciones} mias={mias} etiqueta={etiquetaCampana} />
           </Selector>
         </Campo>
@@ -277,8 +277,8 @@ function Exportar({ campanas, mias, asesores, campanaInicial }: {
 
       <p className="mt-2 text-xs text-slate-500">
         {tipo === "gestiones" && "Una fila por llamada registrada. Sin fechas se exportan todas las gestiones."}
-        {tipo === "casos" && "Una fila por contacto en la campaña, con su estado y los datos adicionales de la base. Las fechas filtran por la última gestión; sin fechas se exportan todos."}
-        {tipo === "cupones" && "Todos los cupones de la campaña con su estado, contacto y canje."}
+        {tipo === "casos" && "Una fila por contacto en el loop, con su estado y los datos adicionales de la base. Las fechas filtran por la última gestión; sin fechas se exportan todos."}
+        {tipo === "cupones" && "Todos los cupones del loop con su estado, contacto y canje."}
       </p>
       {rangoInvalido && <Aviso tipo="error" className="mt-3">La fecha &quot;desde&quot; no puede ser posterior a la fecha &quot;hasta&quot;.</Aviso>}
 
@@ -300,7 +300,7 @@ function Exportar({ campanas, mias, asesores, campanaInicial }: {
       )}
 
       <Modal
-        abierto={confirmarTodas} titulo="¿Exportar todas las campañas?" onCerrar={() => setConfirmarTodas(false)}
+        abierto={confirmarTodas} titulo="¿Exportar todas los loops?" onCerrar={() => setConfirmarTodas(false)}
         pie={
           <>
             <Boton variante="secundario" onClick={() => setConfirmarTodas(false)}>Cancelar</Boton>
@@ -310,13 +310,13 @@ function Exportar({ campanas, mias, asesores, campanaInicial }: {
       >
         <p className="text-sm text-slate-800">
           Va a exportar <strong>{(TIPOS.find((t) => t.valor === tipo)?.etiqueta ?? "datos").toLowerCase()}</strong> de{" "}
-          <strong>todas las campañas</strong>
+          <strong>todas los loops</strong>
           {desde || hasta ? ` (${[desde && `desde ${fecha(desde)}`, hasta && `hasta ${fecha(hasta)}`].filter(Boolean).join(" ")})` : " sin filtro de fechas"}
           {asesor ? `, solo de ${asesores.find((a) => a.id === asesor)?.nombre ?? "el ejecutivo elegido"}` : ""}.
         </p>
         <p className="mt-2 text-sm text-slate-700">
           El archivo puede ser grande y trae datos personales de clientes (nombres y teléfonos). La exportación queda
-          registrada en el historial. Si solo necesita una campaña, cancele y elíjala en «Campaña».
+          registrada en el historial. Si solo necesita un loop, cancele y elíjala en «Loop».
         </p>
       </Modal>
     </Tarjeta>
@@ -342,7 +342,7 @@ function Reportes() {
     };
   }, []);
 
-  // Se espera también a "Mis campañas" para elegir bien la campaña inicial.
+  // Se espera también a "Mis loops" para elegir bien el loop inicial.
   if (!datos || (mis.cargando && !mis.error)) {
     if (error) {
       return (
@@ -354,12 +354,12 @@ function Reportes() {
     return cargando ? <Cargando /> : null;
   }
   if (datos.campanas.length === 0) {
-    return <Vacio titulo="Todavía no hay campañas">Cuando exista una campaña podrá generar su reporte y sus exportaciones.</Vacio>;
+    return <Vacio titulo="Todavía no hay loops">Cuando exista un loop podrá generar su reporte y sus exportaciones.</Vacio>;
   }
 
   const mias = idsDe(mis.campanas);
   const campanas = miasPrimero(datos.campanas, mias);
-  // Si solo ve una campaña, esa; si no, la de la dirección, luego una suya activa.
+  // Si solo ve un loop, esa; si no, la de la dirección, luego una suya activa.
   const inicial =
     campanas.find((c) => c.id === campanaUrl) ??
     campanaPreferida(campanas, mias) ??
@@ -367,7 +367,7 @@ function Reportes() {
 
   return (
     <div className="space-y-5">
-      {/* La clave reinicia la selección si se llega con otra campaña en la dirección. */}
+      {/* La clave reinicia la selección si se llega con otro loop en la dirección. */}
       <ReporteDiario key={`r-${inicial.id}`} campanas={campanas} mias={mias} campanaInicial={inicial.id} />
       <Exportar key={`e-${inicial.id}`} campanas={campanas} mias={mias} asesores={datos.asesores} campanaInicial={inicial.id} />
     </div>

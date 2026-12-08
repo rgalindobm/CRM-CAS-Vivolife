@@ -1,6 +1,6 @@
 "use client";
 
-// Refuerzos de WhatsApp de una campaña (mora): lista, registro a mano e importación desde Excel.
+// Refuerzos de WhatsApp de un loop (mora): lista, registro a mano e importación desde Excel.
 import Link from "next/link";
 import { useState } from "react";
 import { Aviso, Boton, Cargando, Insignia, Modal, Paginacion, Tabla, Td, Th, Vacio, cx, useAvisar } from "@/components/ui";

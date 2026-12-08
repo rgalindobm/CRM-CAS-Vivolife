@@ -69,8 +69,8 @@ select pg_temp.exigir((select cc.regla_id = :'mora60' and cc.prioridad = 1
 select set_config('request.jwt.claims', :'eje', false) \gset x_
 set role authenticated;
 select pg_temp.exigir((select jsonb_agg(jsonb_build_array(nombre, prioridad, disponibles) order by prioridad)
-     = '[["P Mora 60",1,2],["P Tarjeta por vencer",2,3],["P Mora 30",3,1]]'::jsonb from public.crm_mi_bandeja_loops()),
-  'el ejecutivo ve su bandeja agrupada por loop, en orden de prioridad');
+     = '[["P Cobranza",1,5],["P Preventivos",3,1]]'::jsonb from public.crm_mi_bandeja_loops()),
+  'el ejecutivo ve su bandeja agrupada por loop (campaña), en orden de prioridad');
 select pg_temp.exigir((select count(*) = 0 from public.crm_v_casos), 'el ejecutivo no ve casos de la cola que aún no ha tomado');
 select pg_temp.siguiente() as s1 \gset
 select pg_temp.siguiente() as s2 \gset
@@ -85,7 +85,7 @@ select pg_temp.exigir(:'s3' = 'Fer F' and :'s4' = 'Dani D' and :'s5' = 'Caro C',
   'luego el de prioridad 2: crédito antes que débito y, dentro de cada uno, mayor monto primero');
 select pg_temp.exigir(:'s6' = 'Edu E' and pg_temp.siguiente() = 'nadie', 'al final el de prioridad 3, aunque sea de otra campaña');
 select pg_temp.exigir((select jsonb_agg(jsonb_build_array(nombre, mios) order by prioridad)
-     = '[["P Mora 60",2],["P Tarjeta por vencer",3],["P Mora 30",1]]'::jsonb from public.crm_mi_bandeja_loops()),
+     = '[["P Cobranza",5],["P Preventivos",1]]'::jsonb from public.crm_mi_bandeja_loops()),
   'lo que tomó queda en su bandeja, separado por loop');
 select pg_temp.exigir(pg_temp.codigo(format('select public.crm_guardar_orden_loop(%L, %L)', :'mora60', 'monto')) = '42501',
   'un ejecutivo no puede cambiar el orden de un loop');
@@ -120,24 +120,50 @@ select pg_temp.exigir((select cc.regla_id = :'mora30' and cc.prioridad = 1 from 
    join public.crm_contactos k on k.id = cc.contacto_id where k.nombre = 'Beto B'),
   'al cambiar la prioridad de los loops, el caso pasa al loop que ahora manda');
 
--- Reordenar toda la lista de una vez; la sugerencia sale de la facturación de cada loop.
+-- La campaña es el loop: lista de prioridad y reordenar por campaña.
 select set_config('request.jwt.claims', :'eje', false) \gset x_
 set role authenticated;
-select pg_temp.exigir(pg_temp.codigo(format('select public.crm_ordenar_loops(array[%L]::uuid[])', :'tarjeta')) = '42501',
+select pg_temp.exigir(pg_temp.codigo(format('select public.crm_ordenar_loops(array[%L]::uuid[])', :'camp1')) = '42501',
   'un ejecutivo no puede reordenar los loops');
 reset role;
 select set_config('request.jwt.claims', :'admin', false) \gset x_
 set role authenticated;
-select pg_temp.exigir((select valor = 2000 and personas = 4 from public.crm_loops_prioridad() where regla_id = :'tarjeta')
-  and (select valor = 500 and personas = 1 from public.crm_loops_prioridad() where regla_id = :'mora60'),
+select pg_temp.exigir((select valor = 2500 and personas = 5 from public.crm_loops_prioridad() where campana_id = :'camp1')
+  and (select personas = 0 from public.crm_loops_prioridad() where campana_id = :'camp2'),
   'la lista de prioridad trae las personas y la facturación de cada loop');
-select public.crm_ordenar_loops(array[:'tarjeta', :'mora60', :'mora30']::uuid[]);
+select public.crm_ordenar_loops(array[:'camp2', :'camp1']::uuid[]);
 reset role;
-select pg_temp.exigir((select prioridad = 1 from public.crm_reglas where id = :'tarjeta')
-  and (select prioridad = 2 from public.crm_reglas where id = :'mora60') and (select prioridad = 3 from public.crm_reglas where id = :'mora30')
-  and (select cc.regla_id = :'mora60' and cc.prioridad = 2 from public.crm_campana_contactos cc
-       join public.crm_contactos k on k.id = cc.contacto_id where k.nombre = 'Beto B'),
-  'al reordenar la lista, los loops toman la nota 1, 2, 3 y los casos abiertos los siguen');
+select pg_temp.exigir((select prioridad = 1 from public.crm_campanas where id = :'camp2')
+  and (select prioridad = 2 from public.crm_campanas where id = :'camp1')
+  and (select prioridad = 2 from public.crm_reglas where id = :'mora60') and (select prioridad = 1 from public.crm_reglas where id = :'mora30'),
+  'al reordenar la lista, los loops toman la nota 1, 2, 3 en ese orden');
+
+-- Base cargada directo al loop (sin filtro): el caso toma la prioridad de su loop y se ordena por monto.
+insert into public.crm_contactos (nombre, telefono, fuente) values ('Gil G', '55557101', 'prueba'), ('Hilda H', '55557102', 'prueba');
+insert into public.crm_campana_contactos (campana_id, contacto_id, estado, monto_pendiente)
+select :'camp2', k.id, 'nuevo', case k.nombre when 'Gil G' then 300 else 700 end from public.crm_contactos k where k.nombre in ('Gil G', 'Hilda H');
+insert into public.crm_campana_contactos (campana_id, contacto_id, estado, monto_pendiente)
+select :'camp1', k.id, 'nuevo', 50 from public.crm_contactos k where k.nombre = 'Gil G';
+select pg_temp.exigir((select bool_and(cc.prioridad = 1 and cc.orden_loop = -cc.monto_pendiente) from public.crm_campana_contactos cc
+   join public.crm_contactos k on k.id = cc.contacto_id where cc.campana_id = :'camp2' and k.nombre in ('Gil G', 'Hilda H')),
+  'un caso cargado al loop toma su prioridad y se ordena de mayor a menor monto');
+select set_config('request.jwt.claims', :'eje', false) \gset x_
+set role authenticated;
+select pg_temp.siguiente() as t1 \gset
+select pg_temp.siguiente() as t2 \gset
+select pg_temp.exigir(:'t1' = 'Hilda H' and :'t2' = 'Gil G', 'la cola entrega primero el loop 1 y, dentro, el de mayor monto');
+select pg_temp.exigir((select jsonb_array_length(loops) = 2 and loops -> 0 ->> 'nombre' = 'P Preventivos' and loops -> 1 ->> 'nombre' = 'P Cobranza'
+   from public.crm_v_casos where nombre = 'Gil G' and campana = 'P Preventivos'),
+  'la ficha muestra el loop del caso y los otros loops en que está la persona');
+reset role;
+select set_config('request.jwt.claims', :'admin', false) \gset x_
+set role authenticated;
+select public.crm_guardar_prioridad_loop(:'camp2', 7, 'verde');
+reset role;
+select pg_temp.exigir((select bool_and(cc.prioridad = 7) from public.crm_campana_contactos cc join public.crm_contactos k on k.id = cc.contacto_id
+   where cc.campana_id = :'camp2' and k.nombre in ('Gil G', 'Hilda H'))
+  and (select color = 'verde' from public.crm_campanas where id = :'camp2'),
+  'al cambiar la nota del loop, sus casos abiertos la siguen');
 select pg_temp.exigir((select count(*) = 0 from pg_class c join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'public' and c.relkind = 'v' and c.relname like 'crm\_%'
      and not coalesce(c.reloptions @> array['security_invoker=true'], false)),

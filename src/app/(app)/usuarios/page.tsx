@@ -22,8 +22,8 @@ const ROLES_ORDEN: Rol[] = ["asesor", "supervisor", "admin"];
 
 const DESCRIPCION_ROLES: Record<Rol, string> = {
   asesor: "ve y registra solo sus contactos asignados.",
-  supervisor: "ve y gestiona sus campañas y a su equipo: carga bases, asigna, exporta, maneja cupones y ve el avance por ejecutivo.",
-  admin: "ve y gestiona todas las campañas, y además administra campañas, usuarios, resultados y motivos.",
+  supervisor: "ve y gestiona sus loops y a su equipo: carga bases, asigna, exporta, maneja cupones y ve el avance por ejecutivo.",
+  admin: "ve y gestiona todas los loops, y además administra loops, usuarios, resultados y motivos.",
 };
 
 const FILA_PROPIA = "Es su usuario: pida a otro administrador los cambios de rol o acceso.";
@@ -100,7 +100,7 @@ function Usuarios() {
     return data as Usuario[];
   }, []);
 
-  // En qué campañas está cada persona (equipo). Se pide aparte para que la lista aparezca de inmediato.
+  // En qué loops está cada persona (equipo). Se pide aparte para que la lista aparezca de inmediato.
   const equipos = useDatos(async () => {
     const [eq, camp] = await Promise.all([
       supabase().from("crm_campana_equipo").select("usuario_id, campana_id"),
@@ -297,7 +297,7 @@ function Usuarios() {
                   <tr>
                     <Th>Usuario</Th>
                     <Th>Rol</Th>
-                    <Th>Campañas (equipo)</Th>
+                    <Th>Loops (equipo)</Th>
                     <Th>Casos asignados</Th>
                     <Th>Estado</Th>
                     <Th className="text-right">Acciones</Th>
@@ -340,7 +340,7 @@ function Usuarios() {
                       <dd>{controlRol(u)}</dd>
                     </div>
                     <div>
-                      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-600">Campañas (equipo)</dt>
+                      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-600">Loops (equipo)</dt>
                       <dd className="text-slate-800">{celdaEquipo(u)}</dd>
                     </div>
                     <div>
@@ -540,7 +540,7 @@ function ModalArchivar({ usuario, conteo, onCerrar, onHecho }: {
       <p className="text-sm text-slate-800">¿Archivar a <strong>{usuario.nombre}</strong> ({usuario.email})?</p>
       <p className="mt-2 text-sm text-slate-700">
         Pierde el acceso y su código fijo, sale de los equipos y de las listas. Su historial se conserva. Sus casos
-        asignados no se mueven: reasígnelos antes en Campañas &gt; Asignación.
+        asignados no se mueven: reasígnelos antes en Loops &gt; Asignación.
       </p>
       {conteo && conteo.pendientes > 0 && (
         <Aviso tipo="alerta" className="mt-3">

@@ -99,15 +99,15 @@ export function ImportarRefuerzos({ campanaId, onCerrar, onImportado }: {
             <Indicador etiqueta="Registrados" valor={num(resultado.registrados)} tono="verde" detalle={`De ${num(resultado.filas)} filas`} />
             <Indicador
               etiqueta="Sin coincidencia" valor={num(resultado.sin_coincidencia)} tono={resultado.sin_coincidencia > 0 ? "ambar" : undefined}
-              detalle="No están en esta campaña"
+              detalle="No están en este loop"
             />
             <Indicador etiqueta="Ya registrados" valor={num(repetidos)} detalle="Mismo contacto y fecha" />
           </div>
           {resultado.sin_coincidencia > 0 && (
             <div>
               <p className="text-sm text-slate-700">
-                Las filas sin coincidencia tienen un ID de suscripción o teléfono que no corresponde a ningún contacto de esta campaña.
-                Revise que el archivo sea de esta campaña y que los ID estén escritos igual que en la base.
+                Las filas sin coincidencia tienen un ID de suscripción o teléfono que no corresponde a ningún contacto de este loop.
+                Revise que el archivo sea de este loop y que los ID estén escritos igual que en la base.
               </p>
               {resultado.sin_coincidencia_ids.length > 0 && (
                 <>

@@ -15,7 +15,7 @@ interface ResultadoCanjes {
   canjeados: number;
   ya_canjeados: number;
   sin_canjear: number;
-  /** Códigos del archivo, tal como venían, que no existen en esta campaña. */
+  /** Códigos del archivo, tal como venían, que no existen en este loop. */
   no_encontrados: string[];
   /** Códigos que quedaron canjeados aunque no estaban asignados a ningún contacto. */
   canjeados_sin_asignar: string[];
@@ -129,7 +129,7 @@ export function ImportarCanjes({ campanaId, onCerrar, onImportado }: { campanaId
                 Códigos no encontrados ({num(resultado.no_encontrados.length)})
               </p>
               <p className="text-xs text-slate-600">
-                Son cupones que no pertenecen a esta campaña (por ejemplo, de otro programa de Vivolife). No se hizo nada con ellos.
+                Son cupones que no pertenecen a este loop (por ejemplo, de otro programa de Vivolife). No se hizo nada con ellos.
               </p>
               <ListaCodigos codigos={resultado.no_encontrados} />
             </div>

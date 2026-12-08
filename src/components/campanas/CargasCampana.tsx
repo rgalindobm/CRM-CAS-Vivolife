@@ -1,6 +1,6 @@
 "use client";
 
-// Pestaña Cargas (gestor): historial de bases subidas a la campaña.
+// Pestaña Cargas (gestor): historial de bases subidas al loop.
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Aviso, Boton, Cargando, Insignia, Paginacion, Tabla, Td, Th, Vacio, cx } from "@/components/ui";
@@ -29,7 +29,7 @@ function resumenCarga(c: Carga): string {
 export function CargasCampana({ campanaId, usuarios, archivada = false }: {
   campanaId: string;
   usuarios: Usuario[];
-  /** Campaña archivada: no se ofrece cargar (el servidor lo rechaza). */
+  /** Loop archivado: no se ofrece cargar (el servidor lo rechaza). */
   archivada?: boolean;
 }) {
   const router = useRouter();
@@ -56,7 +56,7 @@ export function CargasCampana({ campanaId, usuarios, archivada = false }: {
         {!archivada && <Boton onClick={irACargar}>Cargar base</Boton>}
       </div>
       {archivada && (
-        <Aviso tipo="alerta" className="mb-3">Esta campaña está archivada; restáurela antes de cargar una base.</Aviso>
+        <Aviso tipo="alerta" className="mb-3">Este loop está archivado; restáurelo antes de cargar una base.</Aviso>
       )}
 
       {error && <Aviso tipo="error" className="mb-3">{error}</Aviso>}
@@ -64,7 +64,7 @@ export function CargasCampana({ campanaId, usuarios, archivada = false }: {
 
       {datos && datos.total === 0 && (
         <Vacio titulo="Aún no se ha cargado ninguna base">
-          {archivada ? "La campaña está archivada." : "Suba el Excel o CSV de la campaña con el botón «Cargar base»."}
+          {archivada ? "El loop está archivado." : "Suba el Excel o CSV del loop con el botón «Cargar base»."}
         </Vacio>
       )}
 
@@ -129,7 +129,7 @@ export function CargasCampana({ campanaId, usuarios, archivada = false }: {
           <Paginacion pagina={pagina} porPagina={POR_PAGINA} total={datos.total} onCambio={setPagina} />
           <p className="mt-2 text-xs text-slate-600">
             Reactivados: casos resueltos que volvieron a venir como pendientes. Resueltos: casos que dejaron de venir en una base completa.
-            Bloqueados: contactos que ya están en otra campaña que quien cargó no administra; no se cargaron.
+            Bloqueados: contactos que ya están en otro loop que quien cargó no administra; no se cargaron.
           </p>
         </>
       )}

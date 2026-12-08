@@ -1,13 +1,12 @@
 "use client";
 
-// Inicio: la cola del día del usuario y, para supervisor/admin, el resumen de campañas activas.
+// Inicio: la cola del día del usuario y, para supervisor/admin, el resumen de loops activos.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CampanasActivas } from "@/components/asesor/CampanasActivas";
 import { EnlaceBoton } from "@/components/asesor/EnlaceBoton";
 import { LoopsDeCaso, NotaPrioridad } from "@/components/asesor/EtiquetaLoop";
-import { SelectorCampana } from "@/components/asesor/SelectorCampana";
 import { TarjetaCaso } from "@/components/asesor/TarjetaCaso";
 import { alClicFila } from "@/components/asesor/casos";
 import { PiePagina } from "@/components/asesor/PaginadorCasos";
@@ -42,12 +41,10 @@ const VACIOS: Record<Pestana, { titulo: string; texto: string }> = {
   tarde: { titulo: "Nada para más tarde", texto: "Aquí verá los contactos con llamada programada a futuro." },
 };
 
-/** Filtro de la cola: el ejecutivo y, si eligió una, la campaña. */
+/** Filtro de la cola: el ejecutivo y, si eligió una, el loop. */
 interface Filtro {
   asesorId: string;
   campana: string | null;
-  /** Loop elegido en la bandeja; "sin" = los casos que no vienen de un loop. */
-  loop: string | null;
 }
 
 type Grupo = Pestana | "compromisos_vencidos";
@@ -64,8 +61,6 @@ function consultaCola(grupo: Grupo, filtro: Filtro, ahora: string, hoy: string, 
     .eq("campana_estado", "activa")
     .eq("no_contactar", false);
   if (filtro.campana) base = base.eq("campana_id", filtro.campana);
-  if (filtro.loop === "sin") base = base.is("regla_id", null);
-  else if (filtro.loop) base = base.eq("regla_id", filtro.loop);
   switch (grupo) {
     case "vencidos":
       return base
@@ -150,10 +145,8 @@ export default function Inicio() {
   const [elegida, setElegida] = useState<Pestana | null>(null);
   const [pagina, setPagina] = useState(1);
   const [tomando, setTomando] = useState<string | null>(null);
-  // Loop elegido en la bandeja (null = todos).
-  const [loop, setLoop] = useState<string | null>(null);
 
-  // Campaña elegida para trabajar (se recuerda en este navegador). null = todas mis campañas.
+  // Loop elegida para trabajar (se recuerda en este navegador). null = todos mis loops.
   const claveLocal = `crm.inicio.campana.${perfil.id}`;
   const [guardada, setGuardada] = useState<string | null>(() => leerLocal(claveLocal));
   const mis = useMisCampanas();
@@ -175,7 +168,7 @@ export default function Inicio() {
     const sb = supabase();
     const ahora = new Date().toISOString();
     const hoy = hoyGT();
-    const filtro: Filtro = { asesorId: perfil.id, campana, loop };
+    const filtro: Filtro = { asesorId: perfil.id, campana };
     let gestionesHoy = sb.from("crm_gestiones").select("id", { count: "exact", head: true })
       .eq("asesor_id", perfil.id).gte("fecha_hora", inicioDia(hoy));
     if (campana) gestionesHoy = gestionesHoy.eq("campana_id", campana);
@@ -206,7 +199,7 @@ export default function Inicio() {
       siguiente,
       loops,
     };
-  }, [perfil.id, campana, loop]);
+  }, [perfil.id, campana]);
 
   // Mientras el usuario no elija, se abre la primera pestaña que tenga contactos.
   const cuentas = resumen.datos?.cuentas;
@@ -218,12 +211,12 @@ export default function Inicio() {
     const ahora = new Date().toISOString();
     const hoy = hoyGT();
     const desde = (pagina - 1) * POR_PAGINA;
-    const consulta = consultaCola(pestana, { asesorId: perfil.id, campana, loop }, ahora, hoy, "filas");
+    const consulta = consultaCola(pestana, { asesorId: perfil.id, campana }, ahora, hoy, "filas");
     const ordenada = ordenCola(consulta, pestana === "compromisos" ? "compromiso_fecha" : "proximo_contacto_en");
     const { data, count, error } = await ordenada.range(desde, desde + POR_PAGINA - 1);
     if (error) throw error;
     return { filas: (data ?? []) as unknown as Caso[], total: count ?? 0, ahora, hoy };
-  }, [perfil.id, campana, loop, pestana, pagina, resumenListo]);
+  }, [perfil.id, campana, pestana, pagina, resumenListo]);
 
   function recargar() {
     setPagina(1);
@@ -256,7 +249,7 @@ export default function Inicio() {
 
   const loopsBandeja = resumen.datos?.loops ?? [];
   // Lugar de cada loop en el barrido (1.º, 2.º…): da el tono de su nota de prioridad.
-  const lugares = new Map(loopsBandeja.filter((l) => l.regla_id).map((l, i) => [l.regla_id as string, i + 1]));
+  const lugares = new Map(loopsBandeja.map((l, i) => [l.campana_id, i + 1]));
   const disponibles = resumen.datos?.disponibles ?? [];
   const totalDisponibles = disponibles.reduce((s, d) => s + d.disponibles, 0);
   const filas = lista.datos?.filas ?? [];
@@ -336,7 +329,6 @@ export default function Inicio() {
         )}
       </section>
 
-      {conSelector && <SelectorCampana campanas={activas} valor={campana} onCambio={elegirCampana} />}
 
       {resumen.error && <Aviso tipo="error" className="mb-4">{resumen.error}</Aviso>}
 
@@ -344,22 +336,22 @@ export default function Inicio() {
         <section aria-label="Mi bandeja por loop" className="mb-4">
           <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-xs font-black uppercase tracking-wider text-blue-600">Mi bandeja, en orden de prioridad</h2>
-            {loop && <button type="button" onClick={() => { setLoop(null); setPagina(1); }} className="min-h-11 text-sm font-bold text-sky-700 underline lg:pointer-fine:min-h-0">Ver todos los loops</button>}
+            {campana && <button type="button" onClick={() => elegirCampana(null)} className="min-h-11 text-sm font-bold text-sky-700 underline lg:pointer-fine:min-h-0">Ver todos los loops</button>}
           </div>
           <ol className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
             {loopsBandeja.map((l, i) => {
-              const clave = l.regla_id ?? "sin";
-              const color = colorDeLoop({ id: l.regla_id, color: l.color });
-              const elegido = loop === clave;
+              const clave = l.campana_id;
+              const color = colorDeLoop({ id: l.campana_id, color: l.color });
+              const elegido = campana === clave;
               return (
                 <li key={clave}>
                   <button
                     type="button" aria-pressed={elegido}
-                    onClick={() => { setLoop(elegido ? null : clave); setPagina(1); }}
+                    onClick={() => elegirCampana(elegido ? null : clave)}
                     className={cx("flex h-full w-full items-start gap-3 rounded-xl border-l-8 bg-white p-3 text-left shadow-sm ring-1 ring-inset transition-shadow hover:shadow-md",
-                      color.borde, elegido ? "ring-2 ring-blue-600" : "ring-slate-200", loop && !elegido && "opacity-60")}
+                      color.borde, elegido ? "ring-2 ring-blue-600" : "ring-slate-200", campana && !elegido && "opacity-60")}
                   >
-                    <NotaPrioridad prioridad={l.prioridad} lugar={l.regla_id ? i + 1 : 99} />
+                    <NotaPrioridad prioridad={l.prioridad} lugar={i + 1} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-bold text-slate-900">{l.nombre}</span>
                       <span className="tabular block text-xs text-slate-600">
