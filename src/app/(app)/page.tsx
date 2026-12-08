@@ -21,6 +21,8 @@ import { fecha, fechaHora, hoyGT, inicioDia, num, q, telefono } from "@/lib/form
 import { usePerfil } from "@/lib/perfil";
 import { mensajeError, supabase } from "@/lib/supabase/client";
 import { colorDeLoop } from "@/lib/loops";
+import { promocionDe } from "@/lib/promocion";
+import { EtiquetaPromocion } from "@/components/asesor/PromocionCaso";
 import type { Caso, LoopBandeja } from "@/lib/tipos";
 
 type Pestana = "vencidos" | "compromisos" | "nuevos" | "tarde";
@@ -489,6 +491,7 @@ export default function Inicio() {
                           {c.nombre}
                         </Link>
                         {c.id_suscripcion && <p className="text-xs text-slate-600">ID {c.id_suscripcion}</p>}
+                        {promocionDe(c.datos_extra) && <EtiquetaPromocion promocion={promocionDe(c.datos_extra)!} className="mt-1 max-w-56" />}
                       </Td>
                       <Td className="tabular whitespace-nowrap font-medium">{telefono(c.telefono)}</Td>
                       <Td className="tabular whitespace-nowrap font-bold">{c.monto_pendiente !== null ? q(c.monto_pendiente) : "—"}</Td>

@@ -22,6 +22,9 @@ export const SENSIBLES = /(dpi|cui|identificacion|id_document|pasaporte|^nit$|nu
 
 /** Etiquetas legibles de los campos conocidos. */
 export const ETIQUETAS: Record<string, string> = {
+  // Promoción del cliente: se muestra destacada en la ficha y en la bandeja (src/lib/promocion.ts).
+  promocion: "Promoción", promo: "Promoción", codigo_promocion: "Código de promoción", cupon: "Cupón",
+  vigencia_promocion: "Vigencia de la promoción",
   // Vivolife 360 · estado_general_clientes
   estado_actual: "Estado", tipo_cliente: "Titular o adicional", fecha_creacion_suscripcion: "Fecha de alta",
   plan_name: "Plan", valor_suscripcion: "Valor de la suscripción", frecuencia_pago: "Frecuencia de pago",

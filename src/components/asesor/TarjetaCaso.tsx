@@ -9,7 +9,9 @@ import { ESTADOS_CASO, q, telefono } from "@/lib/formato";
 import type { Caso } from "@/lib/tipos";
 import { colorDeLoop } from "@/lib/loops";
 import { EnlaceBoton } from "./EnlaceBoton";
+import { promocionDe } from "@/lib/promocion";
 import { LoopsDeCaso } from "./EtiquetaLoop";
+import { EtiquetaPromocion } from "./PromocionCaso";
 
 export function TarjetaCaso({ caso, detalle, mostrarAsesor, seleccion, resaltar, lugares, textoBoton = "Gestionar" }: {
   caso: Caso;
@@ -25,6 +27,7 @@ export function TarjetaCaso({ caso, detalle, mostrarAsesor, seleccion, resaltar,
 }) {
   const href = `/contactos/${caso.id}`;
   const estado = ESTADOS_CASO[caso.estado];
+  const promocion = promocionDe(caso.datos_extra);
   return (
     <li
       className={cx(
@@ -72,6 +75,7 @@ export function TarjetaCaso({ caso, detalle, mostrarAsesor, seleccion, resaltar,
         </a>
       )}
 
+      {promocion && <div className="mt-1"><EtiquetaPromocion promocion={promocion} /></div>}
       <dl className="mt-1 space-y-0.5 text-sm text-slate-600">
         <div className="flex flex-wrap gap-x-2">
           <dt className="sr-only">Campaña</dt>

@@ -7,7 +7,9 @@ import { Aviso, Boton, Campo, Entrada, Insignia, Modal, Tarjeta, cx, useAvisar }
 import { ESTADOS_CASO, ESTADOS_TARJETA, fecha, fechaHora, num, q, telefono } from "@/lib/formato";
 import { mensajeError, supabase } from "@/lib/supabase/client";
 import type { Campana, CampoExtra, Caso } from "@/lib/tipos";
+import { promocionDe } from "@/lib/promocion";
 import { LoopsDeCaso } from "./EtiquetaLoop";
+import { AvisoPromocion } from "./PromocionCaso";
 
 function Dato({ etiqueta, children, className }: { etiqueta: string; children: ReactNode; className?: string }) {
   return (
@@ -135,8 +137,9 @@ export function DatosContacto({ caso, campana, hoy, mostrarAsesor, onCambio }: {
   const campos = Array.isArray(campana?.campos_extra) ? campana.campos_extra : [];
   const extra = caso.datos_extra ?? {};
   const definidos = campos.filter((c) => extra[c.clave] !== undefined && extra[c.clave] !== null && extra[c.clave] !== "");
+  const promocion = promocionDe(extra);
   const sueltos = Object.keys(extra).filter(
-    (k) => !campos.some((c) => c.clave === k) && extra[k] !== null && extra[k] !== ""
+    (k) => !campos.some((c) => c.clave === k) && !promocion?.claves.includes(k) && extra[k] !== null && extra[k] !== ""
       // La señal y el segmento ya se muestran arriba, en «Motivo del contacto».
       && !(caso.origen === "senal" && (k === "Señal" || k === "Segmento")),
   );
@@ -148,6 +151,7 @@ export function DatosContacto({ caso, campana, hoy, mostrarAsesor, onCambio }: {
       titulo="Datos del contacto"
       accion={<Boton variante="secundario" className="min-h-11" onClick={() => setCorrigiendo(true)}>Corregir datos</Boton>}
     >
+      {promocion && <AvisoPromocion promocion={promocion} />}
       {caso.loops && caso.loops.length > 0 ? (
         // El motivo del contacto es el loop: el primero es bajo el que se trabaja; los demás, otros que también cumple.
         <div className="mb-3 rounded-lg bg-blue-50 px-4 py-3 ring-1 ring-inset ring-blue-100">
