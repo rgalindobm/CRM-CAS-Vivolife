@@ -468,9 +468,9 @@ export default function Inicio() {
                   <Th>Teléfono</Th>
                   <Th>Valor</Th>
                   <Th>Intentos</Th>
-                  <Th>Último resultado</Th>
+                  <Th className="hidden 2xl:table-cell">Último resultado</Th>
                   <Th>{esCompromisos ? "Compromiso" : "Próximo contacto"}</Th>
-                  <Th><span className="sr-only">Acción</span></Th>
+                  <Th className="sticky right-0"><span className="sr-only">Acción</span></Th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -496,7 +496,7 @@ export default function Inicio() {
                       <Td className="tabular whitespace-nowrap font-medium">{telefono(c.telefono)}</Td>
                       <Td className="tabular whitespace-nowrap font-bold">{c.monto_pendiente !== null ? q(c.monto_pendiente) : "—"}</Td>
                       <Td className="tabular whitespace-nowrap">{c.intentos}/{c.max_intentos}</Td>
-                      <Td>{c.ultimo_resultado ?? "—"}</Td>
+                      <Td className="hidden 2xl:table-cell">{c.ultimo_resultado ?? "—"}</Td>
                       <Td className="whitespace-nowrap">
                         {esCompromisos ? (
                           <>
@@ -517,7 +517,8 @@ export default function Inicio() {
                           </>
                         )}
                       </Td>
-                      <Td className="text-right">
+                      {/* Fija a la derecha: el botón se ve aunque la tabla sea más ancha que la pantalla. */}
+                      <Td className={cx("sticky right-0 text-right", compromisoVencido ? "bg-amber-50" : "bg-white")}>
                         <EnlaceBoton href={`/contactos/${c.id}`} tamano="lg" className="py-2.5">Gestionar</EnlaceBoton>
                       </Td>
                     </tr>
