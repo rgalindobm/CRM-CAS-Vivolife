@@ -465,7 +465,6 @@ export default function Inicio() {
                   <Th>Contacto</Th>
                   <Th>Teléfono</Th>
                   <Th>Valor</Th>
-                  <Th>Campaña</Th>
                   <Th>Intentos</Th>
                   <Th>Último resultado</Th>
                   <Th>{esCompromisos ? "Compromiso" : "Próximo contacto"}</Th>
@@ -493,7 +492,6 @@ export default function Inicio() {
                       </Td>
                       <Td className="tabular whitespace-nowrap font-medium">{telefono(c.telefono)}</Td>
                       <Td className="tabular whitespace-nowrap font-bold">{c.monto_pendiente !== null ? q(c.monto_pendiente) : "—"}</Td>
-                      <Td>{c.campana}</Td>
                       <Td className="tabular whitespace-nowrap">{c.intentos}/{c.max_intentos}</Td>
                       <Td>{c.ultimo_resultado ?? "—"}</Td>
                       <Td className="whitespace-nowrap">
