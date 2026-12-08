@@ -20,6 +20,7 @@ const MENU: { href: string; etiqueta: string; roles: Rol[] }[] = [
   // El loop es el loop: equipo, guion, intentos, prioridad y su propia base.
   { href: "/campanas", etiqueta: "Loops", roles: ["asesor", "supervisor", "admin"] },
   { href: "/avances", etiqueta: "Avances", roles: ["supervisor", "admin"] },
+  { href: "/resultados", etiqueta: "Resultados", roles: ["admin"] },
   { href: "/escalamientos", etiqueta: "Escalamientos", roles: ["asesor", "supervisor", "admin"] },
   { href: "/cupones", etiqueta: "Cupones", roles: ["supervisor", "admin"] },
   { href: "/reportes", etiqueta: "Reportes", roles: ["supervisor", "admin"] },
