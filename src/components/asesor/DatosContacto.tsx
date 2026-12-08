@@ -7,6 +7,7 @@ import { Aviso, Boton, Campo, Entrada, Insignia, Modal, Tarjeta, cx, useAvisar }
 import { ESTADOS_CASO, ESTADOS_TARJETA, fecha, fechaHora, num, q, telefono } from "@/lib/formato";
 import { mensajeError, supabase } from "@/lib/supabase/client";
 import type { Campana, CampoExtra, Caso } from "@/lib/tipos";
+import { LoopsDeCaso } from "./EtiquetaLoop";
 
 function Dato({ etiqueta, children, className }: { etiqueta: string; children: ReactNode; className?: string }) {
   return (
@@ -147,14 +148,22 @@ export function DatosContacto({ caso, campana, hoy, mostrarAsesor, onCambio }: {
       titulo="Datos del contacto"
       accion={<Boton variante="secundario" className="min-h-11" onClick={() => setCorrigiendo(true)}>Corregir datos</Boton>}
     >
-      {caso.origen === "senal" && (caso.segmento || caso.senal_tipo) && (
-        <div className="mb-3 rounded-lg bg-violet-50 px-4 py-3 ring-1 ring-inset ring-violet-200">
-          <p className="text-xs font-medium uppercase tracking-wide text-violet-800">Motivo del contacto · {caso.producto}</p>
-          <p className="mt-0.5 break-words text-base font-semibold text-violet-950">
+      {caso.loops && caso.loops.length > 0 ? (
+        // El motivo del contacto es el loop: el primero es bajo el que se trabaja; los demás, otros que también cumple.
+        <div className="mb-3 rounded-lg bg-blue-50 px-4 py-3 ring-1 ring-inset ring-blue-100">
+          <p className="mb-1.5 text-xs font-black uppercase tracking-wider text-blue-600">Motivo del contacto · {caso.producto}</p>
+          <LoopsDeCaso loops={caso.loops} />
+          {caso.loops.length > 1 && <p className="mt-1.5 text-xs text-slate-600">Se trabaja bajo el primero; también cumple los demás.</p>}
+          {caso.segmento && <p className="mt-1 break-words text-sm text-slate-700">{caso.segmento}</p>}
+        </div>
+      ) : caso.origen === "senal" && (caso.segmento || caso.senal_tipo) && (
+        <div className="mb-3 rounded-lg bg-blue-50 px-4 py-3 ring-1 ring-inset ring-blue-100">
+          <p className="text-xs font-black uppercase tracking-wider text-blue-600">Motivo del contacto · {caso.producto}</p>
+          <p className="mt-0.5 break-words text-base font-semibold text-slate-900">
             {caso.segmento ?? caso.senal_tipo}
           </p>
           {caso.segmento && caso.senal_tipo && (
-            <p className="text-xs text-violet-800">Señal: {caso.senal_tipo.replace(/_/g, " ")}</p>
+            <p className="text-xs text-slate-600">Señal: {caso.senal_tipo.replace(/_/g, " ")}</p>
           )}
         </div>
       )}
