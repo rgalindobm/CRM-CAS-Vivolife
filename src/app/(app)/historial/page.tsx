@@ -87,7 +87,7 @@ function patronContiene(t: string): string {
 
 export default function PaginaHistorial() {
   return (
-    <SoloRol roles={["supervisor", "admin"]}>
+    <SoloRol roles={["admin"]}>
       <Historial />
     </SoloRol>
   );
