@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AvisoRestaurada, archivarCampana, mensajeRestaurada } from "@/components/admin/ArchivarCampana";
+import { BarraLimpieza } from "@/components/admin/LimpiarLoops";
 import type { CampanaArchivable } from "@/components/admin/tiposArchivado";
 import { InterruptorArchivados, useVerArchivados } from "@/components/admin/verArchivados";
 import { ordenarCampanas, rangoFechas } from "@/components/campanas/datos";
-import { Aviso, Boton, Campo, Cargando, Encabezado, Entrada, Insignia, Pestanas, Selector, Vacio, cx, useAvisar } from "@/components/ui";
+import { Aviso, Boton, Campo, Cargando, Casilla, Encabezado, Entrada, Insignia, Pestanas, Selector, Vacio, cx, useAvisar } from "@/components/ui";
 import { idsDe, recargarMisCampanas, useMisCampanas } from "@/lib/campanas";
 import type { MiCampana } from "@/lib/campanas";
 import { PrioridadLoops } from "@/components/senales/PrioridadLoops";
@@ -37,8 +38,11 @@ function Numero({ etiqueta, valor }: { etiqueta: string; valor: string }) {
   );
 }
 
-function TarjetaCampana({ campana, esAsesor, mia, misCargando, alRestaurar }: {
+type Seleccion = { marcados: Set<string>; alternar: (id: string) => void };
+
+function TarjetaCampana({ campana, esAsesor, mia, misCargando, alRestaurar, seleccion }: {
   campana: Campana; esAsesor: boolean; mia: MiCampana | undefined; misCargando: boolean; alRestaurar?: (c: Campana) => void;
+  seleccion?: Seleccion;
 }) {
   const { perfil, esAdmin } = usePerfil();
   const avisar = useAvisar();
@@ -73,8 +77,19 @@ function TarjetaCampana({ campana, esAsesor, mia, misCargando, alRestaurar }: {
       className={cx(
         "flex flex-col rounded-xl shadow-sm ring-1 ring-slate-200 transition hover:shadow-md hover:ring-blue-300",
         campana.archivada ? "bg-slate-50" : "bg-white",
+        seleccion?.marcados.has(campana.id) && "ring-2 ring-red-400 hover:ring-red-400",
       )}
     >
+      {seleccion && (
+        <div className="border-b border-slate-200 px-5 py-1">
+          <Casilla
+            etiqueta={seleccion.marcados.has(campana.id) ? "Marcado" : "Marcar"}
+            checked={seleccion.marcados.has(campana.id)}
+            onChange={() => seleccion.alternar(campana.id)}
+            aria-label={`Marcar «${campana.nombre}» para archivar o eliminar`}
+          />
+        </div>
+      )}
       <Link
         href={`/campanas/${campana.id}`}
         className="flex flex-1 flex-col rounded-xl p-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
@@ -109,14 +124,15 @@ function TarjetaCampana({ campana, esAsesor, mia, misCargando, alRestaurar }: {
   );
 }
 
-function Rejilla({ campanas, esAsesor, mis, misCargando, alRestaurar }: {
+function Rejilla({ campanas, esAsesor, mis, misCargando, alRestaurar, seleccion }: {
   campanas: Campana[]; esAsesor: boolean; mis: MiCampana[] | undefined; misCargando: boolean; alRestaurar?: (c: Campana) => void;
+  seleccion?: Seleccion;
 }) {
   const porId = new Map((mis ?? []).map((c) => [c.id, c]));
   return (
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       {campanas.map((c) => (
-        <TarjetaCampana key={c.id} campana={c} esAsesor={esAsesor} mia={porId.get(c.id)} misCargando={misCargando} alRestaurar={alRestaurar} />
+        <TarjetaCampana key={c.id} campana={c} esAsesor={esAsesor} mia={porId.get(c.id)} misCargando={misCargando} alRestaurar={alRestaurar} seleccion={seleccion} />
       ))}
     </div>
   );
@@ -188,6 +204,24 @@ function VistaAdmin({ campanas, mis, misCargando, misError, alRestaurar }: {
   const [texto, setTexto] = useState("");
   const [filtroEstado, setFiltroEstado] = useState<FiltroEstado>("sin_cerradas");
   const [restaurada, setRestaurada] = useState<Campana | null>(null);
+  const { perfil } = usePerfil();
+  const [limpiando, setLimpiando] = useState(false);
+  const [marcados, setMarcados] = useState<Set<string>>(new Set());
+  const alternar = (id: string) => setMarcados((m) => {
+    const n = new Set(m);
+    if (n.has(id)) n.delete(id); else n.add(id);
+    return n;
+  });
+  const seleccion: Seleccion | undefined = limpiando ? { marcados, alternar } : undefined;
+  function terminarLimpieza() {
+    setLimpiando(false);
+    setMarcados(new Set());
+  }
+  function trasLimpiar() {
+    setMarcados(new Set());
+    void recargarMisCampanas(perfil.id);
+    alRestaurar();
+  }
 
   function alRestaurarCampana(c: Campana) {
     setRestaurada(c);
@@ -239,7 +273,24 @@ function VistaAdmin({ campanas, mis, misCargando, misError, alRestaurar }: {
         </Campo>
         {hayFiltros && <Boton variante="fantasma" tamano="sm" onClick={limpiar}>Quitar filtros</Boton>}
         <InterruptorArchivados className="sm:ml-auto" />
+        {!limpiando && (
+          <Boton variante="secundario" onClick={() => setLimpiando(true)}>Archivar o eliminar loops</Boton>
+        )}
       </div>
+      {limpiando && (
+        <Aviso tipo="info" className="mb-4">
+          <p>
+            Marque los loops que quiere quitar. <strong>Archivar</strong> los oculta sin borrar nada (se pueden restaurar).
+            {" "}<strong>Eliminar</strong> los borra para siempre: úselo para loops de prueba.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Boton variante="secundario" tamano="sm" onClick={() => setMarcados(new Set([...marcados, ...lista.map((c) => c.id)]))}>
+              Marcar los {num(lista.length)} de la lista
+            </Boton>
+            {marcados.size > 0 && <Boton variante="fantasma" tamano="sm" onClick={() => setMarcados(new Set())}>Desmarcar todos</Boton>}
+          </div>
+        </Aviso>
+      )}
       {verArchivados && (
         <Aviso tipo="alerta" className="mb-4">
           Los loops archivados ({archivadas.length}) se muestran aparte, al final de la página. Use «Restaurar» para devolverlos a la lista.
@@ -262,7 +313,7 @@ function VistaAdmin({ campanas, mis, misCargando, misError, alRestaurar }: {
           </Vacio>
         )
       ) : (
-        <Rejilla campanas={lista} esAsesor={false} mis={mis} misCargando={misCargando} />
+        <Rejilla campanas={lista} esAsesor={false} mis={mis} misCargando={misCargando} seleccion={seleccion} />
       )}
 
       {verArchivados && (
@@ -271,9 +322,17 @@ function VistaAdmin({ campanas, mis, misCargando, misError, alRestaurar }: {
           {archivadas.length === 0 ? (
             <p className="text-sm text-slate-600">{buscado ? "Ningún loop archivado coincide con la búsqueda." : "No hay loops archivados."}</p>
           ) : (
-            <Rejilla campanas={archivadas} esAsesor={false} mis={mis} misCargando={misCargando} alRestaurar={alRestaurarCampana} />
+            <Rejilla campanas={archivadas} esAsesor={false} mis={mis} misCargando={misCargando} alRestaurar={alRestaurarCampana} seleccion={seleccion} />
           )}
         </section>
+      )}
+
+      {limpiando && (
+        <BarraLimpieza
+          elegidos={campanas.filter((c) => marcados.has(c.id))}
+          onListo={trasLimpiar}
+          onCancelar={terminarLimpieza}
+        />
       )}
     </>
   );

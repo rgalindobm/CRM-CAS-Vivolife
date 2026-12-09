@@ -376,6 +376,18 @@ export function ResumenDetalle({ fila, nombres }: { fila: Auditoria; nombres: No
     return <>{nombre ?? "Loop"}</>;
   }
 
+  if (accion === "eliminar_campanas") {
+    const loops = Array.isArray(d.loops) ? d.loops : [];
+    const nombresLoops = loops
+      .map((l) => (l && typeof l === "object" && typeof (l as { nombre?: unknown }).nombre === "string" ? (l as { nombre: string }).nombre : null))
+      .filter(Boolean) as string[];
+    const extra = [
+      plural(numero(d.casos) ?? 0, "caso", "casos"),
+      plural(numero(d.gestiones) ?? 0, "gestión", "gestiones"),
+    ].join(" · ");
+    return <>{nombresLoops.length > 0 ? nombresLoops.join(", ") : plural(loops.length, "loop", "loops")} · {extra}</>;
+  }
+
   if (accion === "archivar_usuario" || accion === "desarchivar_usuario") {
     const correo = typeof d.para === "string" && d.para ? d.para : null;
     const nombre = fila.entidad_id ? nombres[fila.entidad_id] : undefined;

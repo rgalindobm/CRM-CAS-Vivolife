@@ -185,6 +185,7 @@ export const ACCIONES: Record<string, string> = {
   reasignar_asesor: "Reasignó contactos",
   archivar_campana: "Archivó loop",
   desarchivar_campana: "Restauró loop",
+  eliminar_campanas: "Eliminó loops",
   archivar_usuario: "Archivó usuario",
   desarchivar_usuario: "Restauró usuario",
   generar_llave: "Generó llave",
