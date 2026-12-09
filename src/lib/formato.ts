@@ -186,6 +186,8 @@ export const ACCIONES: Record<string, string> = {
   archivar_campana: "Archivó loop",
   desarchivar_campana: "Restauró loop",
   eliminar_campanas: "Eliminó loops",
+  inicio_sesion: "Inició sesión",
+  atender_escalamiento: "Atendió escalamiento",
   archivar_usuario: "Archivó usuario",
   desarchivar_usuario: "Restauró usuario",
   generar_llave: "Generó llave",

@@ -292,6 +292,11 @@ export interface Auditoria {
   entidad: string;
   entidad_id: string | null;
   detalle: Record<string, unknown> | null;
+  /** Huella digital (migración 35): desde dónde se hizo y sello encadenado. */
+  ip?: string | null;
+  dispositivo?: string | null;
+  sesion_id?: string | null;
+  hash?: string | null;
 }
 
 /** Fila que se manda a crm_carga_lote. */

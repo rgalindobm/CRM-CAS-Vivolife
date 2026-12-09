@@ -2,7 +2,7 @@
 
 import { Fragment, useState } from "react";
 import { SoloRol } from "@/components/SoloRol";
-import { DetalleCompleto, ResumenDetalle, uuidsEn } from "@/components/admin/detalleAuditoria";
+import { DetalleCompleto, ResumenDetalle, dispositivoLegible, uuidsEn } from "@/components/admin/detalleAuditoria";
 import type { Nombres } from "@/components/admin/detalleAuditoria";
 import { OpcionesCampana } from "@/components/navegacion/OpcionesCampana";
 import {
@@ -11,7 +11,8 @@ import {
 import { idsDe, miasPrimero, unicaCampana, useMisCampanas } from "@/lib/campanas";
 import { useDatos, useRetraso } from "@/lib/datos";
 import { ACCIONES, ENTIDADES, ESTADOS_CAMPANA, fechaHora, finDia, hoyGT, inicioDia } from "@/lib/formato";
-import { supabase } from "@/lib/supabase/client";
+import { usePerfil } from "@/lib/perfil";
+import { mensajeError, supabase } from "@/lib/supabase/client";
 import type { Auditoria, Campana } from "@/lib/tipos";
 
 type CampanaFiltro = Pick<Campana, "id" | "nombre" | "estado">;
@@ -32,6 +33,9 @@ const TONO_ACCION: Record<string, Tono> = {
   desarchivar_campana: "verde",
   archivar_usuario: "ambar",
   desarchivar_usuario: "verde",
+  eliminar_campanas: "rojo",
+  inicio_sesion: "gris",
+  atender_escalamiento: "verde",
 };
 
 /** Una fila del historial; «Guardó loop» se une a «Creó/Editó loop» del mismo momento. */
@@ -89,7 +93,21 @@ export default function PaginaHistorial() {
   );
 }
 
+type Verificacion = { ok: boolean; registros: number; problema?: string; orden?: number; fecha?: string };
+
 function Historial() {
+  const { esAdmin } = usePerfil();
+  const [verificacion, setVerificacion] = useState<Verificacion | null>(null);
+  const [verificando, setVerificando] = useState(false);
+  const [errorVerificar, setErrorVerificar] = useState<string | null>(null);
+  async function verificar() {
+    setVerificando(true);
+    setErrorVerificar(null);
+    const { data, error: e } = await supabase().rpc("crm_verificar_historial");
+    setVerificando(false);
+    if (e) return setErrorVerificar(mensajeError(e));
+    setVerificacion(data as Verificacion);
+  }
   const [accion, setAccion] = useState("");
   const [usuario, setUsuario] = useState("");
   const [entidad, setEntidad] = useState("");
@@ -134,7 +152,7 @@ function Historial() {
     if (!campanasListas) return null;
     let consulta = supabase()
       .from("crm_auditoria")
-      .select("id, fecha, usuario_id, usuario_email, accion, entidad, entidad_id, detalle", { count: "exact" });
+      .select("id, fecha, usuario_id, usuario_email, accion, entidad, entidad_id, detalle, ip, dispositivo, sesion_id, hash", { count: "exact" });
     if (accion) consulta = consulta.eq("accion", accion);
     if (entidad) consulta = consulta.eq("entidad", entidad);
     // Cambios del loop, sus cargas, repartos, exportaciones, cupones y refuerzos.
@@ -203,13 +221,23 @@ function Historial() {
     <>
       <Encabezado
         titulo="Historial de cambios"
-        descripcion="Quién cambió qué y cuándo: usuarios, loops, catálogos, cargas de base, asignaciones y exportaciones."
+        descripcion="Quién hizo qué, cuándo y desde dónde: inicios de sesión, usuarios, loops, cargas de base, asignaciones, escalamientos y exportaciones."
       >
+        {esAdmin && <Boton variante="secundario" onClick={() => void verificar()} cargando={verificando}>Verificar integridad</Boton>}
         <Boton variante="secundario" onClick={recargar} cargando={cargando && Boolean(datos)}>Actualizar</Boton>
       </Encabezado>
 
+      {errorVerificar && <Aviso tipo="error" className="mb-4">{errorVerificar}</Aviso>}
+      {verificacion && (
+        <Aviso tipo={verificacion.ok ? "exito" : "error"} className="mb-4">
+          {verificacion.ok
+            ? `Historial íntegro: los ${verificacion.registros.toLocaleString("es-GT")} registros tienen su sello correcto y ninguno fue alterado ni borrado.`
+            : `Alerta: ${verificacion.problema === "falta un registro" ? "falta un registro" : "un registro fue alterado"} cerca del ${verificacion.fecha ? fechaHora(verificacion.fecha) : "registro"} (registro n.º ${verificacion.orden}). Los ${verificacion.registros.toLocaleString("es-GT")} anteriores están correctos. Avise al equipo técnico.`}
+        </Aviso>
+      )}
       <Aviso className="mb-4">
-        Las gestiones (llamadas) no aparecen aquí: son su propio registro y no se pueden editar ni borrar.
+        Cada registro guarda la IP, el dispositivo y un sello encadenado con el anterior: nadie puede modificarlo ni
+        borrarlo. Las gestiones (llamadas) no aparecen aquí: son su propio registro y tampoco se pueden editar ni borrar.
       </Aviso>
 
       <Tarjeta className="mb-4">
@@ -410,9 +438,22 @@ function ResumenGrupo({ principal, extra, nombres }: { principal: Auditoria; ext
   );
 }
 
+/** Huella digital: desde dónde se hizo y el sello del registro. */
+function Huella({ fila }: { fila: Auditoria }) {
+  if (!fila.ip && !fila.dispositivo && !fila.hash) return null;
+  return (
+    <dl className="grid gap-x-6 gap-y-1 rounded-lg bg-white px-3 py-2 text-xs text-slate-700 ring-1 ring-slate-200 sm:grid-cols-3">
+      <div><dt className="font-semibold text-slate-600">Desde la IP</dt><dd className="tabular break-all">{fila.ip ?? "No registrada"}</dd></div>
+      <div><dt className="font-semibold text-slate-600">Dispositivo</dt><dd title={fila.dispositivo ?? undefined}>{fila.dispositivo ? dispositivoLegible(fila.dispositivo) : "No registrado"}</dd></div>
+      <div><dt className="font-semibold text-slate-600">Sello del registro</dt><dd className="font-mono">{fila.hash ? `${fila.hash.slice(0, 16)}…` : "—"}</dd></div>
+    </dl>
+  );
+}
+
 function DetalleGrupo({ principal, extra, nombres }: { principal: Auditoria; extra: Auditoria | null; nombres: Nombres }) {
   return (
     <div className="space-y-4">
+      <Huella fila={principal} />
       <DetalleCompleto fila={principal} nombres={nombres} />
       {extra && (
         <div className="border-t border-slate-200 pt-3">

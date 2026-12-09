@@ -376,6 +376,16 @@ export function ResumenDetalle({ fila, nombres }: { fila: Auditoria; nombres: No
     return <>{nombre ?? "Loop"}</>;
   }
 
+  if (accion === "inicio_sesion") {
+    return <>{fila.ip ? `Desde ${fila.ip}` : "Entró al CRM"}{fila.dispositivo ? ` · ${dispositivoLegible(fila.dispositivo)}` : ""}</>;
+  }
+
+  if (accion === "atender_escalamiento") {
+    const motivo = typeof d.motivo === "string" ? d.motivo : null;
+    const nota = typeof d.nota === "string" ? d.nota : null;
+    return <>{motivo ? `Motivo: ${motivo}` : "Escalamiento"}{nota ? ` · Nota: ${nota}` : ""}</>;
+  }
+
   if (accion === "eliminar_campanas") {
     const loops = Array.isArray(d.loops) ? d.loops : [];
     const nombresLoops = loops
@@ -521,4 +531,14 @@ export function DetalleCompleto({ fila, nombres, sinIdentificador = false }: {
       )}
     </div>
   );
+}
+
+/** Resume el «user agent» del navegador en algo legible: «Chrome en Windows». */
+export function dispositivoLegible(ua: string): string {
+  const navegador = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox"
+    : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : null;
+  const sistema = /iPhone|iPad/.test(ua) ? "iPhone/iPad" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows"
+    : /Mac OS X|Macintosh/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : null;
+  if (navegador && sistema) return `${navegador} en ${sistema}`;
+  return navegador ?? sistema ?? ua.slice(0, 60);
 }
