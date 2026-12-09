@@ -1,6 +1,5 @@
--- CRM CAS · 28 · Las cuentas de capacitación (capacitacion.*@mibluemedical.com) pueden tener código fijo,
--- para entrar de inmediato en las sesiones en vivo. Las demás cuentas siguen igual: solo administradores.
--- Estas cuentas solo tienen rol en el producto «Capacitación» (datos ficticios).
+-- CRM CAS · 31 · (Reemplazada por crm_32.) Permitía código fijo solo a administradores y a las cuentas
+-- capacitacion.*. Pisó por error la regla de crm_29 (cualquier usuario activo); crm_32 la restaura.
 create or replace function crm_privado.validar_codigo_fijo() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare v_rol text; v_email text;
