@@ -32,7 +32,8 @@ function Copiable({ texto, etiqueta }: { texto: string; etiqueta: string }) {
   );
 }
 
-export function FuentesSenales() {
+/** `soloLectura`: el supervisor ve fuentes y productos; crear, cambiar llaves o desactivar es del administrador. */
+export function FuentesSenales({ soloLectura = false }: { soloLectura?: boolean }) {
   const avisar = useAvisar();
   const [nuevaFuente, setNuevaFuente] = useState<{ nombre: string; producto_id: string } | null>(null);
   const [nuevoProducto, setNuevoProducto] = useState<{ nombre: string; clave: string } | null>(null);
@@ -122,9 +123,10 @@ export function FuentesSenales() {
 
   return (
     <div className="space-y-5">
+      {soloLectura && <Aviso tipo="info">Puede ver las fuentes y los productos. Crearlos o cambiar sus llaves lo hace el administrador.</Aviso>}
       <Tarjeta
         titulo="Fuentes"
-        accion={<Boton tamano="sm" onClick={() => { setErrorForm(null); setNuevaFuente({ nombre: "", producto_id: "" }); }}>Agregar fuente</Boton>}
+        accion={soloLectura ? undefined : <Boton tamano="sm" onClick={() => { setErrorForm(null); setNuevaFuente({ nombre: "", producto_id: "" }); }}>Agregar fuente</Boton>}
       >
         <p className="mb-3 text-sm text-slate-700">
           Una fuente es un sistema que envía señales, por ejemplo un notebook programado en Fabric. Cada fuente tiene su
@@ -137,7 +139,7 @@ export function FuentesSenales() {
             <Vacio titulo="Todavía no hay fuentes">Agregue una para obtener la llave que usará Fabric.</Vacio>
           ) : (
             <Tabla>
-              <thead><tr><Th>Fuente</Th><Th>Producto</Th><Th>Llave</Th><Th>Último envío</Th><Th>Estado</Th><Th /></tr></thead>
+              <thead><tr><Th>Fuente</Th><Th>Producto</Th><Th>Llave</Th><Th>Último envío</Th><Th>Estado</Th>{!soloLectura && <Th />}</tr></thead>
               <tbody>
                 {fuentes.map((f) => (
                   <tr key={f.id}>
@@ -148,14 +150,14 @@ export function FuentesSenales() {
                     </Td>
                     <Td className="tabular">{f.ultimo_uso_en ? fechaHora(f.ultimo_uso_en) : "Nunca"}</Td>
                     <Td><Insignia tono={f.activa ? "verde" : "gris"}>{f.activa ? "Activa" : "Desactivada"}</Insignia></Td>
-                    <Td className="whitespace-nowrap text-right">
+                    {!soloLectura && <Td className="whitespace-nowrap text-right">
                       <Boton variante="secundario" tamano="sm" onClick={() => (f.llave_pista ? setPorRenovar(f) : void generarLlave(f))} cargando={ocupada === f.id && !porRenovar}>
                         {f.llave_pista ? "Cambiar llave" : "Generar llave"}
                       </Boton>{" "}
                       <Boton variante="fantasma" tamano="sm" onClick={() => cambiarActiva(f)} disabled={ocupada === f.id}>
                         {f.activa ? "Desactivar" : "Activar"}
                       </Boton>
-                    </Td>
+                    </Td>}
                   </tr>
                 ))}
               </tbody>
@@ -166,21 +168,21 @@ export function FuentesSenales() {
 
       <Tarjeta
         titulo="Productos"
-        accion={<Boton variante="secundario" tamano="sm" onClick={() => { setErrorForm(null); setNuevoProducto({ nombre: "", clave: "" }); }}>Agregar producto</Boton>}
+        accion={soloLectura ? undefined : <Boton variante="secundario" tamano="sm" onClick={() => { setErrorForm(null); setNuevoProducto({ nombre: "", clave: "" }); }}>Agregar producto</Boton>}
       >
         <Tabla>
-          <thead><tr><Th>Producto</Th><Th>Clave</Th><Th>Estado</Th><Th /></tr></thead>
+          <thead><tr><Th>Producto</Th><Th>Clave</Th><Th>Estado</Th>{!soloLectura && <Th />}</tr></thead>
           <tbody>
             {productos.map((p) => (
               <tr key={p.id}>
                 <Td><span className="font-medium text-slate-900">{p.nombre}</span></Td>
                 <Td><code>{p.clave}</code></Td>
                 <Td><Insignia tono={p.activo ? "verde" : "gris"}>{p.activo ? "Activo" : "Inactivo"}</Insignia></Td>
-                <Td className="text-right">
+                {!soloLectura && <Td className="text-right">
                   <Boton variante="fantasma" tamano="sm" cargando={ocupada === p.id} onClick={() => cambiarProducto(p)}>
                     {p.activo ? "Desactivar" : "Activar"}
                   </Boton>
-                </Td>
+                </Td>}
               </tr>
             ))}
           </tbody>

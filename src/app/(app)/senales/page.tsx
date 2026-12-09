@@ -24,16 +24,12 @@ export default function PaginaSenales() {
 function Senales() {
   const { esAdmin } = usePerfil();
   const [seccion, setSeccion] = useState<Seccion>("bitacora");
+  // Supervisores y administradores ven todas las pestañas; crear o cambiar canales, fuentes y llaves es del administrador.
   const opciones: { valor: Seccion; etiqueta: string }[] = [
     { valor: "bitacora", etiqueta: "Recibidas" },
     { valor: "reglas", etiqueta: "Reglas" },
-    // Las fuentes y sus llaves son solo del administrador.
-    ...(esAdmin
-      ? [
-          { valor: "canales" as const, etiqueta: "Canales y escalamiento" },
-          { valor: "fuentes" as const, etiqueta: "Fuentes y productos" },
-        ]
-      : []),
+    { valor: "canales", etiqueta: "Canales y escalamiento" },
+    { valor: "fuentes", etiqueta: "Fuentes y productos" },
   ];
 
   return (
@@ -45,8 +41,8 @@ function Senales() {
       <Pestanas opciones={opciones} valor={seccion} onCambio={setSeccion} className="mb-4 w-full sm:w-fit" />
       {seccion === "bitacora" && <BitacoraSenales />}
       {seccion === "reglas" && <ReglasSenales />}
-      {seccion === "canales" && esAdmin && <CanalesEscalamiento />}
-      {seccion === "fuentes" && esAdmin && <FuentesSenales />}
+      {seccion === "canales" && <CanalesEscalamiento soloLectura={!esAdmin} />}
+      {seccion === "fuentes" && <FuentesSenales soloLectura={!esAdmin} />}
     </>
   );
 }

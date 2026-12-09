@@ -54,7 +54,8 @@ function Copiable({ texto, etiqueta }: { texto: string; etiqueta: string }) {
   );
 }
 
-export function CanalesEscalamiento() {
+/** `soloLectura`: el supervisor ve canales, destinos y motivos; crearlos o cambiarlos es del administrador. */
+export function CanalesEscalamiento({ soloLectura = false }: { soloLectura?: boolean }) {
   const avisar = useAvisar();
   const [canal, setCanal] = useState<BorradorCanal | null>(null);
   const [destino, setDestino] = useState<BorradorDestino | null>(null);
@@ -187,16 +188,17 @@ export function CanalesEscalamiento() {
 
   return (
     <div className="space-y-5">
+      {soloLectura && <Aviso tipo="info">Puede ver los canales, los destinos y los motivos que escalan. Crearlos o cambiarlos lo hace el administrador.</Aviso>}
       <Tarjeta
         titulo="Canales agénticos"
-        accion={
+        accion={soloLectura ? undefined : (
           <Boton tamano="sm" onClick={() => {
             setErrorForm(null);
             setCanal({ id: null, nombre: "", tipo: "voz_agente", hora_inicio: "08:00", hora_fin: "18:00", domingos: false, minutos_bloqueo: "15" });
           }}>
             Agregar canal
           </Boton>
-        }
+        )}
       >
         <p className="mb-3 text-sm text-slate-700">
           Un canal es un agente de voz, un agente de WhatsApp o un marcador que atiende casos igual que un ejecutivo: pide el
@@ -210,7 +212,7 @@ export function CanalesEscalamiento() {
             </Vacio>
           ) : (
             <Tabla>
-              <thead><tr><Th>Canal</Th><Th>Horario</Th><Th>Llave</Th><Th>Última actividad</Th><Th>Estado</Th><Th /></tr></thead>
+              <thead><tr><Th>Canal</Th><Th>Horario</Th><Th>Llave</Th><Th>Última actividad</Th><Th>Estado</Th>{!soloLectura && <Th />}</tr></thead>
               <tbody>
                 {canales.map((c) => (
                   <tr key={c.id}>
@@ -225,7 +227,7 @@ export function CanalesEscalamiento() {
                     <Td className="tabular">{c.llave_pista ? <>termina en <code>{c.llave_pista}</code></> : "Sin llave"}</Td>
                     <Td className="tabular">{c.ultimo_uso_en ? fechaHora(c.ultimo_uso_en) : "Nunca"}</Td>
                     <Td><Insignia tono={c.activo ? "verde" : "gris"}>{c.activo ? "Activo" : "Desactivado"}</Insignia></Td>
-                    <Td className="whitespace-nowrap text-right">
+                    {!soloLectura && <Td className="whitespace-nowrap text-right">
                       <Boton variante="secundario" tamano="sm" onClick={() => {
                         setErrorForm(null);
                         setCanal({
@@ -241,7 +243,7 @@ export function CanalesEscalamiento() {
                       <Boton variante="fantasma" tamano="sm" disabled={ocupado === c.id} onClick={() => cambiarCanal(c)}>
                         {c.activo ? "Desactivar" : "Activar"}
                       </Boton>
-                    </Td>
+                    </Td>}
                   </tr>
                 ))}
               </tbody>
@@ -252,25 +254,26 @@ export function CanalesEscalamiento() {
 
       <Tarjeta
         titulo="A quién se escala"
-        accion={
+        accion={soloLectura ? undefined : (
           <Boton variante="secundario" tamano="sm" onClick={() => {
             setErrorForm(null);
             setDestino({ id: null, nombre: "", tipo: "campana", campana_id: "", valor: "" });
           }}>
             Agregar destino
           </Boton>
-        }
+        )}
       >
         <p className="mb-3 text-sm text-slate-700">
-          Sin destino, un caso escalado vuelve a <strong>la cola del equipo de su campaña</strong>, de primero en la fila.
-          Agregue destinos para escalar a otro equipo (médico, back office) o dejar el caso en la bandeja de
-          Escalamientos con un teléfono, un WhatsApp o un ticket.
+          Siempre se puede escalar a <strong>los supervisores del loop</strong>: el caso sigue con su ejecutivo, sube de
+          prioridad y aparece en «Escalamientos» para que los supervisores le den seguimiento (si lo escala un agente, el
+          caso pasa a una persona del equipo). Agregue destinos para escalar además a otro equipo (médico, back office) o
+          dejar el caso en la bandeja con un teléfono, un WhatsApp o un ticket.
         </p>
         {destinos.length === 0 ? (
-          <Vacio titulo="Todavía no hay destinos">Por ahora todo lo escalado vuelve a la cola del equipo.</Vacio>
+          <Vacio titulo="No hay destinos adicionales">Por ahora todo lo escalado va a los supervisores del loop.</Vacio>
         ) : (
           <Tabla>
-            <thead><tr><Th>Destino</Th><Th>Tipo</Th><Th>A dónde</Th><Th>Estado</Th><Th /></tr></thead>
+            <thead><tr><Th>Destino</Th><Th>Tipo</Th><Th>A dónde</Th><Th>Estado</Th>{!soloLectura && <Th />}</tr></thead>
             <tbody>
               {destinos.map((d) => (
                 <tr key={d.id}>
@@ -278,7 +281,7 @@ export function CanalesEscalamiento() {
                   <Td>{TIPOS_DESTINO[d.tipo]}</Td>
                   <Td className="break-all">{d.tipo === "campana" ? nombreCampana(d.campana_id) : d.valor}</Td>
                   <Td><Insignia tono={d.activo ? "verde" : "gris"}>{d.activo ? "Activo" : "Inactivo"}</Insignia></Td>
-                  <Td className="whitespace-nowrap text-right">
+                  {!soloLectura && <Td className="whitespace-nowrap text-right">
                     <Boton variante="secundario" tamano="sm" onClick={() => {
                       setErrorForm(null);
                       setDestino({ id: d.id, nombre: d.nombre, tipo: d.tipo, campana_id: d.campana_id ?? "", valor: d.valor ?? "" });
@@ -288,7 +291,7 @@ export function CanalesEscalamiento() {
                     <Boton variante="fantasma" tamano="sm" disabled={ocupado === d.id} onClick={() => cambiarDestino(d)}>
                       {d.activo ? "Desactivar" : "Activar"}
                     </Boton>
-                  </Td>
+                  </Td>}
                 </tr>
               ))}
             </tbody>
@@ -313,7 +316,7 @@ export function CanalesEscalamiento() {
                   <Td><span className="font-medium text-slate-900">{m.nombre}</span></Td>
                   <Td>
                     <Selector
-                      aria-label={`Escalamiento de ${m.nombre}`} className="max-w-sm" disabled={ocupado === m.id}
+                      aria-label={`Escalamiento de ${m.nombre}`} className="max-w-sm" disabled={soloLectura || ocupado === m.id}
                       value={!m.escala_siempre ? "" : m.escala_destino_id ?? COLA}
                       onChange={(e) => cambiarMotivo(m, e.target.value)}
                     >

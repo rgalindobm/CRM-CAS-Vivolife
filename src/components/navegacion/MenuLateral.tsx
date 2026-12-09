@@ -3,7 +3,7 @@
 // Menú lateral de la app, con accesos directos a "Mis loops" bajo «Loops».
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BotonCodigoFijo } from "@/components/admin/CodigoFijo";
 import { InterruptorArchivados } from "@/components/admin/verArchivados";
 import { Marca } from "@/components/marca/Marca";
@@ -12,6 +12,7 @@ import { Boton, Modal, cx } from "@/components/ui";
 import { useMisCampanas } from "@/lib/campanas";
 import { ROLES, num } from "@/lib/formato";
 import { cerrarSesion, usePerfil } from "@/lib/perfil";
+import { supabase } from "@/lib/supabase/client";
 import type { Rol } from "@/lib/tipos";
 
 const MENU: { href: string; etiqueta: string; roles: Rol[] }[] = [
@@ -22,6 +23,7 @@ const MENU: { href: string; etiqueta: string; roles: Rol[] }[] = [
   { href: "/avances", etiqueta: "Avances", roles: ["supervisor", "admin"] },
   { href: "/resultados", etiqueta: "Resultados", roles: ["admin"] },
   { href: "/escalamientos", etiqueta: "Escalamientos", roles: ["asesor", "supervisor", "admin"] },
+  { href: "/senales", etiqueta: "Señales", roles: ["supervisor", "admin"] },
   { href: "/cupones", etiqueta: "Cupones", roles: ["supervisor", "admin"] },
   { href: "/reportes", etiqueta: "Reportes", roles: ["supervisor", "admin"] },
   { href: "/historial", etiqueta: "Historial", roles: ["supervisor", "admin"] },
@@ -118,6 +120,14 @@ export function MenuLateral({ franja = false }: { franja?: boolean }) {
   const [abiertoEn, setAbiertoEn] = useState<string | null>(null);
   const abierto = abiertoEn === ruta;
   const enlaces = MENU.filter((m) => m.roles.includes(perfil.rol));
+  // Escalamientos pendientes que esta persona puede atender (la base solo devuelve los suyos y los de sus loops).
+  const [pendientes, setPendientes] = useState<number | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    void supabase().from("crm_escalamientos").select("id", { count: "exact", head: true }).eq("estado", "pendiente")
+      .then(({ count, error }) => { if (vivo && !error) setPendientes(count ?? 0); });
+    return () => { vivo = false; };
+  }, [ruta]);
   const cerrar = () => setAbiertoEn(null);
   const [salir, setSalir] = useState(false);
   const [saliendo, setSaliendo] = useState<"aqui" | "todos" | null>(null);
@@ -169,7 +179,16 @@ export function MenuLateral({ franja = false }: { franja?: boolean }) {
                   !marcado && "text-blue-100 hover:bg-blue-700 hover:text-white",
                 )}
               >
-                {m.etiqueta}
+                <span className="min-w-0 flex-1">{m.etiqueta}</span>
+                {m.href === "/escalamientos" && (pendientes ?? 0) > 0 && (
+                  <span
+                    className="tabular ml-2 rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white"
+                    title={`${num(pendientes ?? 0)} escalamientos pendientes`}
+                  >
+                    {num(pendientes ?? 0)}
+                    <span className="sr-only"> pendientes</span>
+                  </span>
+                )}
               </Link>
               {esCampanas && <MisCampanasMenu ruta={ruta} alElegir={cerrar} />}
             </div>

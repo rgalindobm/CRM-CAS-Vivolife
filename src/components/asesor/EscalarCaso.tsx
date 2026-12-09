@@ -9,6 +9,12 @@ import { TIPOS_DESTINO } from "@/lib/formato";
 import { mensajeError, supabase } from "@/lib/supabase/client";
 import type { Caso, Destino } from "@/lib/tipos";
 
+/** Valor del selector que significa «a los supervisores del loop» (sin destino configurado). */
+const SUPERVISORES = "supervisores";
+
+const QUE_PASA_SUPERVISORES =
+  "El caso sigue con usted y sube de prioridad. Los supervisores de este loop lo ven en «Escalamientos» para darle seguimiento.";
+
 const QUE_PASA: Record<Destino["tipo"], string> = {
   campana: "El caso pasa a la cola de ese equipo, de primero. Aquí queda como resuelto (trasladado).",
   telefono: "El caso sigue con usted y queda en la bandeja de Escalamientos para que llamen a ese número.",
@@ -36,7 +42,7 @@ export function EscalarCaso({ caso, abierto, onCerrar, onEscalado }: {
 
 function Formulario({ caso, onEscalado }: { caso: Caso; onEscalado: () => void }) {
   const avisar = useAvisar();
-  const [destino, setDestino] = useState("");
+  const [destino, setDestino] = useState(SUPERVISORES);
   const [motivo, setMotivo] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -54,30 +60,26 @@ function Formulario({ caso, onEscalado }: { caso: Caso; onEscalado: () => void }
     if (!destino) return setError("Elija a quién escalar.");
     if (motivo.trim().length < 3) return setError("Escriba el motivo: quien lo reciba debe entender qué necesita la persona.");
     setEnviando(true);
-    const { error } = await supabase().rpc("crm_escalar", { p_caso: caso.id, p_destino: destino, p_motivo: motivo.trim() });
+    const { error } = await supabase().rpc("crm_escalar", {
+      p_caso: caso.id, p_destino: destino === SUPERVISORES ? null : destino, p_motivo: motivo.trim(),
+    });
     setEnviando(false);
     if (error) return setError(mensajeError(error));
-    avisar("Caso escalado", "exito");
+    avisar(destino === SUPERVISORES ? "Caso escalado a los supervisores del loop" : "Caso escalado", "exito");
     onEscalado();
   }
 
   if (errorCarga) return <Aviso tipo="error">{errorCarga}</Aviso>;
   if (!destinos) return <Cargando />;
-  if (destinos.length === 0) {
-    return (
-      <Aviso tipo="alerta">
-        Todavía no hay a quién escalar. El administrador los crea en Señales → Canales y escalamiento.
-      </Aviso>
-    );
-  }
   const elegido = destinos.find((d) => d.id === destino);
+  const ayuda = destino === SUPERVISORES ? QUE_PASA_SUPERVISORES : elegido ? QUE_PASA[elegido.tipo] : undefined;
 
   return (
     <form id="form-escalar" onSubmit={enviar} noValidate className="space-y-4">
       {error && <Aviso tipo="error">{error}</Aviso>}
-      <Campo etiqueta="A quién" obligatorio ayuda={elegido ? QUE_PASA[elegido.tipo] : undefined}>
+      <Campo etiqueta="A quién" obligatorio ayuda={ayuda}>
         <Selector value={destino} onChange={(e) => { setDestino(e.target.value); setError(null); }}>
-          <option value="">Seleccione…</option>
+          <option value={SUPERVISORES}>Supervisores del loop</option>
           {destinos.map((d) => <option key={d.id} value={d.id}>{d.nombre} · {TIPOS_DESTINO[d.tipo]}</option>)}
         </Selector>
       </Campo>
