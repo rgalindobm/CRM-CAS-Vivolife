@@ -251,6 +251,12 @@ export interface Carga {
   bloqueados?: number;
   iniciado_en: string;
   finalizado_en: string | null;
+  /** Corrección de cargas (migración 37). */
+  eliminada_en?: string | null;
+  eliminada_por?: string | null;
+  movida_desde?: string | null;
+  movida_en?: string | null;
+  movida_por?: string | null;
 }
 
 export interface ResumenCarga {

@@ -34,6 +34,8 @@ const TONO_ACCION: Record<string, Tono> = {
   archivar_usuario: "ambar",
   desarchivar_usuario: "verde",
   eliminar_campanas: "rojo",
+  eliminar_carga: "rojo",
+  mover_carga: "ambar",
   inicio_sesion: "gris",
   atender_escalamiento: "verde",
 };

@@ -386,6 +386,21 @@ export function ResumenDetalle({ fila, nombres }: { fila: Auditoria; nombres: No
     return <>{motivo ? `Motivo: ${motivo}` : "Escalamiento"}{nota ? ` · Nota: ${nota}` : ""}</>;
   }
 
+  if (accion === "eliminar_carga") {
+    const archivo = typeof d.archivo === "string" ? d.archivo : "Carga";
+    const omitidos = numero(d.omitidos_con_llamadas) ?? 0;
+    return <>{archivo} · {plural(numero(d.casos) ?? 0, "caso eliminado", "casos eliminados")}
+      {omitidos > 0 ? ` · ${plural(omitidos, "conservado con llamadas", "conservados con llamadas")}` : ""}</>;
+  }
+
+  if (accion === "mover_carga") {
+    const archivo = typeof d.archivo === "string" ? d.archivo : "Carga";
+    const destino = typeof d.destino === "string" ? d.destino : "otro loop";
+    const quedan = (numero(d.ya_en_destino) ?? 0) + (numero(d.con_actividad) ?? 0);
+    return <>{archivo} → {destino} · {plural(numero(d.movidos) ?? 0, "caso movido", "casos movidos")}
+      {quedan > 0 ? ` · ${plural(quedan, "se quedó", "se quedaron")}` : ""}</>;
+  }
+
   if (accion === "eliminar_campanas") {
     const loops = Array.isArray(d.loops) ? d.loops : [];
     const nombresLoops = loops
