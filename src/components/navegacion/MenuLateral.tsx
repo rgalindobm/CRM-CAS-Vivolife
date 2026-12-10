@@ -23,7 +23,7 @@ const MENU: { href: string; etiqueta: string; roles: Rol[] }[] = [
   { href: "/avances", etiqueta: "Avances", roles: ["supervisor", "admin"] },
   { href: "/resultados", etiqueta: "Resultados", roles: ["admin"] },
   { href: "/escalamientos", etiqueta: "Escalamientos", roles: ["asesor", "supervisor", "admin"] },
-  { href: "/senales", etiqueta: "Señales", roles: ["supervisor", "admin"] },
+  { href: "/senales", etiqueta: "Señales", roles: ["admin"] },
   { href: "/cupones", etiqueta: "Cupones", roles: ["supervisor", "admin"] },
   { href: "/reportes", etiqueta: "Reportes", roles: ["supervisor", "admin"] },
   { href: "/historial", etiqueta: "Historial", roles: ["admin"] },
