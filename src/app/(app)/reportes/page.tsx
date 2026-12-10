@@ -1,170 +1,30 @@
 "use client";
 
-// Reporte diario para Vivolife y exportaciones a Excel. Solo supervisor y administrador.
+// Reporte por periodo (diario, semanal, mensual o rango, con comparativo) y exportaciones a Excel.
+// Solo supervisor y administrador.
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { SoloRol } from "@/components/SoloRol";
-import { baseVigente, clientes, n, notaGestiones, recuperacionesEfectivas } from "@/components/dashboard/calculos";
-import {
-  hojaCasos, hojaCupones, hojaGestiones, hojasReporteDiario, paraArchivo, pedirExportacion,
-} from "@/components/dashboard/exportaciones";
-import { BloquesCampana, Rejilla } from "@/components/dashboard/piezas";
+import { hojaCasos, hojaCupones, hojaGestiones, paraArchivo, pedirExportacion } from "@/components/dashboard/exportaciones";
 import { OpcionesCampana } from "@/components/navegacion/OpcionesCampana";
-import {
-  Aviso, Boton, Campo, Cargando, Encabezado, Entrada, Indicador, Modal, Selector, Tarjeta, Vacio, cx, useAvisar,
-} from "@/components/ui";
+import { ReportePeriodo, type CampanaReporte } from "@/components/reportes/ReportePeriodo";
+import { Aviso, Boton, Campo, Cargando, Encabezado, Entrada, Modal, Selector, Tarjeta, Vacio, useAvisar } from "@/components/ui";
 import { campanaPreferida, idsDe, miasPrimero, useMisCampanas } from "@/lib/campanas";
 import { useDatos } from "@/lib/datos";
 import { descargarExcel } from "@/lib/excel";
 import type { HojaExcel } from "@/lib/excel";
-import { ESTADOS_CAMPANA, fecha, hoyGT, num, pct, q } from "@/lib/formato";
+import { ESTADOS_CAMPANA, fecha, hoyGT, num } from "@/lib/formato";
 import { usePerfil } from "@/lib/perfil";
 import { mensajeError, supabase } from "@/lib/supabase/client";
-import type { Campana, Dashboard } from "@/lib/tipos";
 
-type CampanaLista = Pick<Campana, "id" | "nombre" | "tipo" | "estado" | "campos_extra" | "usa_cupones">;
+type CampanaLista = CampanaReporte;
 interface OpcionAsesor {
   id: string;
   nombre: string;
 }
 
-function textoBase(resueltosSinGestion: number): string {
-  return resueltosSinGestion > 0 ? "de la base vigente" : "de la base";
-}
-
 function etiquetaCampana(c: CampanaLista): string {
   return c.estado === "activa" ? c.nombre : `${c.nombre} (${ESTADOS_CAMPANA[c.estado].etiqueta.toLowerCase()})`;
-}
-
-// ---------------------------------------------------------------- reporte diario
-function ReporteDiario({ campanas, mias, campanaInicial }: {
-  campanas: CampanaLista[]; mias: Set<string>; campanaInicial: string;
-}) {
-  const avisar = useAvisar();
-  const [hoy] = useState(() => hoyGT());
-  const [campanaId, setCampanaId] = useState(campanaInicial);
-  const [dia, setDia] = useState(hoy);
-  const [descargando, setDescargando] = useState(false);
-
-  const { datos, cargando, error, recargar } = useDatos(async () => {
-    if (!campanaId || !dia) return null;
-    const { data, error: e } = await supabase().rpc("crm_dashboard", {
-      p_campana: campanaId, p_asesor: null, p_desde: dia, p_hasta: dia,
-    });
-    if (e) throw e;
-    return data as Dashboard;
-  }, [campanaId, dia]);
-
-  // No se muestran números de otro loop u otro día mientras llega la respuesta.
-  const d = datos && datos.campana.id === campanaId && datos.filtros.desde === dia ? datos : null;
-
-  async function descargar() {
-    setDescargando(true);
-    try {
-      const exp = await pedirExportacion({ campana: campanaId, tipo: "reporte_diario", desde: dia, hasta: dia, asesor: null });
-      await descargarExcel(`Reporte-${paraArchivo(exp.campana)}-${dia}.xlsx`, hojasReporteDiario(exp, dia));
-      avisar(`Reporte descargado: ${num(exp.filas.length)} gestiones del día`, "exito");
-    } catch (e) {
-      avisar(mensajeError(e), "error");
-    } finally {
-      setDescargando(false);
-    }
-  }
-
-  const rec = d ? recuperacionesEfectivas(d.periodo) : null;
-  const bv = d ? baseVigente(d.foto) : null;
-  const compromisos = d ? n(d.periodo.compromisos_generados) : 0;
-  const gestionesCompromiso = d ? Math.max(n(d.periodo.gestiones_compromiso), compromisos) : 0;
-
-  return (
-    <Tarjeta titulo="Reporte diario para Vivolife">
-      <div className="flex flex-wrap items-end gap-3">
-        <Campo etiqueta="Loop" className="w-full sm:mb-5 sm:w-80">
-          <Selector value={campanaId} onChange={(e) => setCampanaId(e.target.value)}>
-            <OpcionesCampana campanas={campanas} mias={mias} etiqueta={etiquetaCampana} />
-          </Selector>
-        </Campo>
-        <Campo etiqueta="Fecha" className="w-full sm:w-44" ayuda={dia ? fecha(dia) : "Elija una fecha"}>
-          <Entrada type="date" value={dia} max={hoy} onChange={(e) => setDia(e.target.value)} />
-        </Campo>
-        {dia !== hoy && <Boton variante="fantasma" className="sm:mb-5" onClick={() => setDia(hoy)}>Hoy</Boton>}
-        <Boton tamano="lg" className="w-full sm:mb-5 sm:ml-auto sm:w-auto" cargando={descargando} disabled={!campanaId || !dia} onClick={descargar}>
-          Descargar reporte diario (Excel)
-        </Boton>
-      </div>
-      <p className="mt-2 text-xs text-slate-500">
-        El archivo trae tres hojas: Resumen (los mismos números de esta pantalla), Gestiones del día y Por ejecutivo. Cada
-        descarga queda registrada en el historial.
-      </p>
-
-      <div className="mt-5">
-        {!dia ? (
-          <Vacio titulo="Elija una fecha" />
-        ) : error ? (
-          <Aviso tipo="error">
-            {error}{" "}
-            <button type="button" className="ml-2 min-h-11 font-semibold underline" onClick={recargar}>Reintentar</button>
-          </Aviso>
-        ) : !d || !rec || !bv ? (
-          <Cargando texto="Calculando el reporte…" />
-        ) : (
-          <div className={cx("space-y-5 transition-opacity", cargando && "opacity-60")} aria-busy={cargando}>
-            <section>
-              <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-700">
-                {dia === hoy ? "Hoy" : "Día"} · {fecha(dia)}
-              </h3>
-              <Rejilla>
-                <Indicador etiqueta="Gestiones del día" valor={num(d.periodo.gestiones)} detalle={`${num(d.periodo.casos_gestionados)} ${d.periodo.casos_gestionados === 1 ? "cliente llamado" : "clientes llamados"}`} />
-                <Indicador
-                  etiqueta="Clientes contactados" valor={num(d.periodo.casos_contactados)}
-                  detalle={`${pct(d.periodo.casos_contactados, d.periodo.casos_gestionados)} de los llamados`}
-                />
-                <Indicador
-                  etiqueta="Compromisos de pago" valor={num(compromisos)}
-                  detalle={`${clientes(compromisos, num)} con compromiso${notaGestiones(gestionesCompromiso, compromisos, "compromiso", num)} · ${q(d.periodo.monto_comprometido)}`}
-                />
-                <Indicador
-                  etiqueta="Recuperaciones efectivas" valor={num(rec.cantidad)} tono={rec.cantidad > 0 ? "verde" : undefined}
-                  detalle={`${clientes(rec.cantidad, num)} · ${q(rec.monto)} · ${num(rec.porGestion)} por gestión${notaGestiones(rec.gestionesExito, rec.porGestion, "pago", num)} / ${num(rec.porBase)} confirmados por la base`}
-                />
-                <Indicador etiqueta="Casos pendientes" valor={num(d.foto.pendientes)} detalle="Al momento de consultar" />
-                <Indicador etiqueta="Sin contacto" valor={num(d.foto.sin_contacto)} detalle="Llamados que no han contestado" />
-              </Rejilla>
-              {d.periodo.gestiones === 0 && (
-                <Aviso tipo="alerta" className="mt-3">No hay gestiones registradas en este loop el {fecha(dia)}.</Aviso>
-              )}
-            </section>
-
-            <section>
-              <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-700">Acumulado del loop</h3>
-              <Rejilla>
-                <Indicador
-                  etiqueta="Base" valor={num(bv.cargados)}
-                  detalle={bv.resueltos > 0 ? `${num(bv.resueltos)} resueltos por la base · vigente: ${num(bv.vigente)}` : "Contactos cargados"}
-                />
-                <Indicador etiqueta="Gestionados" valor={num(d.foto.gestionados)} detalle={`${pct(d.foto.gestionados, bv.vigente)} ${textoBase(bv.resueltosSinGestion)}`} />
-                <Indicador etiqueta="Contactados" valor={num(d.foto.contactados)} detalle={`${pct(d.foto.contactados, bv.vigente)} ${textoBase(bv.resueltosSinGestion)}`} />
-                <Indicador
-                  etiqueta="Recuperados" valor={num(d.meta.recuperados)} tono={d.meta.recuperados > 0 ? "verde" : undefined}
-                  detalle={`${clientes(n(d.meta.recuperados), num)} · ${pct(d.meta.recuperados, bv.vigente)} ${textoBase(bv.resueltosSinGestion)} · ${q(d.foto.monto_recuperado)}`}
-                />
-                <Indicador etiqueta="Agotados" valor={num(d.foto.agotados)} detalle="Sin más intentos" />
-                <Indicador etiqueta="Monto pendiente" valor={q(n(d.foto.monto_pendiente))} />
-              </Rejilla>
-              {bv.resueltosSinGestion > 0 && (
-                <p className="mt-2 text-xs text-slate-600">
-                  Resueltos por la base (ya no vienen en el archivo): {num(bv.resueltos)}. Los porcentajes usan la base vigente
-                  ({num(bv.vigente)} = {num(bv.cargados)} cargados − {num(bv.resueltosSinGestion)} resueltos sin gestión).
-                </p>
-              )}
-            </section>
-
-            <BloquesCampana d={d} />
-          </div>
-        )}
-      </div>
-    </Tarjeta>
-  );
 }
 
 // ---------------------------------------------------------------- exportar a Excel
@@ -368,7 +228,7 @@ function Reportes() {
   return (
     <div className="space-y-5">
       {/* La clave reinicia la selección si se llega con otro loop en la dirección. */}
-      <ReporteDiario key={`r-${inicial.id}`} campanas={campanas} mias={mias} campanaInicial={inicial.id} />
+      <ReportePeriodo key={`r-${inicial.id}`} campanas={campanas} mias={mias} campanaInicial={inicial.id} etiqueta={etiquetaCampana} />
       <Exportar key={`e-${inicial.id}`} campanas={campanas} mias={mias} asesores={datos.asesores} campanaInicial={inicial.id} />
     </div>
   );
@@ -377,7 +237,7 @@ function Reportes() {
 export default function PaginaReportes() {
   return (
     <SoloRol roles={["supervisor", "admin"]}>
-      <Encabezado titulo="Reportes" descripcion="Reporte diario para Vivolife y exportaciones a Excel." />
+      <Encabezado titulo="Reportes" descripcion="Reportes diarios, semanales o mensuales para Vivolife, con comparativo contra otros periodos, y exportaciones a Excel." />
       <Suspense fallback={<Cargando />}>
         <Reportes />
       </Suspense>
