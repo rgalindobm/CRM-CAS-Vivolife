@@ -17,7 +17,8 @@ import { usePerfil } from "@/lib/perfil";
 import { mensajeError, supabase } from "@/lib/supabase/client";
 import type { Rol } from "@/lib/tipos";
 
-const CORREO_VALIDO = /^[^@\s]+@mibluemedical\.com$/;
+// Cualquier dominio: un correo externo entra solo porque un administrador lo registra aquí.
+const CORREO_VALIDO = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const ROLES_ORDEN: Rol[] = ["asesor", "supervisor", "admin"];
 
 const DESCRIPCION_ROLES: Record<Rol, string> = {
@@ -243,7 +244,7 @@ function Usuarios() {
         titulo="Usuarios y roles"
         descripcion={
           esAdmin
-            ? "Quién puede entrar al CRM y qué puede hacer. Solo se aceptan correos @mibluemedical.com."
+            ? "Quién puede entrar al CRM y qué puede hacer. Solo entra quien esté registrado aquí."
             : "Genere aquí el acceso de los ejecutivos. Solo un administrador agrega usuarios o cambia roles."
         }
       />
@@ -569,7 +570,7 @@ function FormularioAgregar({ onAgregado }: { onAgregado: () => void }) {
     const correo = email.trim().toLowerCase();
     const nombreLimpio = nombre.trim();
     setAgregado(null);
-    if (!CORREO_VALIDO.test(correo)) return setError("El correo debe ser @mibluemedical.com, sin espacios.");
+    if (!CORREO_VALIDO.test(correo)) return setError("Escriba un correo válido, sin espacios.");
     if (!nombreLimpio) return setError("Escriba el nombre de la persona.");
     setError(null);
     setGuardando(true);
@@ -593,7 +594,7 @@ function FormularioAgregar({ onAgregado }: { onAgregado: () => void }) {
   return (
     <Tarjeta titulo="Agregar usuario">
       <form onSubmit={agregar} className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-[1.3fr_1.3fr_1fr_auto]" noValidate>
-        <Campo etiqueta="Correo" obligatorio ayuda="Solo @mibluemedical.com">
+        <Campo etiqueta="Correo" obligatorio ayuda="De trabajo o personal">
           <Entrada
             type="email" value={email} onChange={(e) => setEmail(e.target.value)}
             placeholder="nombre@mibluemedical.com" autoComplete="off" autoCapitalize="none" spellCheck={false} required

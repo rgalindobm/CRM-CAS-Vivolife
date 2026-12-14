@@ -4,14 +4,14 @@
 // Reglas:
 // - Solo puede llamarla un usuario del CRM activo con rol admin o supervisor.
 // - El supervisor solo genera accesos para asesores de sus campañas; el admin, para cualquiera.
-// - El usuario destino debe estar activo y ser @mibluemedical.com.
+// - El usuario destino debe estar activo y registrado en el CRM (cualquier dominio).
 // - Queda registrado en el historial (quién, para quién). El token nunca se guarda.
 // - La llave service_role la pone Supabase en el entorno de la función; nunca sale de aquí.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 
 const ORIGENES = ["https://crm-cas-vivolife.vercel.app", "http://localhost:3000", "http://localhost:3100"];
 const ORIGEN_POR_DEFECTO = ORIGENES[0];
-const DOMINIO = /^[^@\s]+@mibluemedical\.com$/;
+const DOMINIO = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 function cors(origen: string | null) {
   const permitido = origen && (ORIGENES.includes(origen) || /^https:\/\/crm-cas-vivolife-[a-z0-9-]+\.vercel\.app$/.test(origen));
@@ -65,7 +65,7 @@ Deno.serve(async (req: Request) => {
     .maybeSingle();
   if (errorDestino || !destino) return responder({ error: "Usuario no encontrado" }, 404);
   if (!destino.activo) return responder({ error: "El usuario está inactivo. Actívelo primero." }, 400);
-  if (!DOMINIO.test(destino.email)) return responder({ error: "Solo correos @mibluemedical.com" }, 400);
+  if (!DOMINIO.test(destino.email)) return responder({ error: "El correo del usuario no es válido" }, 400);
   if (yo.rol === "supervisor" && destino.rol !== "asesor") {
     return responder({ error: "Un supervisor solo puede generar accesos para asesores" }, 403);
   }

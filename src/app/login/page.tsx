@@ -9,7 +9,6 @@ import { Aviso, Boton, Campo, Entrada } from "@/components/ui";
 import { mensajeError, supabase } from "@/lib/supabase/client";
 
 const DOMINIO = "@mibluemedical.com";
-const CORREO_VALIDO = /^[^@\s]+@mibluemedical\.com$/;
 /** Forma general de un correo (algo@algo.algo), antes de revisar el dominio. */
 const FORMA_CORREO = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const BOTON_TEXTO = "inline-flex min-h-11 items-center text-sm font-medium text-blue-700 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600";
@@ -20,7 +19,6 @@ type Errores = { correo?: string; codigo?: string };
 function errorCorreo(email: string): string | null {
   if (!email) return `Escriba su correo de trabajo, ej. nombre${DOMINIO}`;
   if (!FORMA_CORREO.test(email)) return `Escriba un correo válido, ej. nombre${DOMINIO}`;
-  if (!CORREO_VALIDO.test(email)) return `Use su correo ${DOMINIO}`;
   return null;
 }
 
@@ -94,7 +92,7 @@ export default function Login() {
     if (error) {
       return setError(
         /mibluemedical|Database error/i.test(error.message)
-          ? `Solo se permiten correos ${DOMINIO}`
+          ? "Este correo no está registrado en el CRM. Pida a su supervisor que lo agregue."
           : /rate limit|security purposes/i.test(error.message)
             ? "Ya se envió un correo hace poco. Espere un minuto e intente de nuevo."
             : /not authorized|authorized/i.test(error.message)
@@ -158,7 +156,7 @@ export default function Login() {
 
         {modo === "correo" && !enviado && (
           <form onSubmit={enviarCorreo} className="mt-6 space-y-4" noValidate>
-            <Campo etiqueta="Correo de trabajo" obligatorio ayuda={`Solo correos ${DOMINIO}.`} error={errores.correo}>
+            <Campo etiqueta="Correo de trabajo" obligatorio ayuda="El correo con el que lo registraron en el CRM." error={errores.correo}>
               <Entrada
                 type="email" name="email" autoComplete="email" autoFocus inputMode="email"
                 placeholder={`nombre${DOMINIO}`} value={correo}
