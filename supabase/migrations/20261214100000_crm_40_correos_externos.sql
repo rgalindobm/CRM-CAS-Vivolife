@@ -1,4 +1,4 @@
--- crm_31 · El CRM admite correos de cualquier dominio, siempre que un administrador los registre.
+-- crm_40 · El CRM admite correos de cualquier dominio, siempre que un administrador los registre.
 -- Hasta ahora solo entraban correos @mibluemedical.com. Por decisión de la dirección se permite cualquier correo,
 -- con una condición que mantiene fuera a los desconocidos: un correo que NO es @mibluemedical.com solo puede tener
 -- cuenta de acceso si ya está registrado como usuario del CRM (lo agregó un administrador en Usuarios).
