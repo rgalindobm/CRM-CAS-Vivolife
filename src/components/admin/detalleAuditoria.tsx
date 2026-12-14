@@ -190,7 +190,7 @@ const TIPOS_EXPORTACION: Record<string, string> = {
   gestiones: "Gestiones",
   casos: "Contactos",
   cupones: "Cupones",
-  reporte_diario: "Reporte diario",
+  reporte_diario: "Reporte por periodo",
 };
 
 const ORIGENES: Record<string, string> = { manual: "Manual", excel: "Excel" };
@@ -376,6 +376,43 @@ export function ResumenDetalle({ fila, nombres }: { fila: Auditoria; nombres: No
     return <>{nombre ?? "Loop"}</>;
   }
 
+  if (accion === "inicio_sesion") {
+    return <>{fila.ip ? `Desde ${fila.ip}` : "Entró al CRM"}{fila.dispositivo ? ` · ${dispositivoLegible(fila.dispositivo)}` : ""}</>;
+  }
+
+  if (accion === "atender_escalamiento") {
+    const motivo = typeof d.motivo === "string" ? d.motivo : null;
+    const nota = typeof d.nota === "string" ? d.nota : null;
+    return <>{motivo ? `Motivo: ${motivo}` : "Escalamiento"}{nota ? ` · Nota: ${nota}` : ""}</>;
+  }
+
+  if (accion === "eliminar_carga") {
+    const archivo = typeof d.archivo === "string" ? d.archivo : "Carga";
+    const omitidos = numero(d.omitidos_con_llamadas) ?? 0;
+    return <>{archivo} · {plural(numero(d.casos) ?? 0, "caso eliminado", "casos eliminados")}
+      {omitidos > 0 ? ` · ${plural(omitidos, "conservado con llamadas", "conservados con llamadas")}` : ""}</>;
+  }
+
+  if (accion === "mover_carga") {
+    const archivo = typeof d.archivo === "string" ? d.archivo : "Carga";
+    const destino = typeof d.destino === "string" ? d.destino : "otro loop";
+    const quedan = (numero(d.ya_en_destino) ?? 0) + (numero(d.con_actividad) ?? 0);
+    return <>{archivo} → {destino} · {plural(numero(d.movidos) ?? 0, "caso movido", "casos movidos")}
+      {quedan > 0 ? ` · ${plural(quedan, "se quedó", "se quedaron")}` : ""}</>;
+  }
+
+  if (accion === "eliminar_campanas") {
+    const loops = Array.isArray(d.loops) ? d.loops : [];
+    const nombresLoops = loops
+      .map((l) => (l && typeof l === "object" && typeof (l as { nombre?: unknown }).nombre === "string" ? (l as { nombre: string }).nombre : null))
+      .filter(Boolean) as string[];
+    const extra = [
+      plural(numero(d.casos) ?? 0, "caso", "casos"),
+      plural(numero(d.gestiones) ?? 0, "gestión", "gestiones"),
+    ].join(" · ");
+    return <>{nombresLoops.length > 0 ? nombresLoops.join(", ") : plural(loops.length, "loop", "loops")} · {extra}</>;
+  }
+
   if (accion === "archivar_usuario" || accion === "desarchivar_usuario") {
     const correo = typeof d.para === "string" && d.para ? d.para : null;
     const nombre = fila.entidad_id ? nombres[fila.entidad_id] : undefined;
@@ -509,4 +546,14 @@ export function DetalleCompleto({ fila, nombres, sinIdentificador = false }: {
       )}
     </div>
   );
+}
+
+/** Resume el «user agent» del navegador en algo legible: «Chrome en Windows». */
+export function dispositivoLegible(ua: string): string {
+  const navegador = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox"
+    : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : null;
+  const sistema = /iPhone|iPad/.test(ua) ? "iPhone/iPad" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows"
+    : /Mac OS X|Macintosh/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : null;
+  if (navegador && sistema) return `${navegador} en ${sistema}`;
+  return navegador ?? sistema ?? ua.slice(0, 60);
 }

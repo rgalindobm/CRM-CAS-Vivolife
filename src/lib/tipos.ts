@@ -251,6 +251,12 @@ export interface Carga {
   bloqueados?: number;
   iniciado_en: string;
   finalizado_en: string | null;
+  /** Corrección de cargas (migración 37). */
+  eliminada_en?: string | null;
+  eliminada_por?: string | null;
+  movida_desde?: string | null;
+  movida_en?: string | null;
+  movida_por?: string | null;
 }
 
 export interface ResumenCarga {
@@ -292,6 +298,11 @@ export interface Auditoria {
   entidad: string;
   entidad_id: string | null;
   detalle: Record<string, unknown> | null;
+  /** Huella digital (migración 35): desde dónde se hizo y sello encadenado. */
+  ip?: string | null;
+  dispositivo?: string | null;
+  sesion_id?: string | null;
+  hash?: string | null;
 }
 
 /** Fila que se manda a crm_carga_lote. */

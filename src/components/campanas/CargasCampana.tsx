@@ -6,8 +6,10 @@ import { useState } from "react";
 import { Aviso, Boton, Cargando, Insignia, Paginacion, Tabla, Td, Th, Vacio, cx } from "@/components/ui";
 import { useDatos } from "@/lib/datos";
 import { fechaHora, num } from "@/lib/formato";
+import { usePerfil } from "@/lib/perfil";
 import { supabase } from "@/lib/supabase/client";
 import type { Carga, Usuario } from "@/lib/tipos";
+import { ModalEliminarCarga, ModalMoverCarga, type LoopDestino } from "./CorregirCarga";
 
 const POR_PAGINA = 50;
 
@@ -33,7 +35,10 @@ export function CargasCampana({ campanaId, usuarios, archivada = false }: {
   archivada?: boolean;
 }) {
   const router = useRouter();
+  const { esAdmin } = usePerfil();
   const [pagina, setPagina] = useState(1);
+  const [corrigiendo, setCorrigiendo] = useState<{ carga: Carga; accion: "mover" | "eliminar" } | null>(null);
+  const [version, setVersion] = useState(0);
   const { datos, cargando, error } = useDatos(async () => {
     const desde = (pagina - 1) * POR_PAGINA;
     const { data, count, error: e } = await supabase()
@@ -44,9 +49,37 @@ export function CargasCampana({ campanaId, usuarios, archivada = false }: {
       .range(desde, desde + POR_PAGINA - 1);
     if (e) throw e;
     return { filas: data as Carga[], total: count ?? 0 };
-  }, [campanaId, pagina]);
+  }, [campanaId, pagina, version]);
+
+  // Loops del mismo producto (destinos para «Mover») y nombres para «Movida desde».
+  const { datos: loops } = useDatos(async () => {
+    const { data: actual } = await supabase().from("crm_campanas").select("producto_id").eq("id", campanaId).maybeSingle();
+    const { data, error: e } = await supabase().from("crm_campanas").select("id, nombre, producto_id, archivada").order("nombre");
+    if (e) throw e;
+    const todos = (data ?? []) as (LoopDestino & { producto_id: string | null; archivada: boolean | null })[];
+    return {
+      nombres: new Map(todos.map((l) => [l.id, l.nombre])),
+      destinos: todos.filter((l) => !l.archivada && l.id !== campanaId && l.producto_id === actual?.producto_id),
+    };
+  }, [campanaId]);
 
   const nombres = new Map(usuarios.map((u) => [u.id, u.nombre]));
+  const corregible = (c: Carga) => !c.eliminada_en && c.nuevos > 0;
+  const estado = (c: Carga) => (
+    <>
+      {c.eliminada_en && <Insignia tono="rojo">Eliminada {fechaHora(c.eliminada_en)}</Insignia>}
+      {c.movida_desde && (
+        <Insignia tono="morado">Movida desde «{loops?.nombres.get(c.movida_desde) ?? "otro loop"}»</Insignia>
+      )}
+    </>
+  );
+  const acciones = (c: Carga) => corregible(c) ? (
+    <div className="flex flex-wrap gap-2">
+      <Boton tamano="sm" variante="secundario" onClick={() => setCorrigiendo({ carga: c, accion: "mover" })}>Mover</Boton>
+      <Boton tamano="sm" variante="peligro" onClick={() => setCorrigiendo({ carga: c, accion: "eliminar" })}>Eliminar</Boton>
+    </div>
+  ) : null;
+  const alTerminar = () => { setCorrigiendo(null); setVersion((v) => v + 1); };
   const irACargar = () => router.push(`/campanas/${campanaId}/cargar`);
 
   return (
@@ -79,10 +112,12 @@ export function CargasCampana({ campanaId, usuarios, archivada = false }: {
                   {c.base_completa && <Insignia tono="azul">Base completa</Insignia>}
                   {c.estado === "en_proceso" && <Insignia tono="ambar">Sin terminar</Insignia>}
                   {c.estado === "cancelada" && <Insignia tono="rojo">Cancelada</Insignia>}
+                  {estado(c)}
                 </div>
                 <p className="mt-1 break-words text-sm text-slate-800">{c.archivo ?? "Archivo sin nombre"}</p>
                 <p className="text-sm text-slate-600">{(c.usuario_id && nombres.get(c.usuario_id)) || "—"} · {num(c.total_filas)} filas</p>
-                <p className="tabular mt-2 text-sm font-medium text-slate-900">{resumenCarga(c)}</p>
+                <p className={cx("tabular mt-2 text-sm font-medium text-slate-900", c.eliminada_en && "line-through")}>{resumenCarga(c)}</p>
+                {corregible(c) && <div className="mt-3">{acciones(c)}</div>}
               </li>
             ))}
           </ul>
@@ -101,6 +136,7 @@ export function CargasCampana({ campanaId, usuarios, archivada = false }: {
                 <Th className="text-right">Bloqueados</Th>
                 <Th className="text-right">Resueltos</Th>
                 <Th>Base completa</Th>
+                <Th><span className="sr-only">Acciones</span></Th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -110,6 +146,7 @@ export function CargasCampana({ campanaId, usuarios, archivada = false }: {
                     {fechaHora(c.iniciado_en)}
                     {c.estado === "en_proceso" && <div><Insignia tono="ambar">Sin terminar</Insignia></div>}
                     {c.estado === "cancelada" && <div><Insignia tono="rojo">Cancelada</Insignia></div>}
+                    <div className="flex flex-col items-start gap-1">{estado(c)}</div>
                   </Td>
                   <Td className="max-w-64 break-words">{c.archivo ?? "—"}</Td>
                   <Td>{(c.usuario_id && nombres.get(c.usuario_id)) || "—"}</Td>
@@ -122,6 +159,7 @@ export function CargasCampana({ campanaId, usuarios, archivada = false }: {
                   <Td className="tabular text-right">{num(c.bloqueados ?? 0)}</Td>
                   <Td className="tabular text-right">{num(c.resueltos)}</Td>
                   <Td>{c.base_completa ? <Insignia tono="azul">Sí</Insignia> : "No"}</Td>
+                  <Td>{acciones(c)}</Td>
                 </tr>
               ))}
             </tbody>
@@ -130,8 +168,22 @@ export function CargasCampana({ campanaId, usuarios, archivada = false }: {
           <p className="mt-2 text-xs text-slate-600">
             Reactivados: casos resueltos que volvieron a venir como pendientes. Resueltos: casos que dejaron de venir en una base completa.
             Bloqueados: contactos que ya están en otro loop que quien cargó no administra; no se cargaron.
+            ¿Se subió en el loop equivocado? Use «Mover» para pasar sus casos al loop correcto, o «Eliminar» para quitarlos.
           </p>
         </>
+      )}
+
+      {corrigiendo?.accion === "mover" && (
+        <ModalMoverCarga
+          carga={corrigiendo.carga} destinos={loops?.destinos ?? []}
+          onCerrar={() => setCorrigiendo(null)} onHecho={alTerminar}
+        />
+      )}
+      {corrigiendo?.accion === "eliminar" && (
+        <ModalEliminarCarga
+          carga={corrigiendo.carga} esAdmin={esAdmin}
+          onCerrar={() => setCorrigiendo(null)} onHecho={alTerminar}
+        />
       )}
     </div>
   );

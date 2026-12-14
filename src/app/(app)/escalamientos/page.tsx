@@ -145,7 +145,7 @@ export default function PaginaEscalamientos() {
                         </p>
                       </div>
                       <Insignia tono={e.destino ? "morado" : "azul"}>
-                        {e.destino ? `${e.destino.nombre} · ${TIPOS_DESTINO[e.destino.tipo]}` : "Cola del equipo"}
+                        {e.destino ? `${e.destino.nombre} · ${TIPOS_DESTINO[e.destino.tipo]}` : "Supervisores del loop"}
                       </Insignia>
                     </div>
                     <p className="mt-3 break-words text-sm font-medium text-slate-900">{e.motivo}</p>

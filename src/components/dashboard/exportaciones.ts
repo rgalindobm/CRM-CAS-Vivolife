@@ -158,16 +158,18 @@ export function hojaCupones(filas: Fila[]): HojaExcel {
   };
 }
 
-// ---------------------------------------------------------------- reporte diario para Vivolife
+// ---------------------------------------------------------------- reporte por periodo para Vivolife
 type FilaResumen = { indicador: string; valor: string | number | null; formato?: FormatoExcel };
 
 /**
- * Hojas del reporte diario: Resumen, Gestiones del día y Por ejecutivo.
+ * Reporte de un periodo (día, semana, mes o rango): Resumen, Gestiones y Por ejecutivo.
  * El Resumen usa los mismos números y nombres que la pantalla de Reportes: las recuperaciones y los
  * compromisos cuentan clientes (casos) distintos; el número de gestiones va aparte.
+ * `sufijo` completa los textos: «del día», «de la semana», «del mes», «del periodo».
  */
-export function hojasReporteDiario(exp: Exportacion, dia: string): HojaExcel[] {
+export function hojasReporte(exp: Exportacion, periodo: { desde: string; hasta: string; etiqueta: string }, sufijo = "del día"): HojaExcel[] {
   const d = exp.resumen;
+  const dia = sufijo === "del día";
   const resumen: FilaResumen[] = [];
   const fila = (indicador: string, valor: string | number | null, formato?: FormatoExcel) =>
     resumen.push({ indicador, valor, formato });
@@ -176,7 +178,12 @@ export function hojasReporteDiario(exp: Exportacion, dia: string): HojaExcel[] {
   const tasa = (indicador: string, a: number, b: number) => fila(indicador, b > 0 ? a / b : null, "porcentaje");
 
   fila("Loop", exp.campana ?? d?.campana.nombre ?? "");
-  fila("Fecha", dia, "fecha");
+  if (dia) fila("Fecha", periodo.desde, "fecha");
+  else {
+    fila("Periodo", periodo.etiqueta);
+    fila("Desde", periodo.desde, "fecha");
+    fila("Hasta", periodo.hasta, "fecha");
+  }
   if (d) {
     const rec = recuperacionesEfectivas(d.periodo);
     const bv = baseVigente(d.foto);
@@ -186,20 +193,20 @@ export function hojasReporteDiario(exp: Exportacion, dia: string): HojaExcel[] {
       fila("Resueltos por la base (ya no vienen en el archivo)", bv.resueltos);
       fila("Base vigente (cargados − resueltos sin gestión)", bv.vigente);
     }
-    fila("Gestiones del día (llamadas registradas)", n(d.periodo.gestiones));
-    fila("Clientes llamados en el día", n(d.periodo.casos_gestionados));
-    fila("Clientes contactados en el día", n(d.periodo.casos_contactados));
-    fila("Clientes con compromiso de pago nuevo en el día", n(d.periodo.compromisos_generados));
-    if (gestCompromiso > n(d.periodo.compromisos_generados)) fila("  Gestiones de compromiso del día", gestCompromiso);
-    monto("Compromisos de pago del día (Q)", d.periodo.monto_comprometido);
-    fila("Recuperaciones efectivas del día (clientes)", rec.cantidad);
+    fila(`Gestiones ${sufijo} (llamadas registradas)`, n(d.periodo.gestiones));
+    fila(`Clientes llamados ${dia ? "en el día" : sufijo}`, n(d.periodo.casos_gestionados));
+    fila(`Clientes contactados ${dia ? "en el día" : sufijo}`, n(d.periodo.casos_contactados));
+    fila(`Clientes con compromiso de pago nuevo ${dia ? "en el día" : sufijo}`, n(d.periodo.compromisos_generados));
+    if (gestCompromiso > n(d.periodo.compromisos_generados)) fila(`  Gestiones de compromiso ${sufijo}`, gestCompromiso);
+    monto(`Compromisos de pago ${sufijo} (Q)`, d.periodo.monto_comprometido);
+    fila(`Recuperaciones efectivas ${sufijo} (clientes)`, rec.cantidad);
     fila("  Clientes que pagaron o renovaron (registrado en gestión)", rec.porGestion);
-    if (rec.gestionesExito > rec.porGestion) fila("  Gestiones de pago del día", rec.gestionesExito);
+    if (rec.gestionesExito > rec.porGestion) fila(`  Gestiones de pago ${sufijo}`, rec.gestionesExito);
     fila("  Confirmadas por la base", rec.porBase);
-    monto("Recuperaciones efectivas del día (Q)", rec.monto);
-    tasa("Conversión del día (recuperaciones / base vigente)", rec.cantidad, bv.vigente);
+    monto(`Recuperaciones efectivas ${sufijo} (Q)`, rec.monto);
+    tasa(`Conversión ${sufijo} (recuperaciones / base vigente)`, rec.cantidad, bv.vigente);
     if (d.campana.tipo === "metodo_pago") {
-      fila("Métodos de pago actualizados en el día", n(d.periodo.metodos_actualizados));
+      fila(`Métodos de pago actualizados ${dia ? "en el día" : sufijo}`, n(d.periodo.metodos_actualizados));
     }
     fila("Casos pendientes (al descargar)", n(d.foto.pendientes));
     fila("Casos sin contacto (gestionados que no contestan)", n(d.foto.sin_contacto));
@@ -258,7 +265,7 @@ export function hojasReporteDiario(exp: Exportacion, dia: string): HojaExcel[] {
       formatoCelda: (f, clave) => (clave === "valor" ? (f.formato as FormatoExcel | undefined) : undefined),
       filtro: false,
     },
-    hojaGestiones(exp.filas, "Gestiones del día"),
+    hojaGestiones(exp.filas, `Gestiones ${sufijo}`),
     {
       nombre: "Por ejecutivo",
       columnas: [
