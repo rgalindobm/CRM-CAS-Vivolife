@@ -16,7 +16,7 @@ export const CAMPOS_BASE: { campo: CampoBase; etiqueta: string; alias: string[] 
   { campo: "plan", etiqueta: "Plan", alias: ["plan", "producto", "tipodeplan", "nombredelplan", "programa"] },
   { campo: "vencimiento", etiqueta: "Vencimiento", alias: ["vencimiento", "fechavencimiento", "fechadevencimiento", "vence", "fechavence", "fechafin", "finsuscripcion"] },
   { campo: "estado_tarjeta", etiqueta: "Estado de tarjeta", alias: ["estadotarjeta", "estadodetarjeta", "estadodelatarjeta", "tarjeta", "metododepago", "metodopago"] },
-  { campo: "monto_pendiente", etiqueta: "Monto pendiente", alias: ["montopendiente", "monto", "saldo", "saldopendiente", "montomora", "mora", "montoadeudado", "deuda", "pendiente", "totalpendiente"] },
+  { campo: "monto_pendiente", etiqueta: "Monto pendiente", alias: ["montopendiente", "monto", "saldo", "saldopendiente", "montomora", "mora", "montoadeudado", "deuda", "pendiente", "totalpendiente", "montopendienteq", "montoq", "saldoq", "montopendientegtq"] },
   { campo: "asesor_email", etiqueta: "Correo del ejecutivo", alias: ["asesor", "correoasesor", "emailasesor", "asesoremail", "asignadoa", "correodelasesor", "agente", "agenteasignado", "correoagente", "ejecutivo", "ejecutivoasignado", "correoejecutivo"] },
 ];
 
