@@ -82,7 +82,7 @@ interface Envio {
   duplicadosPrevios: number;
   /** Lotes ya guardados en el servidor. */
   hechos: number;
-  /** ID de los contactos que están en otro loop que quien carga no administra (acumulados de cada lote). */
+  /** ID de los contactos que están en un loop de otro producto que quien carga no administra (acumulados de cada lote). */
   bloqueadosIds: string[];
 }
 
@@ -449,7 +449,7 @@ function Asistente({ campana }: { campana: CampanaArchivable }) {
               <p className="font-semibold">Ninguna fila de {archivo?.name ?? "el archivo"} entró al loop.</p>
               <p className="mt-1">
                 {bloqueados > 0
-                  ? `Los contactos que ya están en un loop que usted no administra no se corrigen en el archivo: pida a un administrador que los cargue.${(resumen.invalidos ?? 0) > 0 ? " Las filas con error sí debe corregirlas en el archivo." : ""}`
+                  ? `Los contactos que ya están en un loop de otro producto no se corrigen en el archivo: pida a un administrador que los cargue.${(resumen.invalidos ?? 0) > 0 ? " Las filas con error sí debe corregirlas en el archivo." : ""}`
                   : "Revise abajo por qué se dejaron fuera, corrija el archivo y vuelva a cargarlo."}
               </p>
             </Aviso>
@@ -459,7 +459,7 @@ function Asistente({ campana }: { campana: CampanaArchivable }) {
             <Aviso tipo="alerta" className="mt-3">
               <p className="font-semibold">
                 {num(bloqueados)} {bloqueados === 1 ? "contacto no se cargó porque ya está" : "contactos no se cargaron porque ya están"} en
-                otro loop que usted no administra.
+                un loop de otro producto.
               </p>
               <p className="mt-1">Pida a un administrador que cargue estos contactos.</p>
               {bloqueadosIds.length > 0 && (

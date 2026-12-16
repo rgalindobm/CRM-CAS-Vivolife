@@ -8,7 +8,7 @@ export type CampoBase =
   | "vencimiento" | "estado_tarjeta" | "monto_pendiente" | "asesor_email";
 
 export const CAMPOS_BASE: { campo: CampoBase; etiqueta: string; alias: string[] }[] = [
-  { campo: "id_suscripcion", etiqueta: "ID de suscripción", alias: ["idsuscripcion", "iddesuscripcion", "suscripcion", "idsuscriptor", "nosuscripcion", "numerodesuscripcion", "numerosuscripcion", "contrato", "nocontrato", "idcontrato", "id", "codigo", "codigocliente", "idcliente"] },
+  { campo: "id_suscripcion", etiqueta: "ID de suscripción", alias: ["idsuscripcion", "iddesuscripcion", "suscripcion", "idsuscriptor", "nosuscripcion", "numerodesuscripcion", "numerosuscripcion", "contrato", "nocontrato", "idcontrato", "id", "codigo", "codigocliente", "idcliente", "subscriptionid", "subscriptionsid", "idsubscription"] },
   { campo: "nombre", etiqueta: "Nombre", alias: ["nombre", "nombrecompleto", "nombres", "cliente", "titular", "nombredelcliente", "nombrecliente", "nombretitular", "razonsocial"] },
   { campo: "telefono", etiqueta: "Teléfono", alias: ["telefono", "telefono1", "tel", "tel1", "celular", "movil", "numero", "numerodetelefono", "telefonoprincipal", "whatsapp"] },
   { campo: "telefono2", etiqueta: "Teléfono 2", alias: ["telefono2", "tel2", "telefonoalterno", "telefonosecundario", "otrotelefono", "celular2"] },
@@ -17,7 +17,7 @@ export const CAMPOS_BASE: { campo: CampoBase; etiqueta: string; alias: string[] 
   { campo: "vencimiento", etiqueta: "Vencimiento", alias: ["vencimiento", "fechavencimiento", "fechadevencimiento", "vence", "fechavence", "fechafin", "finsuscripcion"] },
   { campo: "estado_tarjeta", etiqueta: "Estado de tarjeta", alias: ["estadotarjeta", "estadodetarjeta", "estadodelatarjeta", "tarjeta", "metododepago", "metodopago"] },
   { campo: "monto_pendiente", etiqueta: "Monto pendiente", alias: ["montopendiente", "monto", "saldo", "saldopendiente", "montomora", "mora", "montoadeudado", "deuda", "pendiente", "totalpendiente"] },
-  { campo: "asesor_email", etiqueta: "Correo del ejecutivo", alias: ["asesor", "correoasesor", "emailasesor", "asesoremail", "asignadoa", "correodelasesor"] },
+  { campo: "asesor_email", etiqueta: "Correo del ejecutivo", alias: ["asesor", "correoasesor", "emailasesor", "asesoremail", "asignadoa", "correodelasesor", "agente", "agenteasignado", "correoagente", "ejecutivo", "ejecutivoasignado", "correoejecutivo"] },
 ];
 
 /** Encabezados que nunca se cargan (datos de tarjeta). */
@@ -38,19 +38,43 @@ export function detectarMapeo(filas: Celda[][], camposExtra: CampoExtra[] = []):
   const columnas: Mapeo["columnas"] = encabezados.map((e): Mapeo["columnas"][number] => {
     const n = normalizar(e);
     if (!n || PROHIBIDOS.test(n)) return null;
+    // Un campo propio del loop con el mismo nombre gana sobre los alias genéricos
+    // (ej. «Mora» es un campo del loop, no el monto pendiente).
+    const extra = camposExtra.find((x) => normalizar(x.clave) === n || normalizar(x.etiqueta) === n)
+      ?? (DOCUMENTO_COLUMNA.test(n) ? camposExtra.find((x) => esClaveDocumento(x.clave)) : undefined);
+    if (extra && !usados.has(`extra:${extra.clave}`)) {
+      usados.add(`extra:${extra.clave}`);
+      return `extra:${extra.clave}`;
+    }
     const base = CAMPOS_BASE.find((c) => c.alias.includes(n) && !usados.has(c.campo));
     if (base) {
       usados.add(base.campo);
       return base.campo;
     }
-    const extra = camposExtra.find((x) => normalizar(x.clave) === n || normalizar(x.etiqueta) === n);
-    if (extra && !usados.has(`extra:${extra.clave}`)) {
-      usados.add(`extra:${extra.clave}`);
-      return `extra:${extra.clave}`;
-    }
     return null;
   });
   return { filaEncabezados, encabezados, columnas };
+}
+
+/** Columnas con el documento de identidad; solo se cargan si el loop tiene un campo «DPI». */
+const DOCUMENTO_COLUMNA = /^(dpi|cui|nodpi|numerodpi|numerodocidentificacion|numerodocumentoidentificacion|documentoidentificacion|docidentificacion|nodocumento|numerodocumento|numerodedocumento|documento|identificacion)$/;
+
+/** Encabezado (normalizado) de una columna con el documento de identidad. */
+export function esColumnaDocumento(n: string): boolean {
+  return DOCUMENTO_COLUMNA.test(n);
+}
+
+/** Campo del loop que guarda el DPI (CUI). */
+export function esClaveDocumento(clave: string): boolean {
+  return /^(dpi|cui)$/i.test(clave.trim());
+}
+
+/**
+ * DPI válido para guardar: exactamente 13 dígitos (se aceptan espacios y guiones). Un DPI puede pasar
+ * la prueba de Luhn como si fuera tarjeta; en el campo DPI se permite solo con esa forma exacta.
+ */
+export function esDpi(v: string): boolean {
+  return /^\d{13}$/.test(v.replace(/[\s-]/g, ""));
 }
 
 // ---------------------------------------------------------------- limpieza de valores
@@ -245,9 +269,18 @@ export function validarBase(filas: Celda[][], mapeo: Mapeo, opciones: OpcionesCa
         return;
       }
       if (campo.startsWith("extra:")) {
+        const clave = campo.slice(6);
+        if (esClaveDocumento(clave)) {
+          // El DPI se guarda como texto (un número de 13 dígitos en Excel no debe perder ceros ni formato).
+          const t = texto(typeof v === "number" ? String(Math.round(v)) : v);
+          if (t && esDpi(t)) extra[clave] = t.replace(/[\s-]/g, "");
+          else if (t && pareceTarjeta(t)) avisos.push("Se omitió un valor que parece número de tarjeta");
+          else if (t) { extra[clave] = t; avisos.push("DPI sin 13 dígitos: se guarda tal como viene"); }
+          return;
+        }
         const t = texto(v);
         if (t && pareceTarjeta(t)) avisos.push("Se omitió un valor que parece número de tarjeta");
-        else if (t) extra[campo.slice(6)] = typeof v === "number" ? v : t;
+        else if (t) extra[clave] = typeof v === "number" ? v : t;
         return;
       }
       switch (campo as CampoBase) {
@@ -280,7 +313,7 @@ export function validarBase(filas: Celda[][], mapeo: Mapeo, opciones: OpcionesCa
         case "correo": datos.correo = texto(v)?.toLowerCase() ?? null; break;
         case "asesor_email": datos.asesor_email = texto(v)?.toLowerCase() ?? null; break;
         case "id_suscripcion": datos.id_suscripcion = texto(typeof v === "number" ? String(Math.round(v)) : v); break;
-        case "nombre": datos.nombre = texto(v); break;
+        case "nombre": datos.nombre = texto(v)?.replace(/\s+/g, " ") ?? null; break;
         case "plan": datos.plan = texto(v); break;
       }
     });

@@ -4,7 +4,7 @@
 // hasta 5 muestras por columna, todo ENMASCARADO, más estadísticas por columna y los valores de las
 // columnas categóricas (ej. "Vencida", "Vivo Familiar"). La base completa nunca sale del navegador:
 // la IA devuelve un plan y `aplicarPlan` lo aplica aquí a todas las filas.
-import { CAMPOS_BASE, PROHIBIDOS, pareceTarjeta } from "./carga";
+import { CAMPOS_BASE, PROHIBIDOS, esClaveDocumento, esColumnaDocumento, esDpi, pareceTarjeta } from "./carga";
 import type { CampoBase, FormatoFecha, Mapeo, OpcionesCarga } from "./carga";
 import { normalizar } from "./excel";
 import type { Celda } from "./excel";
@@ -372,6 +372,13 @@ export function aplicarPlan(filas: Celda[][], plan: PlanCarga, campana: Pick<Cam
     const motivo = typeof c.motivo === "string" ? c.motivo.slice(0, 200) : "";
     sugerencias[c.indice] = { destino, motivo };
     if (destino === "sensible_descartar") {
+      // Si el loop tiene un campo «DPI», la columna del documento va ahí (la decide el loop, no la IA).
+      const dpi = campana.campos_extra.find((x) => esClaveDocumento(x.clave));
+      if (dpi && esColumnaDocumento(normalizar(crudos[c.indice] ?? "")) && !usados.has(`extra:${dpi.clave}`)) {
+        usados.add(`extra:${dpi.clave}`);
+        columnas[c.indice] = `extra:${dpi.clave}`;
+        continue;
+      }
       sensibles.add(c.indice);
       continue;
     }
@@ -383,10 +390,15 @@ export function aplicarPlan(filas: Celda[][], plan: PlanCarga, campana: Pick<Cam
 
   // Reglas propias, aunque la IA no las marque: encabezados de tarjeta y columnas con números de tarjeta.
   for (let i = 0; i < ancho; i++) {
+    // En el campo «DPI» un valor de 13 dígitos es un DPI, aunque pase la prueba de tarjeta.
+    const destino = columnas[i];
+    const enDpi = !!destino && destino.startsWith("extra:") && esClaveDocumento(destino.slice(6));
     const conTarjeta = PROHIBIDOS.test(normalizar(encabezados[i]))
       || filas.slice(filaEncabezados + 1, filaEncabezados + 51).some((f) => {
         const v = f[i] ?? null;
-        return (typeof v === "string" || typeof v === "number") && pareceTarjeta(textoReal(v));
+        if (typeof v !== "string" && typeof v !== "number") return false;
+        const t = typeof v === "number" ? String(Math.round(v)) : textoReal(v);
+        return pareceTarjeta(t) && !(enDpi && esDpi(t));
       });
     if (conTarjeta && !sensibles.has(i)) {
       sensibles.add(i);
