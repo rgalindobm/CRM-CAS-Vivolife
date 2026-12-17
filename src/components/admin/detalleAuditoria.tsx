@@ -191,6 +191,7 @@ const TIPOS_EXPORTACION: Record<string, string> = {
   casos: "Contactos",
   cupones: "Cupones",
   reporte_diario: "Reporte por periodo",
+  markelo: "Base para Markelo",
 };
 
 const ORIGENES: Record<string, string> = { manual: "Manual", excel: "Excel" };

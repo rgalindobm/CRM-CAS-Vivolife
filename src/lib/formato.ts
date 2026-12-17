@@ -201,6 +201,8 @@ export const ACCIONES: Record<string, string> = {
   cargar_base_producto: "Cargó la base de un producto",
   recibir_senales: "Recibió señales",
   reprocesar_senales: "Reprocesó señales",
+  guardar_cuotas: "Cambió las cuotas de reparto",
+  crear_loop_senal: "Creó un loop desde señales",
 };
 
 export const ENTIDADES: Record<string, string> = {

@@ -38,6 +38,8 @@ const TONO_ACCION: Record<string, Tono> = {
   mover_carga: "ambar",
   inicio_sesion: "gris",
   atender_escalamiento: "verde",
+  guardar_cuotas: "azul",
+  crear_loop_senal: "verde",
 };
 
 /** Una fila del historial; «Guardó loop» se une a «Creó/Editó loop» del mismo momento. */

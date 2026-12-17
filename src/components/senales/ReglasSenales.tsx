@@ -283,7 +283,7 @@ export function ReglasSenales() {
                           : <>
                               {r.asignacion === "canal"
                                 ? `${r.traspaso_a_humano ? "Primero el canal" : "Solo el canal"} ${canal(r.canal_id)?.nombre ?? "—"}${r.traspaso_a_humano ? "; los exitosos pasan a personas" : ""}`
-                                : r.asignacion === "reparto" ? "Se reparte entre los ejecutivos" : "Queda en la cola del equipo"}
+                                : r.asignacion === "reparto" ? "Reparto automático según la cuota de cada ejecutivo" : "Queda en la cola del equipo"}
                               {r.dias_reapertura !== null ? ` · reabre tras ${r.dias_reapertura} días` : " · no reabre"}
                             </>}
                       </span>
@@ -379,7 +379,7 @@ export function ReglasSenales() {
             </Campo>
             <Campo
               etiqueta="Tipo de señal"
-              ayuda="Déjelo vacío si las personas salen de la base cargada (filtro). Llénelo solo si las envía una fuente externa."
+              ayuda="Déjelo vacío si las personas salen de la base cargada (filtro). Llénelo solo si las envía una fuente externa. Use «sin_clasificar» para recibir los errores que aún no tienen loop propio."
             >
               <Entrada
                 value={borrador.senal_tipo} list="senales-vistas" maxLength={60} placeholder="cancelacion_reciente"
@@ -421,11 +421,18 @@ export function ReglasSenales() {
               <Campo etiqueta="Ruta de atención">
                 <Selector value={borrador.asignacion} onChange={(e) => setBorrador({ ...borrador, asignacion: e.target.value as AsignacionRegla })}>
                   <option value="cola">Solo personas: cola del equipo</option>
-                  <option value="reparto">Solo personas: se reparte</option>
+                  <option value="reparto">Solo personas: reparto automático por cuotas</option>
                   <option value="canal">Un canal (voz o WhatsApp)</option>
                 </Selector>
               </Campo>
             </div>
+            {borrador.asignacion === "reparto" && (
+              <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-700 ring-1 ring-inset ring-slate-200">
+                Cada caso nuevo se asigna solo, al ejecutivo activo del equipo de la campaña que está más lejos de su cuota
+                (contando sus casos abiertos). Las cuotas se ajustan en la campaña, pestaña «Asignación». Si el equipo no
+                tiene ejecutivos activos, el caso queda sin asignar.
+              </p>
+            )}
             {borrador.asignacion === "canal" && (
               <Campo
                 etiqueta="Canal" obligatorio

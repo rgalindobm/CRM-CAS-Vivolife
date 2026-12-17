@@ -1,15 +1,17 @@
 "use client";
 
-// Pestaña Contactos de un loop: lista paginada en el servidor con búsqueda, filtros y asignación (gestor).
+// Pestaña Contactos de un loop: lista paginada en el servidor con búsqueda, filtros, asignación y
+// descarga para Markelo (gestor).
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { POR_PAGINA, PENDIENTES, SIN_ASIGNAR, alClicFila, buscarCasos, usePagina } from "@/components/asesor/casos";
 import { PiePagina, ResumenLista } from "@/components/asesor/PaginadorCasos";
 import { TarjetaCaso } from "@/components/asesor/TarjetaCaso";
+import { descargarMarkelo } from "@/components/campanas/exportarMarkelo";
 import { Aviso, Boton, Casilla, Cargando, Entrada, Insignia, Modal, Selector, Tabla, Td, Th, Vacio, cx, useAvisar } from "@/components/ui";
 import { useDatos, useRetraso } from "@/lib/datos";
-import { ESTADOS_ACTIVOS, ESTADOS_CASO, ROLES, fecha, fechaHora, telefono } from "@/lib/formato";
+import { ESTADOS_ACTIVOS, ESTADOS_CASO, ROLES, fecha, fechaHora, hoyGT, num, telefono } from "@/lib/formato";
 import { usePerfil } from "@/lib/perfil";
 import { mensajeError, supabase } from "@/lib/supabase/client";
 import type { Caso, EstadoCaso, Usuario } from "@/lib/tipos";
@@ -37,6 +39,12 @@ export function ContactosCampana({ campanaId, usuarios, equipo = [], alCambiar }
   const texto = useRetraso(busqueda.trim(), 300);
   const [estado, setEstado] = useState("");
   const [asesor, setAsesor] = useState("");
+  const [desde, setDesde] = useState("");
+  const [hasta, setHasta] = useState("");
+  const [codigo, setCodigo] = useState("");
+  const [sinGestionar, setSinGestionar] = useState(false);
+  const [incluirCerrados, setIncluirCerrados] = useState(false);
+  const [descargando, setDescargando] = useState(false);
   const [seleccion, setSeleccion] = useState<Set<string>>(new Set());
   const [destino, setDestino] = useState("");
   const [asignando, setAsignando] = useState(false);
@@ -46,12 +54,19 @@ export function ContactosCampana({ campanaId, usuarios, equipo = [], alCambiar }
   const asesorFiltro = esGestor ? asesor : "";
 
   // Al cambiar cualquier filtro la página vuelve a la 1.
-  const [pagina, setPagina] = usePagina(`${campanaId}|${texto}|${estado}|${asesorFiltro}`);
+  const [pagina, setPagina] = usePagina(`${campanaId}|${texto}|${estado}|${asesorFiltro}|${desde}|${hasta}|${codigo}|${sinGestionar}`);
 
   const { datos, cargando, error, recargar } = useDatos(
-    () => buscarCasos({ campana: campanaId, estado, asesor: asesorFiltro, texto, pagina }),
-    [campanaId, texto, estado, asesorFiltro, pagina],
+    () => buscarCasos({ campana: campanaId, estado, asesor: asesorFiltro, texto, pagina, desde, hasta, codigo, sinGestionar }),
+    [campanaId, texto, estado, asesorFiltro, pagina, desde, hasta, codigo, sinGestionar],
   );
+
+  // Códigos de rechazo / segmentos que tiene el loop, para el filtro.
+  const codigos = useDatos(async () => {
+    const { data, error: e } = await supabase().rpc("crm_codigos_loop", { p_campana: campanaId });
+    if (e) throw e;
+    return (data ?? []) as { valor: string; casos: number }[];
+  }, [campanaId]);
 
   const filas = datos?.filas ?? [];
   const total = datos?.total ?? 0;
@@ -61,7 +76,51 @@ export function ContactosCampana({ campanaId, usuarios, equipo = [], alCambiar }
   const activos = usuarios.filter((u) => u.activo && (esAdmin || enEquipo.has(u.id)));
   const asesores = activos.filter((u) => u.rol === "asesor");
   const otros = activos.filter((u) => u.rol !== "asesor");
-  const hayFiltros = busqueda.trim() !== "" || estado !== "" || asesor !== "";
+  const hayFiltros = busqueda.trim() !== "" || estado !== "" || asesor !== "" || desde !== "" || hasta !== "" || codigo !== "" || sinGestionar;
+  const hoy = hoyGT();
+  const soloHoy = desde === hoy && hasta === hoy && sinGestionar;
+
+  /** Atajo: los que entraron hoy y nadie ha llamado. Otro clic lo quita. */
+  function alternarHoy() {
+    alFiltrar(() => {
+      if (soloHoy) {
+        setDesde("");
+        setHasta("");
+        setSinGestionar(false);
+      } else {
+        setDesde(hoy);
+        setHasta(hoy);
+        setSinGestionar(true);
+      }
+    });
+  }
+
+  function limpiarFiltros() {
+    alFiltrar(() => {
+      setBusqueda("");
+      setEstado("");
+      setAsesor("");
+      setDesde("");
+      setHasta("");
+      setCodigo("");
+      setSinGestionar(false);
+    });
+  }
+
+  async function markelo() {
+    if (descargando) return;
+    setDescargando(true);
+    try {
+      const n = await descargarMarkelo({
+        campana: campanaId, estado, asesor: asesorFiltro, texto, desde, hasta, codigo, sinGestionar, incluirCerrados,
+      });
+      avisar(n === 0 ? "No hay contactos con esos filtros: el archivo va vacío" : `Excel para Markelo con ${num(n)} ${n === 1 ? "contacto" : "contactos"}`, n === 0 ? "info" : "exito");
+    } catch (e) {
+      avisar(mensajeError(e), "error");
+    } finally {
+      setDescargando(false);
+    }
+  }
   const enPagina = filas.filter((f) => seleccion.has(f.id)).length;
   const todaLaPagina = filas.length > 0 && enPagina === filas.length;
 
@@ -156,6 +215,53 @@ export function ContactosCampana({ campanaId, usuarios, equipo = [], alCambiar }
           </label>
         )}
       </div>
+
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="w-[calc(50%-0.375rem)] sm:w-40">
+          <span className="mb-1 block text-sm font-medium text-slate-700">Ingresó desde</span>
+          <Entrada type="date" value={desde} max={hasta || undefined} className="min-h-11" onChange={(e) => alFiltrar(() => setDesde(e.target.value))} />
+        </label>
+        <label className="w-[calc(50%-0.375rem)] sm:w-40">
+          <span className="mb-1 block text-sm font-medium text-slate-700">Hasta</span>
+          <Entrada type="date" value={hasta} min={desde || undefined} className="min-h-11" onChange={(e) => alFiltrar(() => setHasta(e.target.value))} />
+        </label>
+        <label className="w-full sm:w-56">
+          <span className="mb-1 block text-sm font-medium text-slate-700">Código de rechazo o segmento</span>
+          <Selector value={codigo} className="min-h-11" onChange={(e) => alFiltrar(() => setCodigo(e.target.value))}>
+            <option value="">Todos</option>
+            {(codigos.datos ?? []).map((c) => <option key={c.valor} value={c.valor}>{c.valor} ({num(c.casos)})</option>)}
+          </Selector>
+        </label>
+        <Casilla
+          etiqueta="Sin gestionar" checked={sinGestionar} className="min-h-11"
+          onChange={(e) => alFiltrar(() => setSinGestionar(e.target.checked))}
+        />
+        <Boton variante={soloHoy ? "primario" : "secundario"} className="min-h-11" aria-pressed={soloHoy} onClick={alternarHoy}>
+          Nuevos de hoy sin gestionar
+        </Boton>
+        {hayFiltros && <Boton variante="fantasma" className="min-h-11" onClick={limpiarFiltros}>Quitar filtros</Boton>}
+      </div>
+
+      {esGestor && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl bg-white px-4 py-3 shadow-sm ring-1 ring-slate-200">
+          <div className="min-w-0 flex-1 text-sm text-slate-700">
+            <p className="font-medium text-slate-800">Base para Markelo</p>
+            <p className="text-xs text-slate-600">
+              Usa los filtros de arriba. Nunca incluye «No contactar»
+              {estado ? "." : incluirCerrados ? "; incluye cerrados y recuperados." : " ni casos cerrados o recuperados."}
+            </p>
+          </div>
+          {!estado && (
+            <Casilla
+              etiqueta="Incluir cerrados y recuperados" checked={incluirCerrados} className="min-h-11"
+              onChange={(e) => setIncluirCerrados(e.target.checked)}
+            />
+          )}
+          <Boton variante="secundario" className="min-h-11" cargando={descargando} onClick={() => void markelo()}>
+            Descargar Excel (Markelo)
+          </Boton>
+        </div>
+      )}
 
       {esGestor && (
         <div className="flex flex-wrap items-center gap-3 rounded-xl bg-white px-4 py-3 shadow-sm ring-1 ring-slate-200">

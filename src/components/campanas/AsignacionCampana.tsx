@@ -1,10 +1,10 @@
 "use client";
 
-// Pestaña Asignación (gestor): resumen por ejecutivo y reparto parejo de pendientes.
+// Pestaña Asignación (gestor): resumen por ejecutivo, cuotas del reparto automático y reparto parejo de pendientes.
 import { useState } from "react";
 import { ReasignarAsesor } from "@/components/admin/ReasignarAsesor";
 import type { UsuarioArchivable } from "@/components/admin/tiposArchivado";
-import { Aviso, Boton, Cargando, Casilla, Modal, Selector, Tabla, Tarjeta, Td, Th, useAvisar } from "@/components/ui";
+import { Aviso, Boton, Cargando, Casilla, Entrada, Modal, Selector, Tabla, Tarjeta, Td, Th, useAvisar } from "@/components/ui";
 import { useDatos } from "@/lib/datos";
 import { ESTADOS_ACTIVOS, ROLES, num } from "@/lib/formato";
 import { usePerfil } from "@/lib/perfil";
@@ -46,12 +46,15 @@ export function AsignacionCampana({ campanaId, usuarios, equipo, alCambiar }: {
 
   const { datos, cargando, error, recargar } = useDatos(async () => {
     const ids = equipo;
-    const [todos, sinAsignar, ...porAsesor] = await Promise.all([
+    const [cuotas, todos, sinAsignar, ...porAsesor] = await Promise.all([
+      supabase().from("crm_campana_equipo").select("usuario_id, cuota").eq("campana_id", campanaId),
       contar(campanaId, undefined),
       contar(campanaId, null),
       ...ids.map((id) => contar(campanaId, id)),
     ]);
-    const asesores = ids.map((id, i) => ({ id, ...porAsesor[i] }));
+    if (cuotas.error) throw cuotas.error;
+    const cuotaDe = new Map((cuotas.data as { usuario_id: string; cuota: number }[]).map((c) => [c.usuario_id, c.cuota]));
+    const asesores = ids.map((id, i) => ({ id, cuota: cuotaDe.get(id) ?? 1, ...porAsesor[i] }));
     const suma = asesores.reduce((a, x) => ({ total: a.total + x.total, pendientes: a.pendientes + x.pendientes }), { total: 0, pendientes: 0 });
     return {
       todos,
@@ -75,6 +78,37 @@ export function AsignacionCampana({ campanaId, usuarios, equipo, alCambiar }: {
   const [errorRepartir, setErrorRepartir] = useState<string | null>(null);
   const [resultado, setResultado] = useState<string | null>(null);
   const [confirmando, setConfirmando] = useState(false);
+  // Cuotas en edición (texto de cada casilla); null = sin cambios.
+  const [cuotasEdit, setCuotasEdit] = useState<Record<string, string> | null>(null);
+  const [guardandoCuotas, setGuardandoCuotas] = useState(false);
+
+  const recibeReparto = (id: string) => {
+    const u = porId.get(id);
+    return !!u && u.activo && !u.archivado && u.rol === "asesor";
+  };
+  const cuotaDe = (a: { id: string; cuota: number }) => {
+    const t = cuotasEdit?.[a.id];
+    if (t === undefined) return a.cuota;
+    const n = Number(t);
+    return Number.isInteger(n) && n >= 0 && n <= 1000 ? n : NaN;
+  };
+  const sumaCuotas = datos
+    ? datos.asesores.filter((a) => recibeReparto(a.id)).reduce((t, a) => t + (cuotaDe(a) || 0), 0)
+    : 0;
+  const cuotasInvalidas = !!datos && datos.asesores.some((a) => Number.isNaN(cuotaDe(a)));
+
+  async function guardarCuotas() {
+    if (!datos || !cuotasEdit || guardandoCuotas) return;
+    if (cuotasInvalidas) return avisar("Cada cuota es un número entero de 0 a 1000", "error");
+    setGuardandoCuotas(true);
+    const p = Object.fromEntries(datos.asesores.map((a) => [a.id, cuotaDe(a)]));
+    const { error: e } = await supabase().rpc("crm_guardar_cuotas", { p_campana: campanaId, p_cuotas: p });
+    setGuardandoCuotas(false);
+    if (e) return avisar(mensajeError(e), "error");
+    avisar("Cuotas guardadas", "exito");
+    setCuotasEdit(null);
+    recargar();
+  }
 
   // Solo el administrador agrega personas de fuera del equipo (al repartir quedan en el equipo).
   const candidatos = [
@@ -147,6 +181,7 @@ export function AsignacionCampana({ campanaId, usuarios, equipo, alCambiar }: {
                 <Th>Ejecutivo</Th>
                 <Th className="text-right">Casos</Th>
                 <Th className="text-right">Pendientes</Th>
+                <Th className="text-right">Cuota</Th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -160,12 +195,28 @@ export function AsignacionCampana({ campanaId, usuarios, equipo, alCambiar }: {
                     </Td>
                     <Td className="tabular text-right">{num(a.total)}</Td>
                     <Td className="tabular text-right">{num(a.pendientes)}</Td>
+                    <Td className="text-right">
+                      <span className="inline-flex items-center justify-end gap-2">
+                        {esGestor ? (
+                          <Entrada
+                            type="number" min={0} max={1000} step={1} aria-label={`Cuota de ${u?.nombre ?? "ejecutivo"}`}
+                            className="w-20 text-right" value={cuotasEdit?.[a.id] ?? String(a.cuota)} disabled={guardandoCuotas}
+                            onChange={(e) => setCuotasEdit((p) => ({ ...(p ?? {}), [a.id]: e.target.value }))}
+                          />
+                        ) : <span className="tabular">{a.cuota}</span>}
+                        <span className="tabular w-12 text-xs text-slate-600">
+                          {recibeReparto(a.id) && sumaCuotas > 0 && !Number.isNaN(cuotaDe(a))
+                            ? `${Math.round((cuotaDe(a) / sumaCuotas) * 100)} %`
+                            : "—"}
+                        </span>
+                      </span>
+                    </Td>
                   </tr>
                 );
               })}
               {datos.asesores.length === 0 && (
                 <tr>
-                  <Td colSpan={3} className="text-slate-600">
+                  <Td colSpan={4} className="text-slate-600">
                     {esAdmin
                       ? "El loop aún no tiene equipo. Se agrega al repartir o asignar, o desde «Editar»."
                       : "El loop aún no tiene equipo. Pida a un administrador que agregue personas."}
@@ -177,22 +228,37 @@ export function AsignacionCampana({ campanaId, usuarios, equipo, alCambiar }: {
                   <Td className="text-slate-600">Personas fuera del equipo</Td>
                   <Td className="tabular text-right">{num(datos.fuera.total)}</Td>
                   <Td className="tabular text-right">{num(datos.fuera.pendientes)}</Td>
+                  <Td />
                 </tr>
               )}
               <tr className={datos.sinAsignar.pendientes > 0 ? "bg-amber-50" : undefined}>
                 <Td className="font-medium">Sin asignar</Td>
                 <Td className="tabular text-right">{num(datos.sinAsignar.total)}</Td>
                 <Td className="tabular text-right font-semibold">{num(datos.sinAsignar.pendientes)}</Td>
+                <Td />
               </tr>
               <tr className="bg-slate-50 font-semibold">
                 <Td>Total</Td>
                 <Td className="tabular text-right">{num(datos.todos.total)}</Td>
                 <Td className="tabular text-right">{num(datos.todos.pendientes)}</Td>
+                <Td />
               </tr>
             </tbody>
           </Tabla>
         )}
         <p className="mt-2 text-xs text-slate-600">Pendientes: casos nuevos, en gestión, en seguimiento o con compromiso.</p>
+        <p className="mt-1 text-xs text-slate-600">
+          Cuota: peso de cada ejecutivo en el reparto automático de los casos que entran por señales (regla «reparto
+          automático»). 1 a todos = parejo; 2 recibe el doble que 1; 0 no recibe casos automáticos. Cada caso nuevo va a
+          quien está más lejos de su proporción, contando sus pendientes. Solo cuentan ejecutivos activos.
+        </p>
+        {esGestor && cuotasEdit && (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Boton tamano="sm" cargando={guardandoCuotas} disabled={cuotasInvalidas} onClick={() => void guardarCuotas()}>Guardar cuotas</Boton>
+            <Boton tamano="sm" variante="secundario" disabled={guardandoCuotas} onClick={() => setCuotasEdit(null)}>Descartar</Boton>
+            {cuotasInvalidas && <span className="text-xs text-red-700">Cada cuota es un número entero de 0 a 1000.</span>}
+          </div>
+        )}
       </div>
 
       <Tarjeta titulo="Repartir parejo">

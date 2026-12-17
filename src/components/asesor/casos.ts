@@ -20,6 +20,13 @@ export interface FiltroCasos {
   asesor: string;
   texto: string;
   pagina: number;
+  /** Ingresó al loop desde / hasta (AAAA-MM-DD, hora de Guatemala). */
+  desde?: string;
+  hasta?: string;
+  /** Código de rechazo o segmento (B51, 51, INSUFFICIENT_FUND…). */
+  codigo?: string;
+  /** Solo los que aún no tienen ninguna llamada registrada. */
+  sinGestionar?: boolean;
 }
 
 export interface PaginaCasos {
@@ -39,6 +46,10 @@ export async function buscarCasos(f: FiltroCasos): Promise<PaginaCasos> {
     p_pendientes: f.estado === PENDIENTES,
     p_pagina: f.pagina,
     p_por_pagina: POR_PAGINA,
+    p_desde: f.desde || null,
+    p_hasta: f.hasta || null,
+    p_codigo: f.codigo || null,
+    p_sin_gestionar: !!f.sinGestionar,
   });
   if (error) throw error;
   const r = data as { total?: number | string | null; filas?: Caso[] | null } | null;
