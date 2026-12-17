@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { POR_PAGINA, PENDIENTES, SIN_ASIGNAR, alClicFila, buscarCasos, usePagina } from "@/components/asesor/casos";
+import { PanelDatosExtra, ThOrden, useDatosExtra, valorExtra } from "@/components/asesor/DatosExtra";
 import { PiePagina, ResumenLista } from "@/components/asesor/PaginadorCasos";
 import { TarjetaCaso } from "@/components/asesor/TarjetaCaso";
 import { datosDe } from "@/components/asesor/util";
@@ -51,24 +52,28 @@ export default function PaginaContactos() {
   // La lista espera a saber cuántas loops hay, para no buscar dos veces.
   const filtrosListos = filtros.datos !== undefined || filtros.error !== null;
   const asesorFiltro = esGestor ? asesor : "";
+  // Orden y filtros por los datos extra de la base; se ofrecen al elegir un loop (cada loop tiene los suyos).
+  const extra = useDatosExtra(campana);
 
   // Al cambiar cualquier filtro la página vuelve a la 1.
-  const [pagina, setPagina] = usePagina(`${busqueda}|${campana}|${estado}|${asesorFiltro}`);
+  const [pagina, setPagina] = usePagina(`${busqueda}|${campana}|${estado}|${asesorFiltro}|${extra.clave}`);
 
   const lista = useDatos(async () => {
     if (!filtrosListos) return null;
-    return buscarCasos({ campana, estado, asesor: asesorFiltro, texto: busqueda, pagina });
-  }, [busqueda, campana, estado, asesorFiltro, pagina, filtrosListos]);
+    return buscarCasos({ campana, estado, asesor: asesorFiltro, texto: busqueda, pagina, extras: extra.filtros, orden: extra.orden });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `extra.clave` resume orden y filtros de datos
+  }, [busqueda, campana, estado, asesorFiltro, pagina, filtrosListos, extra.clave]);
 
   function limpiar() {
     setTexto("");
     setCampana("");
     setEstado("");
     setAsesor("");
+    extra.limpiar();
   }
 
   // El loop preseleccionada (única visible) no cuenta como filtro puesto por el usuario.
-  const hayFiltros = !!(texto || campanaElegida || estado || asesor);
+  const hayFiltros = !!(texto || campanaElegida || estado || asesor) || extra.filtros.length > 0;
   const filas = lista.datos?.filas ?? [];
   const total = lista.datos?.total ?? 0;
 
@@ -119,6 +124,10 @@ export default function PaginaContactos() {
         )}
       </div>
 
+      {campana ? <div className="mb-4"><PanelDatosExtra extra={extra} /></div> : (
+        <p className="mb-4 text-sm text-slate-600">Elija un loop para ordenar y filtrar por los datos de su base (aseguradora, montos, fechas…).</p>
+      )}
+
       {filtros.error && <Aviso tipo="error" className="mb-3">{filtros.error}</Aviso>}
       {lista.error && <Aviso tipo="error" className="mb-3">{lista.error}</Aviso>}
       {!lista.datos && !lista.error && <Cargando />}
@@ -139,6 +148,7 @@ export default function PaginaContactos() {
             {filas.map((c) => (
               <TarjetaCaso
                 key={c.id} caso={c} mostrarAsesor={esGestor}
+                datos={extra.columnas.map((k) => ({ etiqueta: k.etiqueta, valor: valorExtra(c, k) }))}
                 detalle={c.proximo_contacto_en ? <>Próximo contacto: <span className="tabular">{fechaHora(c.proximo_contacto_en)}</span></> : undefined}
               />
             ))}
@@ -148,10 +158,10 @@ export default function PaginaContactos() {
           <Tabla className={cx("hidden transition-opacity xl:block", lista.cargando && "opacity-60")}>
             <thead>
               <tr>
-                <Th>Nombre</Th>
-                <Th>ID suscripción</Th>
+                <ThOrden extra={extra} columna="nombre">Nombre</ThOrden>
                 <Th>Teléfono</Th>
-                <Th>Loop</Th>
+                {extra.columnas.map((k) => <ThOrden key={k.clave} extra={extra} campo={k}>{k.etiqueta}</ThOrden>)}
+                {!campana && <Th>Loop</Th>}
                 <Th>Estado</Th>
                 <Th>Intentos</Th>
                 <Th>Último resultado</Th>
@@ -166,18 +176,21 @@ export default function PaginaContactos() {
                   onClick={(e) => alClicFila(e, `/contactos/${c.id}`, (h) => router.push(h))}
                   className="cursor-pointer transition-colors hover:bg-blue-50/70 focus-within:bg-blue-50/70"
                 >
-                  <Td>
+                  <Td className="min-w-48">
                     <Link href={`/contactos/${c.id}`} className="font-semibold text-slate-900 hover:text-blue-700 hover:underline">
                       {c.nombre}
                     </Link>
                     {c.no_contactar && c.estado !== "no_contactar" && <Insignia tono="rojo" className="ml-2">No contactar</Insignia>}
+                    {c.id_suscripcion && <div className="tabular text-xs text-slate-500">ID {c.id_suscripcion}</div>}
                   </Td>
-                  <Td className="tabular whitespace-nowrap">{c.id_suscripcion ?? "—"}</Td>
                   <Td className="tabular whitespace-nowrap">
                     {telefono(c.telefono)}
                     {c.telefono2 && <span className="block text-xs text-slate-600">{telefono(c.telefono2)}</span>}
                   </Td>
-                  <Td>{c.campana}</Td>
+                  {extra.columnas.map((k) => (
+                    <Td key={k.clave} className={cx("max-w-56", k.tipo === "texto" ? "break-words" : "tabular whitespace-nowrap", k.tipo === "numero" && "font-semibold")}>{valorExtra(c, k)}</Td>
+                  ))}
+                  {!campana && <Td>{c.campana}</Td>}
                   <Td><Insignia tono={ESTADOS_CASO[c.estado]?.tono}>{ESTADOS_CASO[c.estado]?.etiqueta ?? c.estado}</Insignia></Td>
                   <Td className="tabular whitespace-nowrap">{c.intentos}/{c.max_intentos}</Td>
                   <Td>{c.ultimo_resultado ?? "—"}</Td>

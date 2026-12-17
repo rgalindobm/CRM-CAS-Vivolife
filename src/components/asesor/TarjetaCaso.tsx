@@ -13,7 +13,7 @@ import { promocionDe } from "@/lib/promocion";
 import { LoopsDeCaso } from "./EtiquetaLoop";
 import { EtiquetaPromocion } from "./PromocionCaso";
 
-export function TarjetaCaso({ caso, detalle, mostrarAsesor, seleccion, resaltar, lugares, textoBoton = "Gestionar" }: {
+export function TarjetaCaso({ caso, detalle, mostrarAsesor, seleccion, resaltar, datos, lugares, textoBoton = "Gestionar" }: {
   caso: Caso;
   /** Línea extra bajo los datos (próximo contacto, compromiso…). */
   detalle?: ReactNode;
@@ -21,6 +21,8 @@ export function TarjetaCaso({ caso, detalle, mostrarAsesor, seleccion, resaltar,
   /** Si se pasa, la tarjeta lleva una casilla para selección múltiple. */
   seleccion?: { marcado: boolean; onCambio: () => void };
   resaltar?: boolean;
+  /** Datos extra de la base que se muestran en la tarjeta (los mismos que las columnas de la tabla). */
+  datos?: { etiqueta: string; valor: string }[];
   /** Lugar de cada loop en el barrido; si se pasa, la tarjeta muestra el loop y su prioridad. */
   lugares?: Map<string, number>;
   textoBoton?: string;
@@ -87,6 +89,9 @@ export function TarjetaCaso({ caso, detalle, mostrarAsesor, seleccion, resaltar,
         {caso.ultimo_resultado && (
           <div><dt className="inline">Último resultado: </dt><dd className="inline">{caso.ultimo_resultado}</dd></div>
         )}
+        {datos?.filter((d) => d.valor !== "—").map((d) => (
+          <div key={d.etiqueta}><dt className="inline">{d.etiqueta}: </dt><dd className="inline font-medium text-slate-800">{d.valor}</dd></div>
+        ))}
         {detalle && <div>{detalle}</div>}
         {mostrarAsesor && (
           <div>

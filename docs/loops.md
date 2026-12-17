@@ -71,3 +71,17 @@ En el menú, «Campañas» se llama «Loops». Los loops por filtro sobre la bas
 - Cada caso toma la prioridad de su loop y, dentro, se ordena de mayor a menor monto.
 - «Ordenar prioridad» (en la lista de loops) reordena todos los loops de un producto; las bandejas lo siguen en el acto.
 - Una persona cargada en dos loops tiene un caso en cada uno; la ficha muestra los otros loops en que está.
+
+## Ordenar y filtrar la lista por datos extra (crm_47)
+
+Cada dato extra de la base de un loop (aseguradora, última canasta, fecha del último cobro, grupo, medicamento…) se puede
+usar en la lista de contactos para ordenar y filtrar, sin configurar nada:
+
+- `crm_campos_extra(loop)` arma el catálogo en el momento: qué datos tiene el loop y su tipo (texto, número, fecha o
+  sí/no), detectado por los valores. Un dato nuevo que llegue en la próxima carga aparece solo.
+- `crm_buscar_casos(..., p_filtros, p_orden)` aplica varios filtros a la vez y ordena según el tipo: los montos como
+  números («Q329» > «Q95») y las fechas como fechas (AAAA-MM-DD, DD/MM/AAAA o DD-MM-AAAA). Los vacíos van al final.
+- En pantalla (pestaña Contactos del loop y menú Contactos al elegir un loop): los datos extra son columnas; el
+  encabezado ordena con un clic; «Agregar filtro por dato» combina condiciones; «Elegir columnas» decide cuáles se ven.
+- Corre con los permisos de quien consulta: un ejecutivo solo ordena y filtra sus contactos.
+- Prueba: `scripts/prueba-datos-extra-local.sql`.

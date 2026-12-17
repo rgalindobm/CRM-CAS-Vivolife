@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { POR_PAGINA, PENDIENTES, SIN_ASIGNAR, alClicFila, buscarCasos, usePagina } from "@/components/asesor/casos";
+import { PanelDatosExtra, ThOrden, useDatosExtra, valorExtra } from "@/components/asesor/DatosExtra";
 import { PiePagina, ResumenLista } from "@/components/asesor/PaginadorCasos";
 import { TarjetaCaso } from "@/components/asesor/TarjetaCaso";
 import { descargarMarkelo } from "@/components/campanas/exportarMarkelo";
@@ -52,13 +53,16 @@ export function ContactosCampana({ campanaId, usuarios, equipo = [], alCambiar }
   /** Confirmación pendiente: asignar a varios (asesor) o quitar la asignación (null). */
   const [confirmar, setConfirmar] = useState<{ asesor: string | null } | null>(null);
   const asesorFiltro = esGestor ? asesor : "";
+  // Orden y filtros por los datos extra de la base (aseguradora, última canasta, fechas…).
+  const extra = useDatosExtra(campanaId);
 
   // Al cambiar cualquier filtro la página vuelve a la 1.
-  const [pagina, setPagina] = usePagina(`${campanaId}|${texto}|${estado}|${asesorFiltro}|${desde}|${hasta}|${codigo}|${sinGestionar}`);
+  const [pagina, setPagina] = usePagina(`${campanaId}|${texto}|${estado}|${asesorFiltro}|${desde}|${hasta}|${codigo}|${sinGestionar}|${extra.clave}`);
 
   const { datos, cargando, error, recargar } = useDatos(
-    () => buscarCasos({ campana: campanaId, estado, asesor: asesorFiltro, texto, pagina, desde, hasta, codigo, sinGestionar }),
-    [campanaId, texto, estado, asesorFiltro, pagina, desde, hasta, codigo, sinGestionar],
+    () => buscarCasos({ campana: campanaId, estado, asesor: asesorFiltro, texto, pagina, desde, hasta, codigo, sinGestionar, extras: extra.filtros, orden: extra.orden }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `extra.clave` resume orden y filtros de datos
+    [campanaId, texto, estado, asesorFiltro, pagina, desde, hasta, codigo, sinGestionar, extra.clave],
   );
 
   // Códigos de rechazo / segmentos que tiene el loop, para el filtro.
@@ -76,7 +80,7 @@ export function ContactosCampana({ campanaId, usuarios, equipo = [], alCambiar }
   const activos = usuarios.filter((u) => u.activo && (esAdmin || enEquipo.has(u.id)));
   const asesores = activos.filter((u) => u.rol === "asesor");
   const otros = activos.filter((u) => u.rol !== "asesor");
-  const hayFiltros = busqueda.trim() !== "" || estado !== "" || asesor !== "" || desde !== "" || hasta !== "" || codigo !== "" || sinGestionar;
+  const hayFiltros = busqueda.trim() !== "" || estado !== "" || asesor !== "" || desde !== "" || hasta !== "" || codigo !== "" || sinGestionar || extra.filtros.length > 0;
   const hoy = hoyGT();
   const soloHoy = desde === hoy && hasta === hoy && sinGestionar;
 
@@ -104,6 +108,7 @@ export function ContactosCampana({ campanaId, usuarios, equipo = [], alCambiar }
       setHasta("");
       setCodigo("");
       setSinGestionar(false);
+      extra.limpiar();
     });
   }
 
@@ -242,6 +247,8 @@ export function ContactosCampana({ campanaId, usuarios, equipo = [], alCambiar }
         {hayFiltros && <Boton variante="fantasma" className="min-h-11" onClick={limpiarFiltros}>Quitar filtros</Boton>}
       </div>
 
+      <PanelDatosExtra extra={extra} alCambiar={() => setSeleccion(new Set())} />
+
       {esGestor && (
         <div className="flex flex-wrap items-center gap-3 rounded-xl bg-white px-4 py-3 shadow-sm ring-1 ring-slate-200">
           <div className="min-w-0 flex-1 text-sm text-slate-700">
@@ -336,6 +343,7 @@ export function ContactosCampana({ campanaId, usuarios, equipo = [], alCambiar }
               return (
                 <TarjetaCaso
                   key={c.id} caso={c} mostrarAsesor={esGestor}
+                  datos={extra.columnas.map((k) => ({ etiqueta: k.etiqueta, valor: valorExtra(c, k) }))}
                   detalle={p ? <>Próximo: <span className="tabular">{p}</span></> : undefined}
                   seleccion={esGestor ? { marcado: seleccion.has(c.id), onCambio: () => alternar(c.id) } : undefined}
                 />
@@ -357,12 +365,13 @@ export function ContactosCampana({ campanaId, usuarios, equipo = [], alCambiar }
                     />
                   </Th>
                 )}
-                <Th>Contacto</Th>
+                <ThOrden extra={extra} columna="nombre">Contacto</ThOrden>
                 <Th>Teléfono</Th>
+                {extra.columnas.map((k) => <ThOrden key={k.clave} extra={extra} campo={k}>{k.etiqueta}</ThOrden>)}
                 <Th>Estado</Th>
-                <Th>Intentos</Th>
+                <ThOrden extra={extra} columna="intentos" tipo="numero">Intentos</ThOrden>
                 <Th>Último resultado</Th>
-                <Th>Próximo contacto</Th>
+                <ThOrden extra={extra} columna="proximo_contacto_en" tipo="fecha">Próximo contacto</ThOrden>
                 {esGestor && <Th>Ejecutivo</Th>}
               </tr>
             </thead>
@@ -391,7 +400,7 @@ export function ContactosCampana({ campanaId, usuarios, equipo = [], alCambiar }
                         </label>
                       </Td>
                     )}
-                    <Td>
+                    <Td className="min-w-48">
                       <Link href={`/contactos/${c.id}`} className="font-semibold text-blue-700 hover:underline">{c.nombre}</Link>
                       <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                         {c.id_suscripcion && <span>ID {c.id_suscripcion}</span>}
@@ -402,6 +411,9 @@ export function ContactosCampana({ campanaId, usuarios, equipo = [], alCambiar }
                       {telefono(c.telefono)}
                       {c.telefono2 && <div className="text-xs text-slate-500">{telefono(c.telefono2)}</div>}
                     </Td>
+                    {extra.columnas.map((k) => (
+                      <Td key={k.clave} className={cx("max-w-56", k.tipo === "texto" ? "break-words" : "tabular whitespace-nowrap", k.tipo === "numero" && "font-semibold")}>{valorExtra(c, k)}</Td>
+                    ))}
                     <Td><Insignia tono={e?.tono}>{e?.etiqueta ?? c.estado}</Insignia></Td>
                     <Td className="tabular whitespace-nowrap">{c.intentos} de {c.max_intentos}</Td>
                     <Td>

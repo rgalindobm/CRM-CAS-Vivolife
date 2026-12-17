@@ -27,6 +27,10 @@ export interface FiltroCasos {
   codigo?: string;
   /** Solo los que aún no tienen ninguna llamada registrada. */
   sinGestionar?: boolean;
+  /** Filtros sobre datos extra de la base (todos deben cumplirse). */
+  extras?: { campo: string; op: string; valor?: string | string[] }[];
+  /** Orden por un dato extra o por una columna de la lista; sin él, por nombre. */
+  orden?: { campo: string; tipo: string; dir: "asc" | "desc" } | { columna: string; dir: "asc" | "desc" } | null;
 }
 
 export interface PaginaCasos {
@@ -50,6 +54,8 @@ export async function buscarCasos(f: FiltroCasos): Promise<PaginaCasos> {
     p_hasta: f.hasta || null,
     p_codigo: f.codigo || null,
     p_sin_gestionar: !!f.sinGestionar,
+    p_filtros: f.extras?.length ? f.extras : null,
+    p_orden: f.orden ?? null,
   });
   if (error) throw error;
   const r = data as { total?: number | string | null; filas?: Caso[] | null } | null;
